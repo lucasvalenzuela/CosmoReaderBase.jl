@@ -24,3 +24,22 @@ The package requires Julia 1.12 or newer and can then be installed with:
 ```julia
 Pkg.add("CosmoReaderBase")
 ```
+
+## Usage
+
+CosmoReaderBase defines the interface; a package for a specific simulation format, such as GadgetReader,
+provides the simulation object. For example, with CASTSims, which configures GadgetReader for the
+simulations of the CAST group:
+```julia
+using CASTSims, CosmoReaderBase
+
+sim = Box4()                            # a CosmoSimulation
+snapshot = get_nearest_snapshot(sim, 0.5)
+
+halos = read_halos(snapshot, [:id, :pos, :rvir])
+halo = halos[1]                         # a Halo
+read_particles!(halo, [:dm => [:id, :pos, :mass], :stars => [:id, :pos, :mass]], :rvir)
+halo.stars.mass
+
+progenitor = first_progenitor(halo)     # Halo at an earlier snapshot, via the merger tree
+```
