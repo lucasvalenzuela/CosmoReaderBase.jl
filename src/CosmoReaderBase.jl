@@ -89,8 +89,7 @@ export
     progenitor_siblings
 
 # interface for packages that implement simulation types
-public
-    AbstractCosmoReaderConfig,
+public AbstractCosmoReaderConfig,
     AbstractCosmoSimulation,
     AbstractHalo,
     AbstractHalos,

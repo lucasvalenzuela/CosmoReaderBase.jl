@@ -266,7 +266,8 @@ for H in [:Halo, :Subhalo]
                    halo1.id == halo2.id &&
                    halo1.particles == halo2.particles
         end
-        Base.hash(halo::$H, h::UInt) = hash(halo.particles, hash(halo.id, hash(halo.snapshot, hash($(QuoteNode(H)), h))))
+        Base.hash(halo::$H, h::UInt) =
+            hash(halo.particles, hash(halo.id, hash(halo.snapshot, hash($(QuoteNode(H)), h))))
 
         function Base.propertynames(halo::$H, private::Bool=false)
             if private

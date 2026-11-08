@@ -197,8 +197,9 @@ function add_property!(
     add_property!(c, prop, (func_sim_to_comoving, unit), dist_exponent, rownames, identifiers...)
 end
 
-_undefined_property_message(prop) =
-    "The property config object $(repr(prop)) is not defined, you can define it yourself using `add_property!`."
+function _undefined_property_message(prop)
+    return "The property config object $(repr(prop)) is not defined, you can define it yourself using `add_property!`."
+end
 
 _check_property(c::PropertyConfig, prop) =
     haskey(c.props, prop) || throw(ArgumentError(_undefined_property_message(prop)))

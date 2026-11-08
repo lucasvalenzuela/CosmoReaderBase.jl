@@ -106,7 +106,8 @@ end
 
 # snapshot
 function CRB.redshift(s::MockSnapshot)
-    is_cosmological(get_simulation(s)) || throw(ArgumentError("a non-cosmological simulation has no redshift"))
+    is_cosmological(get_simulation(s)) ||
+        throw(ArgumentError("a non-cosmological simulation has no redshift"))
     return REDSHIFTS[s.id]
 end
 CRB.prev_snapshot(s::MockSnapshot) = s.id == firstindex(REDSHIFTS) ? nothing : MockSnapshot(s.sim, s.id - 1)
@@ -166,7 +167,8 @@ end
 
 # halos and subhalos
 CRB.read_particle_ids(h::Halo{<:MockSnapshot}) = copy(HALO_PARTICLE_IDS[h.id])
-CRB.read_particle_ids(h::Subhalo{<:MockSnapshot}) = h.id == 2 ? [2] : copy(HALO_PARTICLE_IDS[SUBHALO_HALO[h.id]])
+CRB.read_particle_ids(h::Subhalo{<:MockSnapshot}) =
+    h.id == 2 ? [2] : copy(HALO_PARTICLE_IDS[SUBHALO_HALO[h.id]])
 
 halodata(::Halo) = HALOS
 halodata(::Subhalo) = SUBHALOS
@@ -188,10 +190,18 @@ function readhalos(H, data, s::MockSnapshot, props, ids; kwargs...)
     converted = (prop => convert_prop(columns(data[prop], ids), prop, s; kwargs...) for prop in props)
     return H(s, :id => collect(ids), converted...)
 end
-CRB.read_halos(s::MockSnapshot, props::AbstractVector{Symbol}, ids::AbstractVector=eachindex(HALOS[:mass]); kwargs...) =
-    readhalos(Halos, HALOS, s, props, ids; kwargs...)
-CRB.read_subhalos(s::MockSnapshot, props::AbstractVector{Symbol}, ids::AbstractVector=eachindex(SUBHALOS[:mass]); kwargs...) =
-    readhalos(Subhalos, SUBHALOS, s, props, ids; kwargs...)
+CRB.read_halos(
+    s::MockSnapshot,
+    props::AbstractVector{Symbol},
+    ids::AbstractVector=eachindex(HALOS[:mass]);
+    kwargs...,
+) = readhalos(Halos, HALOS, s, props, ids; kwargs...)
+CRB.read_subhalos(
+    s::MockSnapshot,
+    props::AbstractVector{Symbol},
+    ids::AbstractVector=eachindex(SUBHALOS[:mass]);
+    kwargs...,
+) = readhalos(Subhalos, SUBHALOS, s, props, ids; kwargs...)
 
 # merger tree: (snapshot id, subhalo id) => (first progenitor, next progenitor sibling, descendant)
 const TREE = Dict(

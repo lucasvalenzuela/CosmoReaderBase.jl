@@ -377,7 +377,14 @@ using .MockSims
         c = PropertyConfig()
         add_property!(c, "POS", (nothing, u"km"), 1, :pos)
         msg = "The property config object \"MASS\" is not defined"
-        @test_throws "row names must be Symbols" add_property!(c, "ZS", (nothing, nothing), nothing, ("H", "He"), :zs)
+        @test_throws "row names must be Symbols" add_property!(
+            c,
+            "ZS",
+            (nothing, nothing),
+            nothing,
+            ("H", "He"),
+            :zs,
+        )
         @test_throws msg add_identifier!(c, "MASS", :m)
         @test_throws msg set_units!(c, "MASS", (nothing, u"kg"))
         @test_throws ArgumentError set_units!(c, :mass, (nothing, u"kg"))
@@ -418,7 +425,8 @@ using .MockSims
         @test translate_periodic(pc, center).dm.pos_x == x
         @test translate_periodic_to_center(pc, center).dm.pos_x == x .- 2
         @test translate_periodic!(read_particles(s), center).dm.pos_x == x
-        @test translate_periodic_to_center!(read_particles(s), center).dm.pos_y == [0.0, 0.0, 0.0, 0.0, 4.0, -60.0]
+        @test translate_periodic_to_center!(read_particles(s), center).dm.pos_y ==
+              [0.0, 0.0, 0.0, 0.0, 4.0, -60.0]
 
         pc = read_particles(s; units=:sim)
         @test translate_periodic(pc, center / 2; units=:sim).dm.pos_x == x / 2
