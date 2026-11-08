@@ -17,7 +17,7 @@ CosmoParticles.redshift(pc::AbstractSimulationParticleCollection) = redshift(get
 
 
 """
-    struct SimulationParticleCollection{AS<:AbstractSnapshot,AP<:AbstractParticles} <: AbstractSimulationParticleCollection{AP}
+    struct SimulationParticleCollection{AS<:AbstractSnapshot,AP<:AbstractParticles} <: AbstractSimulationParticleCollection{AS,AP}
         snapshot::AS
         particles::OrderedDict{Symbol,AP}
     end

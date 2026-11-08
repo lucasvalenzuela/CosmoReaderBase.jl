@@ -36,7 +36,7 @@ function halo_properties end
 """
     halo_properties(config::AbstractCosmoReaderConfig)
     halo_properties(sim::AbstractCosmoSimulation)
-    halo_properties(snapshot::AbstractSnapsht)
+    halo_properties(snapshot::AbstractSnapshot)
 
 Returns the available halo properties as a `NamedTuple` vector.
 
@@ -154,7 +154,7 @@ function snapshots end
 
 Returns an iterator over the snapshots from earliest to latest in time.
 
-Keyword Arguments
+# Keyword Arguments
 - `rev::Bool=false`: if `true`, the latest snapshots will be iterated over first
 """
 snapshots(::AbstractCosmoSimulation)

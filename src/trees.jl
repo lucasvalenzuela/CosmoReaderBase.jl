@@ -72,7 +72,7 @@ By default returns `tree.simulation`.
 get_simulation(tree::AbstractMergerTree) = tree.simulation
 
 """
-    get_snapshot(halnode::AbstractMergerTreeNode)
+    get_snapshot(halonode::AbstractMergerTreeNode)
 
 Returns the snapshot of the merger tree halo node.
 
@@ -208,7 +208,7 @@ next_progenitor_sibling(::AbstractMergerTreeNode)
 
 Returns the previous progenitor sibling of the halo, or `nothing` if it does not exist.
 
-Previous progenitor sibling means the next halo that has the same descendant as the passed halo.
+Previous progenitor sibling means the halo before the passed halo among the halos with the same descendant.
 The sibling progenitor is not necessarily from the same snapshot as the passed halo.
 """
 function prev_progenitor_sibling(node::AbstractMergerTreeNode)
@@ -307,7 +307,7 @@ end
     descendants_and_self(halo::AbstractHalo)
     descendants_and_self(halonode::AbstractMergerTreeNode)
 
-Returns an iterator over the halo and its respective first progenitors of the passed halo node forward through
+Returns an iterator over the halo and its respective descendants forward through
 the snapshots.
 
 Note it is possible that snapshots are skipped from one halo to its descendant due to halos not always
