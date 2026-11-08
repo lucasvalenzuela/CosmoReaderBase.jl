@@ -54,8 +54,6 @@ end
 
 Abstract type containing parameters for conversion of properties between simulation and physical
 or comoving units.
-
-This is not exported.
 """
 abstract type AbstractSnapParams end
 
@@ -66,8 +64,6 @@ abstract type AbstractSnapParams end
     end
 
 Type containing little h and redshift `z` for property conversions.
-
-This is not exported.
 """
 struct SnapParams{T,S} <: AbstractSnapParams
     h0::T
@@ -83,8 +79,6 @@ Multiply the scalar or array `a` with `factor` and the unit `u` or strip the uni
 
 The `convert_by_factor!` function modifies the arrays in-place.
 Any of `factor` and `u` can be `nothing`.
-
-This is not exported.
 """
 function convert_by_factor(a::Real, factor::Real, _::Nothing)
     a * factor
@@ -177,8 +171,6 @@ end
 
 Returns the (in-place) property array converted from simulation to other units given by `units`.
 
-This is not exported.
-
 # Arguments
 - `prop::Symbol`: property name to be converted, this is used to look up conversion information from `simunits`
   and `propexp`
@@ -200,8 +192,6 @@ function convert_sim_to end
     convert_to_sim!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, propexp)
 
 Returns the (in-place) property array converted from simulation to other units given by `units`.
-
-This is not exported.
 
 # Arguments
 - `prop::Symbol`: property name to be converted, this is used to look up conversion information from `simunits`
@@ -290,3 +280,24 @@ for (excl, sim_return) in zip(["", "!"], [:(copy(a)), :a])
         end
     end |> eval
 end
+
+"""
+    convert_by_factor!(a::AbstractArray, factor, u)
+
+In-place version of [`convert_by_factor`](@ref) for arrays.
+"""
+convert_by_factor!
+
+"""
+    convert_sim_to!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, unitful=false, propexp)
+
+In-place version of [`convert_sim_to`](@ref).
+"""
+convert_sim_to!
+
+"""
+    convert_to_sim!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, propexp)
+
+In-place version of [`convert_to_sim`](@ref).
+"""
+convert_to_sim!

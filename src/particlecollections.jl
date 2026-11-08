@@ -3,8 +3,6 @@
 
 Abstract type representing a particle collection belonging to a `snapshot::AS<:AbstractSnapshot` with
 `particles::AP<:AbstractParticles`.
-
-This is not exported.
 """
 abstract type AbstractSimulationParticleCollection{AS,AP} <: AbstractParticleCollection{AP} end
 
@@ -123,8 +121,6 @@ Abstract type representing a halo's particle collection belonging to a `snapshot
 `particles::AP<:AbstractParticles`.
 
 The halo has an id of type `T`.
-
-This is not exported.
 """
 abstract type AbstractHalo{AS,AP,T} <: AbstractSimulationParticleCollection{AS,AP} end
 
@@ -132,8 +128,6 @@ abstract type AbstractHalo{AS,AP,T} <: AbstractSimulationParticleCollection{AS,A
     CosmoReaderBase.get_id(halo::AbstractHalo)
 
 Returns the halo's id.
-
-This is not exported.
 """
 get_id(halo::AbstractHalo) = halo.id
 

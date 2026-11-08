@@ -12,7 +12,6 @@ Different backends for concrete simulation types implement this API individually
 ## General Simulations
 
 ```@docs
-AbstractCosmoSimulation
 has_tree
 get_tree(::AbstractCosmoSimulation)
 get_snapshot(::AbstractCosmoSimulation, snapid)
@@ -25,16 +24,12 @@ isperiodic
 is_cosmological
 boxcorners(::AbstractCosmoSimulation)
 boxlengths(::AbstractCosmoSimulation)
-CosmoReaderBase.get_name
 ```
 
 ## Simulations with Configs
 
 ```@docs
-AbstractCosmoReaderConfig
 CosmoSimulation
-CosmoReaderBase.get_config(::CosmoSimulation)
-CosmoReaderBase.get_dir
 particle_properties
 halo_properties
 subhalo_properties
@@ -46,7 +41,6 @@ subhalo_properties
 AbstractSnapshot
 get_simulation
 get_snapshotid
-CosmoReaderBase.get_config(::AbstractSnapshot)
 prev_snapshot
 next_snapshot
 CosmoParticles.redshift
@@ -57,7 +51,17 @@ boxcorners(s::AbstractSnapshot)
 boxlengths(::AbstractSnapshot)
 ```
 
-For developers implementing the interface:
+## Developer documentation
+
+Packages for specific simulation formats subtype [`AbstractCosmoSimulation`](@ref) or
+[`AbstractCosmoReaderConfig`](@ref), and [`AbstractSnapshot`](@ref), and implement the methods listed in their
+docstrings.
+
 ```@docs
-simulation_time_isolated
+AbstractCosmoSimulation
+CosmoReaderBase.get_name
+AbstractCosmoReaderConfig
+CosmoReaderBase.get_config
+CosmoReaderBase.get_dir
+CosmoReaderBase.simulation_time_isolated
 ```

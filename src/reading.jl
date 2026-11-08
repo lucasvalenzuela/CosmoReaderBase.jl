@@ -464,8 +464,6 @@ Particles are shifted across the box borders if the cuboid reaches across the bo
 For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref), and additionally:
 - `shift_to_center=false`: if `true`, the particle positions are shifted such that `centerpos` becomes the
   origin. Particles are shifted across the box borders if the box is periodic.
-
-This is not exported.
 """
 read_particles_in_cuboid(
     ::AbstractSnapshot,
@@ -510,8 +508,6 @@ function read_prop_simunits end
 Returns the halo property in simulation units.
 
 Contrary to [`read_prop`](@ref), this function always reads in the value from the simulation.
-
-This is not exported.
 """
 read_prop_simunits(::AbstractHalo, ::Symbol)
 
@@ -524,8 +520,6 @@ Returns the halo's property or properties converted from simulation units to the
 
 For the allowed values of `units` and `unitful`, see [`read_prop`](@ref).
 The passed value can be a scalar value (`Number`) or an array of values (`AbstractArray`).
-
-This is not exported.
 """
 convert_halo_prop(_, ::Symbol, ::AbstractHalo)
 
@@ -539,7 +533,5 @@ Returns the particles' property or properties converted in-place from simulation
 
 For the allowed values of `units` and `unitful`, see [`read_prop`](@ref).
 The passed value can be a scalar value (`Number`) or an array of values (`AbstractArray`).
-
-This is not exported.
 """
 convert_particle_prop!(_, ::Symbol, ::AbstractSnapshot)

@@ -1,3 +1,9 @@
+"""
+    CosmoReaderBase.ConfigManager
+
+Configuration objects for the property names, units and particle types found in simulation files:
+[`PropertyConfig`](@ref) and [`ParticleTypeConfig`](@ref).
+"""
 module ConfigManager
 
 using Unitful
@@ -13,6 +19,8 @@ export PropertyConfig,
     particleindex,
     particlearray,
     particlearrayview
+
+public properties
 
 """
     struct PropertyConfig{T} where {T}
@@ -421,8 +429,6 @@ The table has the following column names:
 
 See also [`CosmoReaderBase.particle_properties`](@ref), [`CosmoReaderBase.halo_properties`](@ref), [`CosmoReaderBase.subhalo_properties`](@ref), which require
 the format returned here.
-
-This is not exported.
 """
 function properties(c::PropertyConfig, available_props=nothing; private=startswith("_"))
     if !isnothing(available_props)

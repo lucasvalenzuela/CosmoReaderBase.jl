@@ -7,8 +7,6 @@ Subtypes have to implement the following methods:
 - [`particle_properties`](@ref)
 - [`halo_properties`](@ref)
 - [`subhalo_properties`](@ref)
-
-This is not exported.
 """
 abstract type AbstractCosmoReaderConfig end
 
@@ -92,8 +90,6 @@ Subtypes have to implement the following methods:
 - [`get_name`](@ref)
 - [`get_config`](@ref): if `config` is not a field
 - [`get_dir`](@ref): if `dir` is not a field
-
-This is not exported.
 """
 abstract type AbstractCosmoSimulation end
 
@@ -227,8 +223,6 @@ function get_name end
     get_name(::AbstractCosmoSimulation)
 
 Returns the name of the simulation.
-
-This is not exported.
 """
 get_name(::AbstractCosmoSimulation)
 
@@ -257,8 +251,6 @@ end
     get_config(cs::CosmoSimulation) -> AbstractCosmoReaderConfig
 
 Returns the configuration object associated with the simulation.
-
-This is not exported.
 """
 get_config(cs::CosmoSimulation) = cs.config
 
@@ -266,8 +258,6 @@ get_config(cs::CosmoSimulation) = cs.config
     get_dir(cs::CosmoSimulation)
 
 Returns the directory of the simulation.
-
-This is not exported.
 """
 get_dir(cs::CosmoSimulation) = cs.dir
 
@@ -286,8 +276,6 @@ Subtypes have to implement the following methods:
 - [`simulation_time_isolated`](@ref)
 - [`get_simulation`](@ref) if `sim` is not a field
 - [`get_snapshotid`](@ref) if `id` is not a field
-
-This is not exported.
 """
 abstract type AbstractSnapshot{ACS<:AbstractCosmoSimulation} end
 
@@ -311,8 +299,6 @@ get_snapshotid(s::AbstractSnapshot) = s.id
     get_config(snapshot::AbstractSnapshot) -> AbstractCosmoReaderConfig
 
 Returns the configuration object associated with the snapshot.
-
-This is not exported.
 """
 get_config(s::AbstractSnapshot) = get_config(get_simulation(s))
 
@@ -399,7 +385,7 @@ Returns the time of the snapshot for an isolated simulation.
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`.
 
-This is called by [`simulation_time`](@ref) and is not exported.
+This is called by [`simulation_time`](@ref).
 """
 simulation_time_isolated(s::AbstractSnapshot)
 

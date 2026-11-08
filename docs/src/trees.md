@@ -4,17 +4,9 @@ CurrentModule = CosmoReaderBase
 
 # Merger Trees
 
-## Tree Type
-
-```@docs
-AbstractMergerTree
-get_simulation(::AbstractMergerTree)
-```
-
 ## Halo & Merger Tree Node Types
 
 ```@docs
-AbstractMergerTreeNode
 get_tree(::AbstractHalo)
 get_tree(::AbstractMergerTreeNode)
 get_snapshot(::AbstractMergerTreeNode)
@@ -48,13 +40,16 @@ direct_progenitors
 progenitor_siblings
 ```
 
-## Developer's API
+## Developer documentation
 
 In the default implementation, only subhalos are assumed to have equivalent halo nodes in a merger tree.
 If this is not the case, [`get_halo(::AbstractMergerTreeNode)`](@ref) and [`get_tree_node(::Halo)`](@ref) have to
 be implemented.
 
 ```@docs
+AbstractMergerTree
+get_simulation(::AbstractMergerTree)
+AbstractMergerTreeNode
 read_prop_simunits(::AbstractMergerTreeNode, ::Symbol)
 convert_halonode_prop
 ```

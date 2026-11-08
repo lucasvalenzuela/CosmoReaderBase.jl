@@ -6,6 +6,10 @@ CurrentModule = CosmoReaderBase
 
 ## Configuration Utils
 
+```@docs
+ConfigManager
+```
+
 ### Property Configuration
 
 Use `PropertyConfig` to create the configuration for particle and subfind properties
@@ -24,7 +28,6 @@ ConfigManager.get(::ConfigManager.PropertyConfig, ::Symbol, _)
 ConfigManager.get(::ConfigManager.PropertyConfig, _, _)
 ConfigManager.haskey(::ConfigManager.PropertyConfig, ::Symbol)
 ConfigManager.haskey(::ConfigManager.PropertyConfig, _)
-ConfigManager.properties
 ```
 
 ### Particle Type Configuration
@@ -46,14 +49,18 @@ ConfigManager.haskey(::ConfigManager.ParticleTypeConfig, ::Symbol)
 ```
 
 
-## Developer Utils
+## Developer documentation
 
 ```@docs
 AbstractSnapParams
 SnapParams
 convert_by_factor
+convert_by_factor!
 convert_sim_to
+convert_sim_to!
 convert_to_sim
+convert_to_sim!
 assert_unit_type
 assert_pos_of_unit_type
+ConfigManager.properties
 ```

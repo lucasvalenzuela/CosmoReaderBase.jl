@@ -88,5 +88,36 @@ export
     direct_progenitors,
     progenitor_siblings
 
+# interface for packages that implement simulation types
+public
+    AbstractCosmoReaderConfig,
+    AbstractCosmoSimulation,
+    AbstractHalo,
+    AbstractHalos,
+    AbstractMergerTree,
+    AbstractMergerTreeNode,
+    ConfigManager,
+    get_config,
+    get_dir,
+    get_name,
+    get_id,
+    simulation_time_isolated,
+    read_particles_in_cuboid,
+    read_prop_simunits,
+    convert_halo_prop,
+    convert_halonode_prop,
+    convert_particle_prop!,
+
+    # unit conversion
+    AbstractSnapParams,
+    SnapParams,
+    convert_sim_to,
+    convert_sim_to!,
+    convert_to_sim,
+    convert_to_sim!,
+    convert_by_factor,
+    convert_by_factor!,
+    assert_unit_type,
+    assert_pos_of_unit_type
 
 end
