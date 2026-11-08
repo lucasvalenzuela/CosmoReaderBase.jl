@@ -279,4 +279,23 @@ using .MockSims
         @test hash(Halo(s, 1, dm, gas)) != hash(Halo(s, 2, dm, gas))
         @test hash(Halo(s, 1, dm, gas)) != hash(Subhalo(s, 1, dm, gas))
     end
+
+    @testset "boxcorners and boxlengths" begin
+        s = get_snapshot(mocksim(), 2)
+        a = 1 / (1 + REDSHIFTS[2])
+        L = BOX / H0
+        @test boxcorners(s) == (zeros(3), fill(a * L, 3))
+        @test boxcorners(s; units=:comoving) == (zeros(3), fill(L, 3))
+        @test boxcorners(s; units=:sim) == (zeros(3), fill(BOX, 3))
+        @test boxlengths(s) == fill(a * L, 3)
+        @test boxlengths(s; units=:comoving, unitful=true) == fill(L, 3) * u"km"
+        @test boxlengths(s; units=:sim) == fill(BOX, 3)
+
+        # physical and comoving units are the same without a redshift
+        s = get_snapshot(mocksim(; cosmological=false), 2)
+        @test boxcorners(s) == (zeros(3), fill(L, 3))
+        @test boxlengths(s) == fill(L, 3)
+        @test boxlengths(s; unitful=true) == fill(L, 3) * u"km"
+        @test boxlengths(s; units=:sim) == fill(BOX, 3)
+    end
 end

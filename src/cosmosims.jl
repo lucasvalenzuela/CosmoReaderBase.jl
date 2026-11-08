@@ -395,12 +395,12 @@ Returns a tuple of the lower left and upper right corners.
 """
 function boxcorners(s::AbstractSnapshot; units::Symbol=:physical, unitful::Bool=false)
     sim = get_simulation(s)
-    if units === :physical
+    if units === :physical && is_cosmological(sim)
         a = 1 / (1 + redshift(s))
         corners = boxcorners(sim; units=:comoving, unitful)
         return corners[1] * a, corners[2] * a
     else
-        return boxcorners(sim; units, unitful)
+        return boxcorners(sim; units=units === :physical ? :comoving : units, unitful)
     end
 end
 
@@ -417,11 +417,11 @@ Returns a vector of the side lengths along the three axes.
 """
 function boxlengths(s::AbstractSnapshot; units::Symbol=:physical, unitful::Bool=false)
     sim = get_simulation(s)
-    if units === :physical
+    if units === :physical && is_cosmological(sim)
         a = 1 / (1 + redshift(s))
         return boxlengths(sim; units=:comoving, unitful) * a
     else
-        return boxlengths(sim; units, unitful)
+        return boxlengths(sim; units=units === :physical ? :comoving : units, unitful)
     end
 end
 
