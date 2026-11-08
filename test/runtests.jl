@@ -221,4 +221,28 @@ using .MockSims
             @test h.dm.pos ≈ dmpos * u"km"
         end
     end
+
+    @testset "propertynames" begin
+        s = get_snapshot(mocksim(), 3)
+        dm, gas = Particles(:dm, :id => [1]), Particles(:gas, :id => [2])
+
+        pc = SimulationParticleCollection(s, dm, gas)
+        @test propertynames(pc) == [:snapshot, :all, :dm, :gas]
+        @test propertynames(pc, true) == [:snapshot, :particles, :all, :dm, :gas]
+
+        for H in (Halo, Subhalo)
+            h = H(s, 1, dm, gas)
+            @test propertynames(h) == [:snapshot, :id, :props, :all, :dm, :gas]
+            @test propertynames(h, true) == [:snapshot, :id, :props, :particles, :all, :dm, :gas]
+        end
+
+        for H in (Halos, Subhalos)
+            h = H(s, :id => [1, 2], :mass => [1.0, 2.0])
+            # the order of the properties is that of their Dict
+            @test propertynames(h)[1] == :snapshot
+            @test issetequal(propertynames(h), [:snapshot, :id, :mass])
+            @test propertynames(h, true)[1:2] == [:snapshot, :props]
+            @test issetequal(propertynames(h, true), [:snapshot, :props, :id, :mass])
+        end
+    end
 end

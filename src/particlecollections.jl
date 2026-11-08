@@ -98,7 +98,7 @@ function Base.:(==)(pc1::SimulationParticleCollection, pc2::SimulationParticleCo
     return pc1.snapshot == pc2.snapshot && pc1.particles == pc2.particles
 end
 
-function Base.propertynames(pc::SimulationParticleCollection; private=false)
+function Base.propertynames(pc::SimulationParticleCollection, private::Bool=false)
     if private
         return [fieldnames(SimulationParticleCollection) |> collect; :all; keys(pc) |> collect]
     else
@@ -271,7 +271,7 @@ for H in [:Halo, :Subhalo]
                    halo1.particles == halo2.particles
         end
 
-        function Base.propertynames(halo::$H; private=false)
+        function Base.propertynames(halo::$H, private::Bool=false)
             if private
                 return [fieldnames($H) |> collect; :all; keys(halo) |> collect]
             else

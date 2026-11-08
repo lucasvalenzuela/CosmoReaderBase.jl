@@ -99,7 +99,7 @@ Returns the redshift of the halos.
 """
 CosmoParticles.redshift(h::AbstractHalos) = CosmoParticles.redshift(h.snapshot)
 
-function Base.propertynames(h::AH; private=false) where {AH<:AbstractHalos}
+function Base.propertynames(h::AH, private::Bool=false) where {AH<:AbstractHalos}
     if private
         return [fieldnames(AH) |> collect; keys(h) |> collect]
     else
