@@ -249,6 +249,16 @@ using .MockSims
     @testset "Halos" begin
         s = get_snapshot(mocksim(), 3)
 
+        @testset "Construction" begin
+            for H in (Halos, Subhalos)
+                h = H(s, :id => [1, 2], :mass => 2.0)
+                @test h.mass == [2.0, 2.0]
+                @test h.mass isa AbstractVector
+                @test_throws DimensionMismatch H(s, :id => [1, 2], :mass => [1.0, 2.0, 3.0])
+                @test isempty(H(s))
+            end
+        end
+
         @testset "copy" begin
             for H in (Halos, Subhalos)
                 h = H(s, :id => [1, 2], :mass => [1.0, 2.0])

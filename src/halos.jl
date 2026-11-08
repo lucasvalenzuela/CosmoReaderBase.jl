@@ -70,11 +70,17 @@ for H in [:Halos, :Subhalos]
             $($(String(H)))(snapshot::AbstractSnapshot[, pairs::Pair...])
 
         Create a [`$($(String(H)))`](@ref) object at the given `snapshot` and pairs of `Symbol` to the property
-        values. These are passed to the underlying `Dict`. If no pairs are passed to the method, an empty `Dict`
-        is created.
+        values. The properties are set one after another like `h[key] = val`, so they need the same number of
+        $($(lowercase(String(H)))) and a scalar is stored as a `Fill` array.
         """
         $H(snapshot::AbstractSnapshot) = $H(snapshot, Dict{Symbol,Any}())
-        $H(snapshot::AbstractSnapshot, pairs::Pair...) = $H(snapshot, Dict{Symbol,Any}(pairs...))
+        function $H(snapshot::AbstractSnapshot, pairs::Pair...)
+            h = $H(snapshot)
+            for (key, val) in pairs
+                h[key] = val
+            end
+            return h
+        end
 
         CosmoParticles.particle_name(::$H) = $(String(H))
     end |> eval
