@@ -1,4 +1,5 @@
 using CosmoReaderBase
+using CosmoReaderBase.ConfigManager
 using Test
 using Aqua
 using CosmoParticles
@@ -364,5 +365,22 @@ using .MockSims
         end
         @test_throws MethodError has_prop(node, :mass)
         @test_throws MethodError read_prop(node, :mass)
+    end
+
+    @testset "Invalid arguments" begin
+        @test_throws ArgumentError CRB.assert_unit_type(:kpc)
+        @test_throws ArgumentError CRB.assert_pos_of_unit_type([1.0, 2.0], :physical, true)
+        @test_throws ArgumentError CRB.assert_pos_of_unit_type([1.0, 2.0]u"km", :physical, false)
+        @test_throws ArgumentError CRB.assert_pos_of_unit_type(1.0u"km", :sim, true)
+
+        c = PropertyConfig()
+        add_property!(c, "POS", (nothing, u"km"), 1, :pos)
+        msg = "The property config object \"MASS\" is not defined"
+        @test_throws "row names must be Symbols" add_property!(c, "ZS", (nothing, nothing), nothing, ("H", "He"), :zs)
+        @test_throws msg add_identifier!(c, "MASS", :m)
+        @test_throws msg set_units!(c, "MASS", (nothing, u"kg"))
+        @test_throws ArgumentError set_units!(c, :mass, (nothing, u"kg"))
+        @test_throws msg set_rownames!(c, "MASS", (:a,))
+        @test_throws ArgumentError set_rownames!(c, :mass, (:a,))
     end
 end

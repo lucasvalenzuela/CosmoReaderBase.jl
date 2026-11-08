@@ -101,7 +101,7 @@ function add_property!(
     default_identifier::Symbol,
     identifiers::Symbol...,
 )
-    @assert isnothing(rownames) || eltype(rownames) === Symbol
+    isnothing(rownames) || eltype(rownames) === Symbol || throw(ArgumentError("row names must be Symbols"))
 
     c.props[prop] = default_identifier
     c.identifiers[default_identifier] = prop
@@ -189,13 +189,19 @@ function add_property!(
     add_property!(c, prop, (func_sim_to_comoving, unit), dist_exponent, rownames, identifiers...)
 end
 
+_undefined_property_message(prop) =
+    "The property config object $(repr(prop)) is not defined, you can define it yourself using `add_property!`."
+
+_check_property(c::PropertyConfig, prop) =
+    haskey(c.props, prop) || throw(ArgumentError(_undefined_property_message(prop)))
+
 """
     add_identifier!(config::PropertyConfig, prop, identifier::Symbol)
 
 Adds a further identifier for an already existing property in the configuration and returns `config`.
 """
 function add_identifier!(c::PropertyConfig, prop, identifier::Symbol)
-    @assert haskey(c.props, prop)
+    _check_property(c, prop)
     c.identifiers[identifier] = prop
     return c
 end
@@ -236,7 +242,7 @@ set_units!(c, :Coordinates, h -> 1000, u"pc") # default to pc instead of kpc
 See [`add_property!`](@ref) about creating new properties.
 """
 function set_units!(c::PropertyConfig, prop, units::Tuple)
-    @assert haskey(c.props, prop) "The property config object $prop is not defined, you can define it yourself using `add_property!`."
+    _check_property(c, prop)
 
     identifiers = [key for (key, val) in pairs(c.identifiers) if val == prop]
 
@@ -253,9 +259,7 @@ function set_units!(c::PropertyConfig, prop::Symbol, units::Tuple)
     elseif haskey(c.identifiers, prop)
         set_units!(c, c.identifiers[prop], units)
     else
-        error(
-            "The property config object $prop is not defined, you can define it yourself using `add_property!`.",
-        )
+        throw(ArgumentError(_undefined_property_message(prop)))
     end
 end
 
@@ -289,7 +293,7 @@ set_rownames!(c, "Zs", nothing)
 See [`add_property!`](@ref) about creating new properties.
 """
 function set_rownames!(c::PropertyConfig, prop, rownames::Union{Nothing,NTuple{N,Symbol}}) where {N}
-    @assert haskey(c.props, prop) "The property config object $prop is not defined, you can define it yourself using `add_property!`."
+    _check_property(c, prop)
 
     identifiers = [key for (key, val) in pairs(c.identifiers) if val == prop]
 
@@ -310,9 +314,7 @@ function set_rownames!(c::PropertyConfig, prop::Symbol, rownames::Union{Nothing,
     elseif haskey(c.identifiers, prop)
         set_rownames!(c, c.identifiers[prop], rownames)
     else
-        error(
-            "The property config object $prop is not defined, you can define it yourself using `add_property!`.",
-        )
+        throw(ArgumentError(_undefined_property_message(prop)))
     end
 end
 

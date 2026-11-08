@@ -1,14 +1,16 @@
 """
     assert_unit_type(units::Symbol)
 
-Returns `true` if `units` has one of the supported values, else throws an error.
+Returns `true` if `units` has one of the supported values, else throws an `ArgumentError`.
 
 The supported values for `units` are `:physical`, `:comoving`, and `:sim`.
 """
 function assert_unit_type(units::Symbol)
     if units !== :physical && units !== :comoving && units !== :sim
-        error(
-            "Invalid units value `:$units` passed - only the following values are supported: :physical, :comoving, :sim",
+        throw(
+            ArgumentError(
+                "Invalid units value `:$units` passed - only the following values are supported: :physical, :comoving, :sim",
+            ),
         )
     end
 
@@ -19,7 +21,7 @@ end
     assert_pos_of_unit_type(pos, units::Symbol, unitful::Bool)   
     assert_pos_of_unit_type(::Type, units::Symbol, unitful::Bool)
 
-Returns `true` if the position value and the units are compatible, else throws an error.
+Returns `true` if the position value and the units are compatible, else throws an `ArgumentError`.
 
 The supported combinations are the following:
 - If `units` is `:physical` or `:comoving` and `unitful === true`, the value has to be a unitful quantity.
@@ -30,12 +32,16 @@ assert_pos_of_unit_type(_::AbstractArray{T}, units, unitful) where {T} =
     assert_pos_of_unit_type(T, units, unitful)
 function assert_pos_of_unit_type(T::Type, units::Symbol, unitful::Bool)
     if (units === :physical || units === :comoving) && unitful && !(T <: Unitful.Length)
-        error(
-            "The passed position vector or the radius is of the wrong unit type. When `unitful === true`, unitful values such as `10u\"kpc\"` are necessary.",
+        throw(
+            ArgumentError(
+                "The passed position vector or the radius is of the wrong unit type. When `unitful === true`, unitful values such as `10u\"kpc\"` are necessary.",
+            ),
         )
     elseif (!unitful || units === :sim) && !(T <: Real)
-        error(
-            "The passed position vector or the radius is of the wrong unit type. When `unitful === false` or `units === :sim`, unitful values such as `10u\"kpc\"` are not possible, instead pass the value as a real value, such as `10`.",
+        throw(
+            ArgumentError(
+                "The passed position vector or the radius is of the wrong unit type. When `unitful === false` or `units === :sim`, unitful values such as `10u\"kpc\"` are not possible, instead pass the value as a real value, such as `10`.",
+            ),
         )
     end
 
