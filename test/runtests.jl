@@ -3,6 +3,7 @@ using CosmoReaderBase.ConfigManager
 using Test
 using Aqua
 using CosmoParticles
+using Cosmology: Cosmology
 using ExplicitImports
 using JET
 using Unitful
@@ -382,5 +383,253 @@ using .MockSims
         @test_throws ArgumentError set_units!(c, :mass, (nothing, u"kg"))
         @test_throws msg set_rownames!(c, "MASS", (:a,))
         @test_throws ArgumentError set_rownames!(c, :mass, (:a,))
+    end
+
+    @testset "Simulations and snapshots" begin
+        sim = mocksim()
+        s = get_snapshot(sim, 2)
+        c = cosmology(sim)
+        @test CRB.get_config(sim) === sim.config
+        @test CRB.get_dir(sim) == "mockdir"
+        @test CRB.get_config(s) === sim.config
+        @test get_simulation(s) === sim
+        @test get_snapshotid(s) == 2
+        @test cosmology(s) === c
+        @test boxlengths(sim) == fill(BOX / H0, 3)
+        @test boxlengths(sim; units=:sim) == fill(BOX, 3)
+
+        @test lookback_time(s) ≈ ustrip(lookback_time(u"Gyr", c, REDSHIFTS[2]))
+        @test lookback_time(s; unitful=true) ≈ lookback_time(u"Gyr", c, REDSHIFTS[2])
+        @test simulation_time(s) ≈ ustrip(Cosmology.age(u"Gyr", c, REDSHIFTS[2]))
+        @test simulation_time(s; unitful=true) ≈ Cosmology.age(u"Gyr", c, REDSHIFTS[2])
+
+        iso = get_snapshot(mocksim(; cosmological=false), 2)
+        @test lookback_time(iso) == 0
+        @test simulation_time(iso) == 2.0
+        @test simulation_time(iso; unitful=true) == 2.0u"Gyr"
+    end
+
+    @testset "Periodic translations" begin
+        s = get_snapshot(mocksim(), 3)
+        pc = read_particles(s)
+        center = [2.0, 100.0, 100.0]
+        x = [4.0, -2.0, 6.0, 100.0, 100.0, -40.0]
+
+        @test translate_periodic(pc, center).dm.pos_x == x
+        @test translate_periodic_to_center(pc, center).dm.pos_x == x .- 2
+        @test translate_periodic!(read_particles(s), center).dm.pos_x == x
+        @test translate_periodic_to_center!(read_particles(s), center).dm.pos_y == [0.0, 0.0, 0.0, 0.0, 4.0, -60.0]
+
+        pc = read_particles(s; units=:sim)
+        @test translate_periodic(pc, center / 2; units=:sim).dm.pos_x == x / 2
+    end
+
+    @testset "read_particles" begin
+        s = get_snapshot(mocksim(), 3)
+        typeprops = [:dm => [:id, :pos]]
+        center = [2.0, 100.0, 100.0]
+
+        pc = read_particles(s, typeprops, CosmoSphere(center, 5.0))
+        @test pc.dm.id == [1, 2, 3]
+        @test pc.dm.pos_x == [4.0, -2.0, 6.0]
+        pc = read_particles(s, typeprops, CosmoSphere(center, 5.0); shift_to_center=true)
+        @test pc.dm.pos_x == [2.0, -4.0, 4.0]
+        @test read_particles(s, typeprops, CosmoCuboid([0.0, 95.0, 95.0], [5.0, 105.0, 105.0])).dm.id == [1]
+
+        pc = read_particles(s, [:dm => [:pos]], [2, 4], center, 5.0)
+        @test pc.dm.id == [2]
+        @test pc.dm.pos_x == [-2.0]
+
+        @test read_particles(s, :gas, :mass).gas.mass == [1.0, 1.0, 1.0]
+        @test collect(keys(read_particles(s, :dm, [:id, :mass]).dm)) == [:id, :mass]
+    end
+
+    @testset "read_particles! variants" begin
+        s = get_snapshot(mocksim(), 3)
+        typeprops = [:dm => [:id, :pos], :gas => [:id, :pos]]
+        pc = read_particles(s)
+
+        @testset "From the snapshot" begin
+            h = read_particles!(Halo(s, 1), typeprops, :rvir)
+            @test h.dm.id == [1, 2]
+            @test h.gas.id == [7]
+            h = read_particles!(Halo(s, 1), typeprops, :rvir; readall=true)
+            @test h.dm.id == [1, 2, 3]
+            @test h.gas.id == [7, 9]
+            h = read_particles!(Halo(s, 1), typeprops, 10.0; shift_to_center=true)
+            @test h.dm.pos_x == [2.0, -4.0]
+            h = read_particles!(Halo(s, 1), typeprops, CosmoSphere(3.0))
+            @test h.dm.id == [1]
+            @test h.gas.id == [7]
+        end
+
+        @testset "From a particle collection" begin
+            h = read_particles!(Halo(s, 1), pc)
+            @test h.dm.id == [1, 2]
+            @test h.dm.pos_x == [4.0, -2.0]
+            h = read_particles!(Halo(s, 1), pc, nothing, :rvir)
+            @test h.dm.id == [1, 2]
+            h = read_particles!(Halo(s, 1), pc, :rvir; readall=true)
+            @test h.dm.id == [1, 2, 3]
+            @test h.gas.id == [7, 9]
+            h = read_particles!(Halo(s, 1), pc, nothing, CosmoSphere(3.0); shift_to_center=true)
+            @test h.dm.id == [1]
+            @test h.dm.pos_x == [2.0]
+        end
+
+        @testset "From a halo" begin
+            h = read_particles!(Halo(s, 1), typeprops, :rvir; readall=true)
+            sh = read_particles!(Subhalo(s, 2), h)
+            @test sh.dm.id == [2]
+            @test sh.dm.pos_x == [-2.0]
+            sh = read_particles!(Subhalo(s, 1), h; shift_to_center=true)
+            @test sh.dm.pos_x == [2.0, -4.0]
+            sh = read_particles!(Subhalo(s, 1), h, nothing, 3.0)
+            @test sh.dm.id == [1]
+            @test sh.gas.id == [7]
+        end
+    end
+
+    @testset "Halo properties and relations" begin
+        s = get_snapshot(mocksim(), 3)
+        hs = read_halos(s, [:pos, :rvir])
+        @test length(hs) == 2
+        @test hs.rvir == [10.0, 8.0]
+        @test hs[2] == Halo(s, 2)
+        @test hs[end] == Halo(s, 2)
+        @test collect(hs) == [Halo(s, 1), Halo(s, 2)]
+        @test read_subhalos(s, [:mass], [2, 3]).id == [2, 3]
+        @test get_snapshot(hs) === s
+        @test redshift(hs) == REDSHIFTS[3]
+
+        h = Halo(s, 1)
+        @test CRB.get_id(h) == 1
+        @test read_prop(h, :rvir) == 10.0
+        @test read_prop(h, :rvir; units=:sim) == 5.0
+        @test read_prop(h, :rvir; unitful=true) == 10.0u"km"
+        @test read_prop(Halo(get_snapshot(mocksim(), 2), 1), :rvir) == 5.0
+        h.props[:rvir] = 7.0
+        @test read_prop(h, :rvir; units=:sim) == 7.0
+
+        @test get_subhalos(Halo(s, 1)) == [Subhalo(s, 1), Subhalo(s, 2)]
+        @test get_halo(Subhalo(s, 2)) == Halo(s, 1)
+        @test get_main_subhalo(Halo(s, 2)) == Subhalo(s, 3)
+        @test is_main_subhalo(Subhalo(s, 1))
+        @test !is_main_subhalo(Subhalo(s, 2))
+        @test get_parent_subhalo(Subhalo(s, 2)) === nothing
+    end
+
+    @testset "Merger trees" begin
+        sim = mocksim()
+        s1, s2, s3 = get_snapshot.(sim, 1:3)
+        sub(s, id) = Subhalo(s, id)
+
+        @test first_progenitor(sub(s3, 1)) == sub(s2, 1)
+        @test first_progenitor(sub(s1, 1)) === nothing
+        @test descendant(sub(s1, 1)) == sub(s2, 1)
+        @test next_progenitor_sibling(sub(s2, 1)) == sub(s2, 2)
+        @test next_progenitor_sibling(sub(s2, 2)) === nothing
+        @test first_progenitor_sibling(sub(s2, 2)) == sub(s2, 1)
+        @test prev_progenitor_sibling(sub(s2, 2)) == sub(s2, 1)
+        @test prev_progenitor_sibling(sub(s2, 1)) === nothing
+
+        @test collect(first_progenitors(sub(s3, 1))) == [sub(s2, 1), sub(s1, 1)]
+        @test collect(first_progenitors_and_self(sub(s3, 1))) == [sub(s3, 1), sub(s2, 1), sub(s1, 1)]
+        @test collect(descendants(sub(s1, 1))) == [sub(s2, 1), sub(s3, 1)]
+        @test collect(descendants_and_self(sub(s1, 1))) == [sub(s1, 1), sub(s2, 1), sub(s3, 1)]
+        @test collect(direct_progenitors(sub(s3, 1))) == [sub(s2, 1), sub(s2, 2)]
+        @test collect(progenitor_siblings(sub(s2, 1))) == [sub(s2, 2)]
+
+        @test first_progenitor(Halo(s3, 1)) == Halo(s2, 1)
+        @test collect(descendants(Halo(s1, 1))) == [Halo(s2, 1), Halo(s3, 1)]
+
+        @test first_progenitor_at(sub(s3, 1), 1.9) == sub(s1, 1)
+        @test first_progenitor_at(sub(s3, 1), 0.9) == sub(s2, 1)
+        @test first_progenitor_at(sub(s3, 1); id=1) == sub(s1, 1)
+        @test first_progenitor_at(sub(s3, 1), s2) == sub(s2, 1)
+        @test descendant_at(sub(s1, 1), 0.1) == sub(s3, 1)
+        @test descendant_at(sub(s1, 1); id=2) == sub(s2, 1)
+        @test descendant_at(Halo(s1, 1), s3) == Halo(s3, 1)
+
+        node = get_tree_node(sub(s3, 1))
+        @test node isa MockNode
+        @test get_tree_node(Halo(s3, 1)) == node
+        @test get_snapshot(node) == s3
+        @test get_subhalo(node) == sub(s3, 1)
+        @test get_halo(node) == Halo(s3, 1)
+        @test has_prop(node, :mass)
+        @test read_prop(node, :mass) == 4.0
+        @test get_tree(sub(s3, 1)) == get_tree(sim)
+        @test get_simulation(get_tree(sim)) === sim
+        @test get_tree(node) == get_tree(sim)
+    end
+
+    @testset "PropertyConfig" begin
+        c = PropertyConfig()
+        add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates)
+        add_property!(c, "ID", nothing, nothing, :id)
+        add_property!(c, "ZS", nothing, nothing, (:H, :He), :zs)
+
+        @test c["POS"] == :pos
+        @test c[:Coordinates] == "POS"
+        @test haskey(c, :pos) && haskey(c, "ID") && !haskey(c, "MASS")
+        @test get(c, :mass, nothing) === nothing
+        @test get(c, "POS", nothing) == :pos
+        @test c.dist_exponents[:Coordinates] == 1
+        @test c.rownames[:zs] == (:H, :He)
+
+        add_identifier!(c, "ID", :ParticleIDs)
+        @test c[:ParticleIDs] == "ID"
+        set_units!(c, :Coordinates, nothing, u"m")
+        @test c.units[:pos] == (nothing, u"m")
+        set_rownames!(c, "ZS", (:H, :He, :Fe))
+        @test c.rownames[:zs] == (:H, :He, :Fe)
+        set_rownames!(c, "ZS", nothing)
+        @test !haskey(c.rownames, :zs)
+
+        c2 = copy(c)
+        delete!(c2, :Coordinates)
+        @test !haskey(c2, "POS") && !haskey(c2, :pos)
+        @test haskey(c, "POS")
+
+        table = CosmoReaderBase.ConfigManager.properties(c, ["ID"])
+        @test Set(row.prop for row in table) == Set(["POS", "ID", "ZS"])
+        @test only(row.available for row in table if row.prop == "ID")
+        @test !only(row.available for row in table if row.prop == "ZS")
+        @test all(ismissing(row.available) for row in CosmoReaderBase.ConfigManager.properties(c))
+
+        @test repr("text/plain", PropertyConfig()) == "PropertyConfig: "
+    end
+
+    @testset "ParticleTypeConfig" begin
+        c = ParticleTypeConfig{Int}()
+        add_particle_type!(c, 0, :gas, 1)
+        add_particle_type!(c, 1, :dm, 2)
+
+        @test c[:gas] == 0
+        @test particleidentifier(c, 1) == :dm
+        @test particleindex(c, :dm) == 2
+        @test particlearray(c, :dm, [10, 20, 30]) == 20
+        @test particlearray(c, :dm, [1 2; 3 4; 5 6]) == [3, 4]
+        @test particlearrayview(c, :dm, [1 2; 3 4; 5 6]) == [3, 4]
+        @test particlearrayview(c, :dm, [1 2; 3 4; 5 6]) isa SubArray
+        @test haskey(c, :dm)
+        @test get(c, :stars, nothing) === nothing
+
+        c2 = copy(c)
+        delete!(c2, :gas)
+        @test !haskey(c2, :gas)
+        @test haskey(c, :gas)
+        delete!(c2, 1)
+        @test !haskey(c2, :dm)
+    end
+
+    @testset "show" begin
+        s = get_snapshot(mocksim(), 2)
+        pc = SimulationParticleCollection(s, Particles(:dm, :id => [1]))
+        @test startswith(repr("text/plain", pc), "ParticleCollection at z = 1.0 in MockSim")
+        @test startswith(repr("text/plain", Halo(s, 3)), "Halo 3 at z = 1.0 in MockSim")
+        @test repr(Subhalo(s, 3)) == "Subhalo 3"
+        @test startswith(repr("text/plain", Halos(s, :id => [1, 2])), "Halos at z = 1.0 in MockSim")
     end
 end
