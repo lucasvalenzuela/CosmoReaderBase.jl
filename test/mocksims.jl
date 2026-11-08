@@ -1,0 +1,232 @@
+"""
+Minimal implementation of the CosmoReaderBase interface for the tests.
+
+`mocksim()` is a periodic cosmological box with three snapshots at the redshifts `REDSHIFTS`, halos,
+subhalos, and a merger tree; `mocksim(; cosmological=false)` is a non-cosmological simulation with the
+same data. Simulation units are `km/h` for lengths and `kg/h` for masses, comoving lengths are in `km`.
+"""
+module MockSims
+
+using CosmoReaderBase
+using CosmoReaderBase: AbstractHalo, AbstractMergerTree, AbstractMergerTreeNode, SnapParams
+using CosmoParticles
+using Cosmology: Cosmology
+using Unitful
+
+const CRB = CosmoReaderBase
+
+export mocksim, MockSnapshot, MockTree, MockNode, H0, REDSHIFTS, BOX
+
+const H0 = 0.5
+const BOX = 100.0
+const REDSHIFTS = [2.0, 1.0, 0.0]
+const TIMES = [1.0, 2.0, 3.0]
+
+const SIMUNITS = Dict{Symbol,Tuple}(
+    :pos => (p -> 1 / p.h0, u"km"),
+    :vel => (nothing, u"km/s"),
+    :mass => (p -> 1 / p.h0, u"kg"),
+    :rvir => (p -> 1 / p.h0, u"km"),
+)
+const PROPEXP = Dict(:pos => 1, :vel => 1, :rvir => 1)
+
+# particle data in simulation units
+const PARTICLES = Dict(
+    :dm => Dict(
+        :id => [1, 2, 3, 4, 5, 6],
+        :pos => [
+            2.0 99.0 3.0 50.0 50.0 80.0
+            50.0 50.0 50.0 50.0 52.0 20.0
+            50.0 50.0 50.0 50.0 50.0 20.0
+        ],
+        :mass => [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+    ),
+    :gas => Dict(
+        :id => [7, 8, 9],
+        :pos => [
+            0.5 50.0 98.0
+            51.0 51.0 50.0
+            50.0 50.0 50.0
+        ],
+        :mass => [0.5, 0.5, 0.5],
+    ),
+)
+
+# halo data in simulation units; halo 1 lies across the box border at x = 0
+const HALOS = Dict(:pos => [1.0 50.0; 50.0 51.0; 50.0 50.0], :rvir => [5.0, 4.0], :mass => [2.5, 1.5])
+const HALO_PARTICLE_IDS = [[1, 2, 7], [5, 8]]
+const HALO_SUBHALOS = [[1, 2], [3]]
+const HALO_MAIN_SUBHALO = [1, 3]
+const SUBHALOS = Dict(:pos => [1.0 99.0 50.0; 50.0 50.0 51.0; 50.0 50.0 50.0], :mass => [2.0, 0.5, 1.5])
+const SUBHALO_HALO = [1, 1, 2]
+
+struct MockConfig <: CRB.AbstractCosmoReaderConfig
+    cosmological::Bool
+end
+
+const MockSimulation = CosmoSimulation{MockConfig}
+
+struct MockSnapshot{S<:MockSimulation} <: AbstractSnapshot{S}
+    sim::S
+    id::Int
+end
+
+mocksim(; cosmological::Bool=true) = CosmoSimulation(MockConfig(cosmological), "mockdir")
+
+params(s::MockSnapshot) = SnapParams(H0, is_cosmological(get_simulation(s)) ? redshift(s) : 0.0)
+
+convert_prop(val, prop, s::MockSnapshot; units=:physical, unitful=false) =
+    CRB.convert_sim_to(val, prop, SIMUNITS, params(s); units, unitful, propexp=PROPEXP)
+
+# simulation
+CRB.get_name(::MockSimulation) = "MockSim"
+CRB.is_cosmological(sim::MockSimulation) = sim.config.cosmological
+CRB.isperiodic(::MockSimulation) = true
+CRB.cosmology(::MockSimulation) = Cosmology.cosmology(; h=H0, OmegaM=0.3)
+CRB.has_tree(::MockSimulation) = true
+CRB.get_tree(sim::MockSimulation) = MockTree(sim)
+
+function CRB.get_snapshot(sim::MockSimulation, id)
+    id in eachindex(REDSHIFTS) || throw(ArgumentError("snapshot $id does not exist"))
+    return MockSnapshot(sim, id)
+end
+CRB.get_first_snapshot(sim::MockSimulation) = MockSnapshot(sim, firstindex(REDSHIFTS))
+CRB.get_last_snapshot(sim::MockSimulation) = MockSnapshot(sim, lastindex(REDSHIFTS))
+CRB.snapshots(sim::MockSimulation; rev::Bool=false) =
+    (MockSnapshot(sim, id) for id in (rev ? reverse(eachindex(REDSHIFTS)) : eachindex(REDSHIFTS)))
+CRB.get_nearest_snapshot(sim::MockSimulation, z::Real) =
+    MockSnapshot(sim, argmin(abs.(1 ./ (1 .+ REDSHIFTS) .- 1 / (1 + z))))
+
+function CRB.boxcorners(sim::MockSimulation; units::Symbol=:comoving, unitful::Bool=false)
+    units in (:sim, :comoving) || throw(ArgumentError("units must be :sim or :comoving"))
+    p = SnapParams(H0, 0.0)
+    conv(a) = CRB.convert_sim_to(a, :pos, SIMUNITS, p; units, unitful, propexp=PROPEXP)
+    return conv(zeros(3)), conv(fill(BOX, 3))
+end
+
+# snapshot
+function CRB.redshift(s::MockSnapshot)
+    is_cosmological(get_simulation(s)) || throw(ArgumentError("a non-cosmological simulation has no redshift"))
+    return REDSHIFTS[s.id]
+end
+CRB.prev_snapshot(s::MockSnapshot) = s.id == firstindex(REDSHIFTS) ? nothing : MockSnapshot(s.sim, s.id - 1)
+CRB.next_snapshot(s::MockSnapshot) = s.id == lastindex(REDSHIFTS) ? nothing : MockSnapshot(s.sim, s.id + 1)
+CRB.simulation_time_isolated(s::MockSnapshot; units::Symbol=:physical, unitful::Bool=false) =
+    unitful && units !== :sim ? TIMES[s.id] * u"Gyr" : TIMES[s.id]
+
+# particles
+function CRB.read_particles(s::MockSnapshot, typeprops::AbstractVector{<:Union{Tuple,Pair}}; kwargs...)
+    pc = SimulationParticleCollection(s)
+    for (type, props) in typeprops
+        data = PARTICLES[type]
+        p = Particles(type)
+        for prop in props
+            p[prop] = convert_prop(data[prop], prop, s; kwargs...)
+        end
+        setproperty!(pc, type, p)
+    end
+    return pc
+end
+CRB.read_particles(s::MockSnapshot; kwargs...) =
+    read_particles(s, [type => collect(keys(data)) for (type, data) in PARTICLES]; kwargs...)
+CRB.read_particles(s::MockSnapshot, type::Symbol; kwargs...) =
+    read_particles(s, [type => collect(keys(PARTICLES[type]))]; kwargs...)
+
+with_props(typeprops, props...) = [type => union(tprops, props) for (type, tprops) in typeprops]
+
+function CRB.read_particles(
+    s::MockSnapshot,
+    typeprops::AbstractVector{<:Union{Tuple,Pair}},
+    ids::AbstractVector;
+    kwargs...,
+)
+    return filter(read_particles(s, with_props(typeprops, :id); kwargs...); ids)
+end
+
+function CRB.read_particles_in_cuboid(
+    s::MockSnapshot,
+    typeprops::AbstractVector{<:Union{Tuple,Pair}},
+    lowerleft::AbstractArray,
+    upperright::AbstractArray;
+    units::Symbol=:physical,
+    unitful::Bool=false,
+    shift_to_center::Bool=false,
+)
+    pc = read_particles(s, with_props(typeprops, :pos); units, unitful)
+    center = (lowerleft .+ upperright) ./ 2
+    lengths = boxlengths(s; units, unitful)
+    translate_periodic!(pc, center, lengths, :pos)
+    filter!(pc, CosmoCuboid(lowerleft, upperright))
+    shift_to_center && translate!(pc, -center)
+    for (type, props) in typeprops
+        :pos in props || delete!(pc[type], :pos)
+    end
+    return pc
+end
+
+# halos and subhalos
+CRB.read_particle_ids(h::Halo{<:MockSnapshot}) = copy(HALO_PARTICLE_IDS[h.id])
+CRB.read_particle_ids(h::Subhalo{<:MockSnapshot}) = h.id == 2 ? [2] : copy(HALO_PARTICLE_IDS[SUBHALO_HALO[h.id]])
+
+halodata(::Halo) = HALOS
+halodata(::Subhalo) = SUBHALOS
+function CRB.read_prop_simunits(h::AbstractHalo{<:MockSnapshot}, prop::Symbol)
+    val = halodata(h)[prop]
+    return val isa AbstractMatrix ? val[:, h.id] : val[h.id]
+end
+CRB.convert_halo_prop(val, prop::Symbol, h::AbstractHalo{<:MockSnapshot}; kwargs...) =
+    convert_prop(val, prop, get_snapshot(h); kwargs...)
+
+CRB.get_subhalos(h::Halo{<:MockSnapshot}) = [Subhalo(h.snapshot, id) for id in HALO_SUBHALOS[h.id]]
+CRB.get_halo(s::Subhalo{<:MockSnapshot}) = Halo(s.snapshot, SUBHALO_HALO[s.id])
+CRB.get_main_subhalo(h::Halo{<:MockSnapshot}) = Subhalo(h.snapshot, HALO_MAIN_SUBHALO[h.id])
+
+columns(a::AbstractMatrix, ids) = a[:, ids]
+columns(a::AbstractVector, ids) = a[ids]
+
+function readhalos(H, data, s::MockSnapshot, props, ids; kwargs...)
+    converted = (prop => convert_prop(columns(data[prop], ids), prop, s; kwargs...) for prop in props)
+    return H(s, :id => collect(ids), converted...)
+end
+CRB.read_halos(s::MockSnapshot, props::AbstractVector{Symbol}, ids::AbstractVector=eachindex(HALOS[:mass]); kwargs...) =
+    readhalos(Halos, HALOS, s, props, ids; kwargs...)
+CRB.read_subhalos(s::MockSnapshot, props::AbstractVector{Symbol}, ids::AbstractVector=eachindex(SUBHALOS[:mass]); kwargs...) =
+    readhalos(Subhalos, SUBHALOS, s, props, ids; kwargs...)
+
+# merger tree: (snapshot id, subhalo id) => (first progenitor, next progenitor sibling, descendant)
+const TREE = Dict(
+    (1, 1) => (nothing, nothing, (2, 1)),
+    (2, 1) => ((1, 1), (2, 2), (3, 1)),
+    (2, 2) => (nothing, nothing, (3, 1)),
+    (3, 1) => ((2, 1), nothing, nothing),
+)
+
+struct MockTree{S<:MockSimulation} <: AbstractMergerTree{S}
+    simulation::S
+end
+
+struct MockNode{T<:MockTree,AS<:MockSnapshot} <: AbstractMergerTreeNode
+    tree::T
+    snapshot::AS
+    subid::Int
+end
+
+node(tree::MockTree, key::Nothing) = nothing
+node(tree::MockTree, (snapid, subid)) = MockNode(tree, MockSnapshot(tree.simulation, snapid), subid)
+key(n::MockNode) = (n.snapshot.id, n.subid)
+
+function CRB.get_tree_node(tree::MockTree, s::Subhalo)
+    k = (s.snapshot.id, s.id)
+    haskey(TREE, k) || throw(ArgumentError("subhalo $(s.id) is not in the merger tree"))
+    return node(tree, k)
+end
+CRB.get_subhalo(n::MockNode) = Subhalo(n.snapshot, n.subid)
+CRB.first_progenitor(n::MockNode) = node(n.tree, TREE[key(n)][1])
+CRB.next_progenitor_sibling(n::MockNode) = node(n.tree, TREE[key(n)][2])
+CRB.descendant(n::MockNode) = node(n.tree, TREE[key(n)][3])
+CRB.has_prop(::MockNode, prop) = prop in keys(SUBHALOS)
+CRB.read_prop_simunits(n::MockNode, prop::Symbol) = CRB.read_prop_simunits(get_subhalo(n), prop)
+CRB.convert_halonode_prop(val, prop::Symbol, n::MockNode; kwargs...) =
+    convert_prop(val, prop, n.snapshot; kwargs...)
+
+end

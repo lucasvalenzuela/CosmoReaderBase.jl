@@ -92,8 +92,7 @@ function SimulationParticleCollection(snapshot::AbstractSnapshot, p::Particles, 
 end
 
 
-Base.copy(pc::SimulationParticleCollection) =
-    SimulationParticleCollection(copy(pc.snapshot), copy(pc.particles))
+Base.copy(pc::SimulationParticleCollection) = SimulationParticleCollection(pc.snapshot, copy(pc.particles))
 Base.empty(pc::SimulationParticleCollection) = SimulationParticleCollection(pc.snapshot, empty(pc.particles))
 function Base.:(==)(pc1::SimulationParticleCollection, pc2::SimulationParticleCollection)
     return pc1.snapshot == pc2.snapshot && pc1.particles == pc2.particles

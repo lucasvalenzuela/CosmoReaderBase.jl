@@ -1,11 +1,15 @@
 using CosmoReaderBase
 using Test
-using Unitful
 using Aqua
+using CosmoParticles
 using ExplicitImports
 using JET
+using Unitful
 
 const CRB = CosmoReaderBase
+
+include("mocksims.jl")
+using .MockSims
 
 @testset "CosmoReaderBase.jl" begin
     @testset "Code quality" begin
@@ -169,6 +173,25 @@ const CRB = CosmoReaderBase
                     end
                 end
             end
+        end
+    end
+
+    @testset "SimulationParticleCollection" begin
+        s = get_snapshot(mocksim(), 3)
+        pc = read_particles(s)
+
+        @testset "copy" begin
+            pc2 = copy(pc)
+            @test pc2 == pc
+            @test pc2 !== pc
+            @test pc2.snapshot === pc.snapshot
+            @test pc2.dm === pc.dm
+        end
+
+        @testset "Transformations" begin
+            @test translate(pc, [1.0, 0.0, 0.0]).dm.pos == pc.dm.pos .+ [1.0, 0.0, 0.0]
+            @test rotate(pc, [0 1 0; -1 0 0; 0 0 1]).gas.pos_x == pc.gas.pos_y
+            @test get_snapshot(translate(pc, [1.0, 0.0, 0.0])) === s
         end
     end
 end

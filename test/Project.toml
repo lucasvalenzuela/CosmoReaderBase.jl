@@ -1,6 +1,8 @@
 [deps]
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+CosmoParticles = "b2fead7a-f6ae-4e5b-9c3d-9b85ace3042d"
 CosmoReaderBase = "6579406a-6dd7-4184-8517-ba945250c43d"
+Cosmology = "76746363-e552-5dba-9a5a-cef6fa9cc5ab"
 ExplicitImports = "7d51a73a-1435-4ff3-83d9-f097790105c7"
 JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
@@ -11,6 +13,8 @@ CosmoReaderBase = {path = ".."}
 
 [compat]
 Aqua = "0.8.14"
+CosmoParticles = "0.4"
+Cosmology = "1"
 ExplicitImports = "1.15"
 JET = "0.13"
 Test = "1"
