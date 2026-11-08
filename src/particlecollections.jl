@@ -145,6 +145,8 @@ Individual properties of the Halo can be saved in `props`. The reading routines
 will use `props` to save properties in simulation units. To get the values converted to units,
 [`read_prop`](@ref) should be used.
 
+Two Halos are equal (`==`) if they have the same snapshot, id and particles; `props` is not compared.
+
 The following methods have to be implemented for `Halo{<:AbstractSnapshot}`:
 - [`get_subhalos`](@ref)
 - [`get_main_subhalo`](@ref)
@@ -169,6 +171,8 @@ A Subhalo's particle collection belonging to a snapshot of a cosmological simula
 Individual properties of the Subhalo can be saved in `props`. The reading routines
 will use `props` to save properties in simulation units. To get the values converted to units,
 [`read_prop`](@ref) should be used.
+
+Two Subhalos are equal (`==`) if they have the same snapshot, id and particles; `props` is not compared.
 
 The following methods have to be implemented for `Subhalo{<:AbstractSnapshot}`:
 - [`get_halo(::AbstractHalo)`](@ref)
