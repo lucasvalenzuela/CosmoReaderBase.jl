@@ -193,6 +193,15 @@ using .MockSims
             @test rotate(pc, [0 1 0; -1 0 0; 0 0 1]).gas.pos_x == pc.gas.pos_y
             @test get_snapshot(translate(pc, [1.0, 0.0, 0.0])) === s
         end
+
+        @testset "Order of particle types" begin
+            types = [:stars, :gas, :dm, :bh, :tracers]
+            ps = [Particles(type) for type in types]
+            @test collect(keys(SimulationParticleCollection(s, ps...))) == types
+            @test collect(keys(SimulationParticleCollection(s, (types .=> ps)...))) == types
+            @test collect(keys(Halo(s, 1, ps...))) == types
+            @test collect(keys(Subhalo(s, 1, Dict{Symbol,Any}(), (types .=> ps)...))) == types
+        end
     end
 
     @testset "read_particles!" begin

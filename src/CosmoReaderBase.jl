@@ -3,6 +3,7 @@ module CosmoReaderBase
 import Cosmology
 import Cosmology: cosmology, lookback_time
 using CosmoParticles
+using OrderedCollections: OrderedDict
 using Unitful
 
 include("cosmosims.jl")

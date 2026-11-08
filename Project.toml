@@ -6,11 +6,13 @@ version = "0.2.5"
 [deps]
 CosmoParticles = "b2fead7a-f6ae-4e5b-9c3d-9b85ace3042d"
 Cosmology = "76746363-e552-5dba-9a5a-cef6fa9cc5ab"
+OrderedCollections = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
 Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 
 [compat]
 CosmoParticles = "0.4"
 Cosmology = "1"
+OrderedCollections = "1.6, 2"
 Unitful = "1.29"
 julia = "1.12"
 

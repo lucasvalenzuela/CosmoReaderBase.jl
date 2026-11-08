@@ -21,7 +21,7 @@ CosmoParticles.redshift(pc::AbstractSimulationParticleCollection) = redshift(get
 """
     struct SimulationParticleCollection{AS<:AbstractSnapshot,AP<:AbstractParticles} <: AbstractSimulationParticleCollection{AP}
         snapshot::AS
-        particles::Dict{Symbol,AP}
+        particles::OrderedDict{Symbol,AP}
     end
 
 Particle collection belonging to a snapshot of a cosmological simulation.
@@ -29,7 +29,7 @@ Particle collection belonging to a snapshot of a cosmological simulation.
 struct SimulationParticleCollection{AS<:AbstractSnapshot,AP<:AbstractParticles} <:
        AbstractSimulationParticleCollection{AS,AP}
     snapshot::AS
-    particles::Dict{Symbol,AP}
+    particles::OrderedDict{Symbol,AP}
 end
 
 
@@ -45,7 +45,7 @@ function SimulationParticleCollection(
     ::Type{AP},
     snapshot::AS,
 ) where {AP<:AbstractParticles,AS<:AbstractSnapshot}
-    return SimulationParticleCollection{AS,AP}(snapshot, Dict{Symbol,AP}())
+    return SimulationParticleCollection{AS,AP}(snapshot, OrderedDict{Symbol,AP}())
 end
 function SimulationParticleCollection(s::AS) where {AS<:AbstractSnapshot}
     return SimulationParticleCollection(Particles, s)
@@ -66,7 +66,7 @@ function SimulationParticleCollection(
     pair::Pair{Symbol,AP},
     pairs::Pair{Symbol,AP}...,
 ) where {AP<:AbstractParticles,AS<:AbstractSnapshot}
-    SimulationParticleCollection{AS,AP}(snapshot, Dict{Symbol,AP}(pair, pairs...))
+    SimulationParticleCollection{AS,AP}(snapshot, OrderedDict{Symbol,AP}(pair, pairs...))
 end
 
 """
@@ -75,7 +75,7 @@ end
 Create a particle collection for the given `snapshot` from multiple
 [`Particles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/#CosmoParticles.Particles).
 
-The `Dict` keys are taken from the
+The dictionary keys are taken from the
 [`Particles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/#CosmoParticles.Particles) type.
 
 # Example
@@ -84,7 +84,7 @@ SimulationParticleCollection(snapshot, Particles(:dm), Particles(:gas))
 ```
 """
 function SimulationParticleCollection(snapshot::AbstractSnapshot, p::Particles, ps::Particles...)
-    particles = Dict(p.type => p)
+    particles = OrderedDict(p.type => p)
     for particle in ps
         particles[particle.type] = particle
     end
@@ -140,7 +140,7 @@ get_id(halo::AbstractHalo) = halo.id
         snapshot::AS
         id::T
         props::Dict{Symbol,Any}
-        particles::Dict{Symbol,AP}
+        particles::OrderedDict{Symbol,AP}
     end
 
 A Halo's particle collection belonging to a snapshot of a cosmological simulation.
@@ -157,7 +157,7 @@ struct Halo{AS<:AbstractSnapshot,AP<:AbstractParticles,T} <: AbstractHalo{AS,AP,
     snapshot::AS
     id::T
     props::Dict{Symbol,Any}
-    particles::Dict{Symbol,AP}
+    particles::OrderedDict{Symbol,AP}
 end
 
 """
@@ -165,7 +165,7 @@ end
         snapshot::AS
         id::T
         props::Dict{Symbol,Any}
-        particles::Dict{Symbol,AP}
+        particles::OrderedDict{Symbol,AP}
     end
 
 A Subhalo's particle collection belonging to a snapshot of a cosmological simulation.
@@ -183,7 +183,7 @@ struct Subhalo{AS<:AbstractSnapshot,AP<:AbstractParticles,T} <: AbstractHalo{AS,
     snapshot::AS
     id::T
     props::Dict{Symbol,Any}
-    particles::Dict{Symbol,AP}
+    particles::OrderedDict{Symbol,AP}
 end
 
 for H in [:Halo, :Subhalo]
@@ -202,7 +202,7 @@ for H in [:Halo, :Subhalo]
             id::T,
             props=Dict{Symbol,Any}(),
         ) where {AP<:AbstractParticles,AS<:AbstractSnapshot,T}
-            return $H{AS,AP,T}(snapshot, id, props, Dict{Symbol,AP}())
+            return $H{AS,AP,T}(snapshot, id, props, OrderedDict{Symbol,AP}())
         end
         function $H(s::AS, id, props=Dict{Symbol,Any}()) where {AS<:AbstractSnapshot}
             return $H(Particles, s, id, props)
@@ -225,7 +225,7 @@ for H in [:Halo, :Subhalo]
             pair::Pair{Symbol,AP},
             pairs::Pair{Symbol,AP}...,
         ) where {AP<:AbstractParticles,AS<:AbstractSnapshot,T}
-            $H{AS,AP,T}(snapshot, id, props, Dict{Symbol,AP}(pair, pairs...))
+            $H{AS,AP,T}(snapshot, id, props, OrderedDict{Symbol,AP}(pair, pairs...))
         end
         function $H(
             snapshot::AS,
@@ -242,7 +242,7 @@ for H in [:Halo, :Subhalo]
         Create a $($(lowercase(String(H)))) particle collection for the given `snapshot` from multiple
         [`Particles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/#CosmoParticles.Particles).
 
-        The `Dict` keys are taken from the
+        The dictionary keys are taken from the
         [`Particles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/#CosmoParticles.Particles)
         type.
 
@@ -252,7 +252,7 @@ for H in [:Halo, :Subhalo]
         ```
         """
         function $H(snapshot::AbstractSnapshot, id, props::Dict, p::Particles, ps::Particles...)
-            particles = Dict(p.type => p)
+            particles = OrderedDict(p.type => p)
             for particle in ps
                 particles[particle.type] = particle
             end
