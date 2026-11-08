@@ -271,6 +271,24 @@ using .MockSims
                 @test !haskey(h, :rvir)
             end
         end
+
+        @testset "Indexing and iteration" begin
+            for (H, T) in ((Halos, Halo), (Subhalos, Subhalo))
+                h = H(s, :mass => [1.0, 2.0])
+                @test length(h) == 2
+                @test lastindex(h) == 2
+                @test length(H(s)) == 0
+                @test collect(H(s)) == T[]
+                @test_throws "creating a $T requires the property :id" h[1]
+                @test_throws "creating a $T requires the property :id" collect(h)
+
+                h.id = [3, 4]
+                @test h[end] == T(s, 4)
+                @test_throws BoundsError h[3]
+                @test collect(h) isa Vector{<:T}
+                @test eltype(H(s)) == T
+            end
+        end
     end
 
     @testset "hash" begin

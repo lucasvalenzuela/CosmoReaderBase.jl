@@ -125,17 +125,18 @@ function Base.show(io::IO, mime::MIME"text/plain", h::AbstractHalos)
 end
 
 
-function Base.getindex(h::Halos, index::Integer)
-    @assert haskey(h, :id)
-    return Halo(h.snapshot, h.id[index])
+for (H, T) in [(:Halos, :Halo), (:Subhalos, :Subhalo)]
+    quote
+        function Base.getindex(h::$H, index::Integer)
+            haskey(h, :id) || throw(ArgumentError("creating a $($(String(T))) requires the property :id"))
+            return $T(h.snapshot, h.id[index])
+        end
+
+        Base.eltype(::Type{<:$H}) = $T
+    end |> eval
 end
 
-function Base.getindex(h::Subhalos, index::Integer)
-    @assert haskey(h, :id)
-    return Subhalo(h.snapshot, h.id[index])
-end
+Base.length(h::AbstractHalos) = CosmoParticles.particle_number(h)
+Base.lastindex(h::AbstractHalos) = length(h)
 
-Base.length(h::AbstractHalos) = length(h.id)
-Base.lastindex(h::AbstractHalos) = lastindex(h.id)
-
-Base.iterate(h::AbstractHalos, state=1) = state > length(h.id) ? nothing : (h[state], state + 1)
+Base.iterate(h::AbstractHalos, state=1) = state > length(h) ? nothing : (h[state], state + 1)
