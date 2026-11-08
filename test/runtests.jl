@@ -260,4 +260,23 @@ using .MockSims
             end
         end
     end
+
+    @testset "hash" begin
+        s = get_snapshot(mocksim(), 3)
+        dm, gas = Particles(:dm, :id => [1]), Particles(:gas, :id => [2])
+        objects = [
+            SimulationParticleCollection(s, dm, gas),
+            Halo(s, 1, dm, gas),
+            Subhalo(s, 1, dm, gas),
+            Halos(s, :id => [1, 2], :mass => [1.0, 2.0]),
+            Subhalos(s, :id => [1, 2], :mass => [1.0, 2.0]),
+        ]
+        for x in objects
+            @test copy(x) == x
+            @test hash(copy(x)) == hash(x)
+            @test copy(x) in Set(objects)
+        end
+        @test hash(Halo(s, 1, dm, gas)) != hash(Halo(s, 2, dm, gas))
+        @test hash(Halo(s, 1, dm, gas)) != hash(Subhalo(s, 1, dm, gas))
+    end
 end

@@ -97,6 +97,8 @@ Base.empty(pc::SimulationParticleCollection) = SimulationParticleCollection(pc.s
 function Base.:(==)(pc1::SimulationParticleCollection, pc2::SimulationParticleCollection)
     return pc1.snapshot == pc2.snapshot && pc1.particles == pc2.particles
 end
+Base.hash(pc::SimulationParticleCollection, h::UInt) =
+    hash(pc.particles, hash(pc.snapshot, hash(:SimulationParticleCollection, h)))
 
 function Base.propertynames(pc::SimulationParticleCollection, private::Bool=false)
     if private
@@ -270,6 +272,7 @@ for H in [:Halo, :Subhalo]
                    halo1.id == halo2.id &&
                    halo1.particles == halo2.particles
         end
+        Base.hash(halo::$H, h::UInt) = hash(halo.particles, hash(halo.id, hash(halo.snapshot, hash($(QuoteNode(H)), h))))
 
         function Base.propertynames(halo::$H, private::Bool=false)
             if private

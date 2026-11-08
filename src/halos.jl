@@ -84,6 +84,7 @@ Base.copy(h::AH) where {AH<:AbstractHalos} = AH(h.snapshot, copy(h.props))
 Base.empty(h::AH) where {AH<:AbstractHalos} = AH(h.snapshot, empty(h.props))
 Base.:(==)(h1::AH, h2::AH) where {AH<:AbstractHalos} =
     h1.snapshot == h2.snapshot && isequal(h1.props, h2.props)
+Base.hash(h::AH, x::UInt) where {AH<:AbstractHalos} = hash(h.props, hash(h.snapshot, hash(nameof(AH), x)))
 
 """
     get_snapshot(h::AbstractHalos)
