@@ -194,4 +194,22 @@ using .MockSims
             @test get_snapshot(translate(pc, [1.0, 0.0, 0.0])) === s
         end
     end
+
+    @testset "read_particles!" begin
+        s = get_snapshot(mocksim(), 2)
+        typeprops = [:dm => [:id, :pos], :gas => [:id, :pos]]
+        dmpos = [4.0 -2.0; 100.0 100.0; 100.0 100.0]
+        gaspos = [1.0; 102.0; 100.0;;]
+
+        @testset "Particles of the halo" begin
+            for (units, factor) in ((:comoving, 1), (:physical, 1 / (1 + REDSHIFTS[2])))
+                h = read_particles!(Halo(s, 1), typeprops; units)
+                @test h.dm.id == [1, 2]
+                @test h.dm.pos ≈ dmpos * factor
+                @test h.gas.pos ≈ gaspos * factor
+            end
+            h = read_particles!(Halo(s, 1), typeprops; units=:comoving, unitful=true)
+            @test h.dm.pos ≈ dmpos * u"km"
+        end
+    end
 end

@@ -172,7 +172,7 @@ function read_particles!(
     posprop::Symbol=:pos,
     kwargs...,
 )
-    pc = read_particles(get_snapshot(halo), typeprops, read_particle_ids(halo); kwargs...)
+    pc = read_particles(get_snapshot(halo), typeprops, read_particle_ids(halo); units, unitful, kwargs...)
     copy!(halo, pc)
 
     # shift according to halo center
