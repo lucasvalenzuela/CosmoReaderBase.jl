@@ -15,7 +15,7 @@ using Unitful
 
 const CRB = CosmoReaderBase
 
-export mocksim, MockSnapshot, MockTree, MockNode, H0, REDSHIFTS, BOX
+export mocksim, MockSnapshot, MockTree, MockNode, H0, REDSHIFTS, BOX, baresim, BareSnapshot, BareNode
 
 const H0 = 0.5
 const BOX = 100.0
@@ -228,5 +228,15 @@ CRB.has_prop(::MockNode, prop) = prop in keys(SUBHALOS)
 CRB.read_prop_simunits(n::MockNode, prop::Symbol) = CRB.read_prop_simunits(get_subhalo(n), prop)
 CRB.convert_halonode_prop(val, prop::Symbol, n::MockNode; kwargs...) =
     convert_prop(val, prop, n.snapshot; kwargs...)
+
+# types that implement none of the interface functions
+struct BareConfig <: CRB.AbstractCosmoReaderConfig end
+struct BareSnapshot{S} <: AbstractSnapshot{S}
+    sim::S
+    id::Int
+end
+struct BareNode <: AbstractMergerTreeNode end
+
+baresim() = CosmoSimulation(BareConfig(), "baredir")
 
 end

@@ -1,16 +1,20 @@
+function get_subhalos end
+
 """
     get_subhalos(halo::Halo) -> Vector{Subhalo}
 
 Returns the subhalos of the halo.
 """
-function get_subhalos(::Halo) end
+get_subhalos(::Halo)
+
+function get_halo end
 
 """
     get_halo(subhalo::Subhalo) -> Halo
 
 Returns the host halo of the subhalo.
 """
-function get_halo(::Subhalo) end
+get_halo(::Subhalo)
 
 """
     get_parent_subhalo(subhalo::Subhalo) -> Subhalo
@@ -19,12 +23,14 @@ Returns the parent subhalo of the subhalo, or `nothing` if it does not have a pa
 """
 get_parent_subhalo(::Subhalo) = nothing
 
+function get_main_subhalo end
+
 """
     get_main_subhalo(halo::Halo) -> Subhalo
 
 Returns the main subhalo of the halo.
 """
-function get_main_subhalo(::Halo) end
+get_main_subhalo(::Halo)
 
 """
     is_main_subhalo(subhalo::Subhalo)

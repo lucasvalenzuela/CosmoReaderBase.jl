@@ -84,6 +84,8 @@ By default returns `halonode.snapshot`.
 """
 get_snapshot(h::AbstractMergerTreeNode) = h.snapshot
 
+function has_prop end
+
 """
     has_prop(halonode::AbstractMergerTreeNode, prop) -> Bool
 
@@ -91,7 +93,7 @@ Returns `true` if the halo node has the passed property.
 
 Also see [`read_prop`](@ref).
 """
-function has_prop(::AbstractMergerTreeNode, prop) end
+has_prop(::AbstractMergerTreeNode, prop)
 
 """
     read_prop(halonode::AbstractMergerTreeNode, prop; units=:physical, unitful=false)
@@ -118,7 +120,9 @@ Contrary to [`read_prop`](@ref), this function always reads in the value from th
 
 This is not exported.
 """
-function read_prop_simunits(::AbstractMergerTreeNode, ::Symbol) end
+read_prop_simunits(::AbstractMergerTreeNode, ::Symbol)
+
+function convert_halonode_prop end
 
 """
     convert_halonode_prop(val, prop::Symbol, halonode::AbstractMergerTreeNode; units::Symbol, unitful::Bool)
@@ -130,7 +134,7 @@ The passed value can be a scalar value (`Number`) or an array of values (`Abstra
 
 This is not exported.
 """
-function convert_halonode_prop(_, ::Symbol, ::AbstractMergerTreeNode) end
+convert_halonode_prop(_, ::Symbol, ::AbstractMergerTreeNode)
 
 """
     get_halo(halonode::AbstractMergerTreeNode) -> Halo
@@ -141,12 +145,14 @@ By default returns the halo of the corresponding subhalo.
 """
 get_halo(h::AbstractMergerTreeNode) = get_halo(get_subhalo(h))
 
+function get_subhalo end
+
 """
     get_subhalo(::AbstractMergerTreeNode) -> Subhalo
 
 Returns the subhalo object corresponding to the halo node from the merger tree.
 """
-function get_subhalo(::AbstractMergerTreeNode) end
+get_subhalo(::AbstractMergerTreeNode)
 
 """
     get_tree_node(halo::AbstractHalo) -> AbstractMergerTreeNode
@@ -158,10 +164,16 @@ For a `Halo` object, by default the halo node corresponding to its first subhalo
 get_tree_node(h::Subhalo; kwargs...) = get_tree_node(get_tree(h; kwargs...), h)
 get_tree_node(h::Halo; kwargs...) = get_tree_node(get_tree(h; kwargs...), h)
 
-function get_tree_node(::AbstractMergerTree, h::Subhalo) end
+"""
+    get_tree_node(tree::AbstractMergerTree, subhalo::Subhalo) -> AbstractMergerTreeNode
+
+Returns the node of the merger tree that corresponds to the subhalo.
+"""
+get_tree_node(::AbstractMergerTree, ::Subhalo)
 
 get_tree_node(tree::AbstractMergerTree, h::Halo) = get_tree_node(tree, get_main_subhalo(h))
 
+function first_progenitor end
 
 """
     first_progenitor(halo::AbstractHalo) -> AbstractHalo
@@ -171,7 +183,9 @@ Returns the first or main progenitor of the halo, or `nothing` if it does not ex
 
 The progenitor is not necessarily from the immediate previous snapshot of the passed halo.
 """
-function first_progenitor(::AbstractMergerTreeNode) end
+first_progenitor(::AbstractMergerTreeNode)
+
+function descendant end
 
 """
     descendant(halo::AbstractHalo) -> AbstractHalo
@@ -181,7 +195,9 @@ Returns the descendant of the halo, or `nothing` if it does not exist.
 
 The descendant is not necessarily from the immediate next snapshot of the passed halo.
 """
-function descendant(::AbstractMergerTreeNode) end
+descendant(::AbstractMergerTreeNode)
+
+function next_progenitor_sibling end
 
 """
     next_progenitor_sibling(halo::AbstractHalo) -> AbstractHalo
@@ -192,7 +208,7 @@ Returns the next progenitor sibling of the halo, or `nothing` if it does not exi
 Next progenitor sibling means the next halo that has the same descendant as the passed halo.
 The sibling progenitor is not necessarily from the same snapshot as the passed halo.
 """
-function next_progenitor_sibling(::AbstractMergerTreeNode) end
+next_progenitor_sibling(::AbstractMergerTreeNode)
 
 """
     prev_progenitor_sibling(halo::AbstractHalo) -> AbstractHalo

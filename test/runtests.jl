@@ -314,4 +314,55 @@ using .MockSims
         @test_throws TypeError Halos{Int}
         @test_throws TypeError Subhalos{Int}
     end
+
+    @testset "Interface functions without implementation" begin
+        sim = baresim()
+        s = BareSnapshot(sim, 1)
+        h, sh = Halo(s, 1), Subhalo(s, 1)
+        node = BareNode()
+
+        @test has_tree(sim) == false
+        @test get_tree(sim) === nothing
+        @test get_parent_subhalo(sh) === nothing
+
+        for f in (
+            particle_properties,
+            halo_properties,
+            subhalo_properties,
+            get_first_snapshot,
+            get_last_snapshot,
+            snapshots,
+            cosmology,
+            isperiodic,
+            boxcorners,
+            boxlengths,
+            is_cosmological,
+            CRB.get_name,
+        )
+            @test_throws MethodError f(sim)
+        end
+        @test_throws MethodError get_snapshot(sim, 1)
+        @test_throws MethodError get_nearest_snapshot(sim, 0.5)
+
+        for f in (prev_snapshot, next_snapshot, redshift, CRB.simulation_time_isolated, read_particles)
+            @test_throws MethodError f(s)
+        end
+        @test_throws MethodError read_particles(s, [:dm => [:id]])
+        @test_throws MethodError read_particles(s, [:dm => [:id]], [1])
+        @test_throws MethodError CRB.read_particles_in_cuboid(s, [:dm => [:id]], zeros(3), ones(3))
+        @test_throws MethodError read_halos(s, [:mass])
+        @test_throws MethodError read_subhalos(s, [:mass], [1])
+
+        @test_throws MethodError get_subhalos(h)
+        @test_throws MethodError get_main_subhalo(h)
+        @test_throws MethodError get_halo(sh)
+        @test_throws MethodError read_particle_ids(h)
+        @test_throws MethodError read_prop(h, :mass)
+
+        for f in (get_subhalo, first_progenitor, descendant, next_progenitor_sibling)
+            @test_throws MethodError f(node)
+        end
+        @test_throws MethodError has_prop(node, :mass)
+        @test_throws MethodError read_prop(node, :mass)
+    end
 end

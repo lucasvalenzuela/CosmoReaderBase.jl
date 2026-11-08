@@ -1,3 +1,5 @@
+function read_particles end
+
 """
     read_particles(snapshot::AbstractSnapshot[, type::Symbol[, props]]) -> SimulationParticleCollection
     read_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector{<:Union{Tuple,Pair}}) -> SimulationParticleCollection
@@ -17,7 +19,7 @@ The value of `typeprops` is a vector of tuples or pairs in the format of
   `units=:sim`.
 - `verbose::Bool=false`: whether the output should be verbose or not
 """
-function read_particles(::AbstractSnapshot) end
+read_particles(::AbstractSnapshot)
 
 # to implement:
 # read_particles(snapshot::AbstractSnapshot)
@@ -52,7 +54,7 @@ read in first and particles outside the radius are read in.
 
 For the format of `typeprops` and further possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
 """
-function read_particles(::AbstractSnapshot, ::AbstractVector{<:Union{Tuple,Pair}}, ::AbstractVector) end
+read_particles(::AbstractSnapshot, ::AbstractVector{<:Union{Tuple,Pair}}, ::AbstractVector)
 
 function read_particles(
     snapshot::AbstractSnapshot,
@@ -449,6 +451,8 @@ function read_particles!(
     read_particles!(halo, pc, nothing, radius; kwargs...)
 end
 
+function read_particles_in_cuboid end
+
 """
     read_particles_in_cuboid(snapshot::AbstractSnapshot, typeprops::AbstractVector{<:Union{Tuple,Pair}}, lowerleft::AbstractArray, upperright::AbstractArray) -> SimulationParticleCollection
 
@@ -463,19 +467,21 @@ For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref), and
 
 This is not exported.
 """
-function read_particles_in_cuboid(
+read_particles_in_cuboid(
     ::AbstractSnapshot,
     ::AbstractVector{<:Union{Tuple,Pair}},
     ::AbstractArray,
     ::AbstractArray,
-) end
+)
+
+function read_particle_ids end
 
 """
     read_particle_ids(halo::AbstractHalo) -> Vector
 
 Returns the particle IDs of the halo.
 """
-function read_particle_ids(::AbstractHalo) end
+read_particle_ids(::AbstractHalo)
 
 """
     read_prop(halo::AbstractHalo, prop::Symbol)
@@ -496,6 +502,8 @@ function read_prop(halo::AbstractHalo, prop::Symbol; units::Symbol=:physical, un
     return convert_halo_prop(val, prop, halo; units, unitful)
 end
 
+function read_prop_simunits end
+
 """
     read_prop_simunits(halo::AbstractHalo, prop::Symbol; verbose=false)
 
@@ -505,7 +513,9 @@ Contrary to [`read_prop`](@ref), this function always reads in the value from th
 
 This is not exported.
 """
-function read_prop_simunits(::AbstractHalo, ::Symbol) end
+read_prop_simunits(::AbstractHalo, ::Symbol)
+
+function convert_halo_prop end
 
 """
     convert_halo_prop(val, prop::Symbol, halo::AbstractHalo; units::Symbol, unitful::Bool)
@@ -517,8 +527,10 @@ The passed value can be a scalar value (`Number`) or an array of values (`Abstra
 
 This is not exported.
 """
-function convert_halo_prop(_, ::Symbol, ::AbstractHalo) end
+convert_halo_prop(_, ::Symbol, ::AbstractHalo)
 
+
+function convert_particle_prop! end
 
 """
     convert_particle_prop!(val, prop::Symbol, snapshot::AbstractSnapshot; units::Symbol, unitful::Bool)
@@ -530,4 +542,4 @@ The passed value can be a scalar value (`Number`) or an array of values (`Abstra
 
 This is not exported.
 """
-function convert_particle_prop!(_, ::Symbol, ::AbstractSnapshot) end
+convert_particle_prop!(_, ::Symbol, ::AbstractSnapshot)

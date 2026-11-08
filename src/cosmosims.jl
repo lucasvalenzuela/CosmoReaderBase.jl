@@ -14,6 +14,8 @@ abstract type AbstractCosmoReaderConfig end
 
 Base.broadcastable(config::AbstractCosmoReaderConfig) = Ref(config)
 
+function particle_properties end
+
 """
     particle_properties(config::AbstractCosmoReaderConfig)
     particle_properties(sim::AbstractCosmoSimulation)
@@ -29,7 +31,9 @@ The table has the following column names:
 - `available`: `true`, `false`, or `missing`, depending on whether the property is actually available for the
   current simulation at hand
 """
-function particle_properties(config::AbstractCosmoReaderConfig) end
+particle_properties(config::AbstractCosmoReaderConfig)
+
+function halo_properties end
 
 """
     halo_properties(config::AbstractCosmoReaderConfig)
@@ -46,7 +50,9 @@ The table has the following column names:
 - `available`: `true`, `false`, or `missing`, depending on whether the property is actually available for the
   current simulation at hand
 """
-function halo_properties(config::AbstractCosmoReaderConfig) end
+halo_properties(config::AbstractCosmoReaderConfig)
+
+function subhalo_properties end
 
 """
     subhalo_properties(config::AbstractCosmoReaderConfig)
@@ -63,7 +69,7 @@ The table has the following column names:
 - `available`: `true`, `false`, or `missing`, depending on whether the property is actually available for the
   current simulation at hand
 """
-function subhalo_properties(config::AbstractCosmoReaderConfig) end
+subhalo_properties(config::AbstractCosmoReaderConfig)
 
 """
     abstract type AbstractCosmoSimulation end
@@ -107,12 +113,16 @@ Returns the merger tree, or `nothing` if it does not exist for the simulation.
 """
 get_tree(::AbstractCosmoSimulation) = nothing
 
+function get_snapshot end
+
 """
     get_snapshot(sim::AbstractCosmoSimulation, snapid) -> AbstractSnapshot
 
 Returns the simulation's snapshot of the given `snapid`.
 """
-function get_snapshot(::AbstractCosmoSimulation, snapid) end
+get_snapshot(::AbstractCosmoSimulation, snapid)
+
+function get_nearest_snapshot end
 
 """
     get_nearest_snapshot(sim::AbstractCosmoSimulation, z::Real) -> AbstractSnapshot
@@ -121,21 +131,27 @@ function get_snapshot(::AbstractCosmoSimulation, snapid) end
 Returns the nearest snapshot of the simulation to the redshift `z` or to the simulation time
 if the simulation is non-cosmological.
 """
-function get_nearest_snapshot(::AbstractCosmoSimulation, ::Number) end
+get_nearest_snapshot(::AbstractCosmoSimulation, ::Number)
+
+function get_first_snapshot end
 
 """
     get_first_snapshot(sim::AbstractCosmoSimulation) -> AbstractSnapshot
 
 Returns the first snapshot of the simulation, i.e., the one at the highest redshift.
 """
-function get_first_snapshot(::AbstractCosmoSimulation) end
+get_first_snapshot(::AbstractCosmoSimulation)
+
+function get_last_snapshot end
 
 """
     get_last_snapshot(sim::AbstractCosmoSimulation) -> AbstractSnapshot
 
 Returns the last snapshot of the simulation, i.e., the one at the lowest redshift.
 """
-function get_last_snapshot(::AbstractCosmoSimulation) end
+get_last_snapshot(::AbstractCosmoSimulation)
+
+function snapshots end
 
 """
     snapshots(sim::AbstractCosmoSimulation)
@@ -145,7 +161,7 @@ Returns an iterator over the snapshots from earliest to latest in time.
 Keyword Arguments
 - `rev::Bool=false`: if `true`, the latest snapshots will be iterated over first
 """
-function snapshots(::AbstractCosmoSimulation) end
+snapshots(::AbstractCosmoSimulation)
 
 """
     Cosmology.cosmology(sim::AbstractCosmoSimulation) -> Cosmology.AbstractCosmology
@@ -154,14 +170,18 @@ Returns the cosmology associated with the simulation.
 
 See [Cosmology.jl](https://github.com/JuliaAstro/Cosmology.jl).
 """
-function cosmology(::AbstractCosmoSimulation) end
+cosmology(::AbstractCosmoSimulation)
+
+function isperiodic end
 
 """
     isperiodic(sim::AbstractCosmoSimulation) -> Bool
 
 Returns whether the simulated volume is periodic or not.
 """
-function isperiodic(::AbstractCosmoSimulation) end
+isperiodic(::AbstractCosmoSimulation)
+
+function boxcorners end
 
 """
     boxcorners(sim::AbstractCosmoSimulation) -> Vector, Vector
@@ -174,7 +194,7 @@ Returns a tuple of the lower left and upper right corners.
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`
 """
-function boxcorners(::AbstractCosmoSimulation) end
+boxcorners(::AbstractCosmoSimulation)
 
 """
     boxlengths(sim::AbstractCosmoSimulation) -> Vector
@@ -192,12 +212,16 @@ function boxlengths(sim::AbstractCosmoSimulation; kwargs...)
     return corners[2] .- corners[1]
 end
 
+function is_cosmological end
+
 """
     is_cosmological(sim::AbstractCosmoSimulation)
 
 Returns whether the simulation is cosmological, that is whether there is a redshift evolving.
 """
-function is_cosmological(::AbstractCosmoSimulation) end
+is_cosmological(::AbstractCosmoSimulation)
+
+function get_name end
 
 """
     get_name(::AbstractCosmoSimulation)
@@ -206,7 +230,7 @@ Returns the name of the simulation.
 
 This is not exported.
 """
-function get_name(::AbstractCosmoSimulation) end
+get_name(::AbstractCosmoSimulation)
 
 particle_properties(sim::AbstractCosmoSimulation) = particle_properties(get_config(sim))
 halo_properties(sim::AbstractCosmoSimulation) = halo_properties(get_config(sim))
@@ -292,26 +316,30 @@ This is not exported.
 """
 get_config(s::AbstractSnapshot) = get_config(get_simulation(s))
 
+function prev_snapshot end
+
 """
     prev_snapshot(snapshot::AbstractSnapshot) -> AbstractSnapshot
 
 Returns the previous existing snapshot.
 """
-function prev_snapshot(::AbstractSnapshot) end
+prev_snapshot(::AbstractSnapshot)
+
+function next_snapshot end
 
 """
     next_snapshot(snapshot::AbstractSnapshot) -> AbstractSnapshot
 
 Returns the next existing snapshot.
 """
-function next_snapshot(::AbstractSnapshot) end
+next_snapshot(::AbstractSnapshot)
 
 """
     CosmoParticles.redshift(snapshot::AbstractSnapshot)
 
 Returns the redshift of the snapshot.
 """
-function CosmoParticles.redshift(::AbstractSnapshot) end
+CosmoParticles.redshift(::AbstractSnapshot)
 
 """
     Cosmology.lookback_time(snapshot::AbstractSnapshot)
@@ -358,6 +386,8 @@ function simulation_time(s::AbstractSnapshot; units=:physical, unitful=false)
     end
 end
 
+function simulation_time_isolated end
+
 """
     simulation_time_isolated(s::AbstractSnapshot)
 
@@ -371,7 +401,7 @@ Returns the time of the snapshot for an isolated simulation.
 
 This is called by [`simulation_time`](@ref) and is not exported.
 """
-function simulation_time_isolated(s::AbstractSnapshot) end
+simulation_time_isolated(s::AbstractSnapshot)
 
 """
     Cosmology.cosmology(snapshot::AbstractSnapshot) -> Cosmology.AbstractCosmology

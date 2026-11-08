@@ -1,3 +1,5 @@
+function read_halos end
+
 """
     read_halos(snapshot::AbstractSnapshot, props::AbstractVector{Symbol}) -> Halos
 
@@ -6,7 +8,9 @@ Returns the halos in a snapshot with the specified properties.
 # Keyword arguments
 For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
 """
-function read_halos(::AbstractSnapshot, ::AbstractVector{Symbol}) end
+read_halos(::AbstractSnapshot, ::AbstractVector{Symbol})
+
+function read_subhalos end
 
 """
     read_subhalos(snapshot::AbstractSnapshot, props::AbstractVector{Symbol}) -> Subhalos
@@ -16,7 +20,7 @@ Returns the subhalos in a snapshot with the specified properties.
 # Keyword arguments
 For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
 """
-function read_subhalos(::AbstractSnapshot, ::AbstractVector{Symbol}) end
+read_subhalos(::AbstractSnapshot, ::AbstractVector{Symbol})
 
 # """
 # read_halos_in_cuboid(snapshot::AbstractSnapshot, props::AbstractVector{<:Symbol}, lowerleft::AbstractArray, upperright::AbstractArray) -> Halos
@@ -59,7 +63,7 @@ Returns the halos with the given ids in a snapshot with the specified properties
 
 For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref), and additionally:
 """
-function read_halos(::AbstractSnapshot, ::AbstractVector{Symbol}, ::AbstractVector) end
+read_halos(::AbstractSnapshot, ::AbstractVector{Symbol}, ::AbstractVector)
 
 """
     read_subhalos(snapshot::AbstractSnapshot, props::AbstractVector{<:Symbol}, ids::AbstractVector) -> Subhalos
@@ -68,4 +72,4 @@ Returns the subhalos with the given ids in a snapshot with the specified propert
 
 For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref), and additionally:
 """
-function read_subhalos(::AbstractSnapshot, ::AbstractVector{Symbol}, ::AbstractVector) end
+read_subhalos(::AbstractSnapshot, ::AbstractVector{Symbol}, ::AbstractVector)
