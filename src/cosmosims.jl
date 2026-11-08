@@ -249,7 +249,7 @@ get_dir(cs::CosmoSimulation) = cs.dir
 
 
 """
-    abstract type AbstractSnapshot{AbstractCosmoSimulation} end
+    abstract type AbstractSnapshot{ACS<:AbstractCosmoSimulation} end
 
 Abstract type for representing simulation snapshots in time.
 
@@ -265,7 +265,7 @@ Subtypes have to implement the following methods:
 
 This is not exported.
 """
-abstract type AbstractSnapshot{ACS} end
+abstract type AbstractSnapshot{ACS<:AbstractCosmoSimulation} end
 
 Base.broadcastable(s::AbstractSnapshot) = Ref(s)
 

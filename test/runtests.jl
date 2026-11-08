@@ -308,4 +308,10 @@ using .MockSims
         @test boxlengths(s; unitful=true) == fill(L, 3) * u"km"
         @test boxlengths(s; units=:sim) == fill(BOX, 3)
     end
+
+    @testset "Type parameters" begin
+        @test_throws TypeError AbstractSnapshot{Int}
+        @test_throws TypeError Halos{Int}
+        @test_throws TypeError Subhalos{Int}
+    end
 end
