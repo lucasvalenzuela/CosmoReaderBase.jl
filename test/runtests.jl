@@ -501,11 +501,11 @@ using .MockSims
     @testset "Halo properties and relations" begin
         s = get_snapshot(mocksim(), 3)
         hs = read_halos(s, [:pos, :rvir])
-        @test length(hs) == 2
-        @test hs.rvir == [10.0, 8.0]
+        @test length(hs) == 3
+        @test hs.rvir == [10.0, 8.0, 4.0]
         @test hs[2] == Halo(s, 2)
-        @test hs[end] == Halo(s, 2)
-        @test collect(hs) == [Halo(s, 1), Halo(s, 2)]
+        @test hs[end] == Halo(s, 3)
+        @test collect(hs) == [Halo(s, 1), Halo(s, 2), Halo(s, 3)]
         @test read_subhalos(s, [:mass], [2, 3]).id == [2, 3]
         @test get_snapshot(hs) === s
         @test redshift(hs) == REDSHIFTS[3]
@@ -522,6 +522,7 @@ using .MockSims
         @test get_subhalos(Halo(s, 1)) == [Subhalo(s, 1), Subhalo(s, 2)]
         @test get_halo(Subhalo(s, 2)) == Halo(s, 1)
         @test get_main_subhalo(Halo(s, 2)) == Subhalo(s, 3)
+        @test get_main_subhalo(Halo(s, 3)) === nothing
         @test is_main_subhalo(Subhalo(s, 1))
         @test !is_main_subhalo(Subhalo(s, 2))
         @test get_parent_subhalo(Subhalo(s, 2)) === nothing
@@ -570,6 +571,38 @@ using .MockSims
         @test get_tree(sub(s3, 1)) == get_tree(sim)
         @test get_simulation(get_tree(sim)) === sim
         @test get_tree(node) == get_tree(sim)
+
+        @testset "Missing relations" begin
+            @test first_progenitor_at(sub(s2, 2); id=1) === nothing
+            @test descendant_at(sub(s3, 1); id=2) === nothing
+            @test descendant_at(Halo(s2, 1), s1) === nothing
+            @test first_progenitor_sibling(sub(s3, 1)) === nothing
+            @test prev_progenitor_sibling(sub(s3, 1)) === nothing
+            @test first_progenitor_sibling(get_tree_node(sub(s3, 1))) === nothing
+        end
+
+        @testset "Nodes and keyword arguments" begin
+            node = get_tree_node(sub(s3, 1))
+            @test first_progenitor_at(node, 0.9) == get_tree_node(sub(s2, 1))
+            @test first_progenitor_at(node, s1) == get_tree_node(sub(s1, 1))
+            @test descendant_at(get_tree_node(sub(s1, 1)), 0.1) == node
+            @test descendant_at(get_tree_node(sub(s1, 1)); id=3) == node
+            @test first_progenitor_at(sub(s3, 1), 0.9; verbose=true) == sub(s2, 1)
+            @test first_progenitor_at(sub(s3, 1); id=1, verbose=true) == sub(s1, 1)
+            @test descendant_at(sub(s1, 1), s3; verbose=true) == sub(s3, 1)
+            @test first_progenitor(sub(s3, 1); verbose=true) == sub(s2, 1)
+            @test get_tree_node(sub(s3, 1); verbose=true) == node
+        end
+
+        @testset "Without merger tree or subhalos" begin
+            bare = baresim()
+            @test get_tree(bare; verbose=true) === nothing
+            @test_throws "the simulation of the halo has no merger tree" get_tree_node(
+                Subhalo(BareSnapshot(bare, 1), 1),
+            )
+            @test_throws "halo 3 has no subhalos and so no node in the merger tree" get_tree_node(Halo(s3, 3))
+            @test_throws "halo 3 has no subhalos" first_progenitor(Halo(s3, 3))
+        end
     end
 
     @testset "PropertyConfig" begin

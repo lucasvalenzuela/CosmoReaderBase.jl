@@ -52,11 +52,15 @@ const PARTICLES = Dict(
     ),
 )
 
-# halo data in simulation units; halo 1 lies across the box border at x = 0
-const HALOS = Dict(:pos => [1.0 50.0; 50.0 51.0; 50.0 50.0], :rvir => [5.0, 4.0], :mass => [2.5, 1.5])
-const HALO_PARTICLE_IDS = [[1, 2, 7], [5, 8]]
-const HALO_SUBHALOS = [[1, 2], [3]]
-const HALO_MAIN_SUBHALO = [1, 3]
+# halo data in simulation units; halo 1 lies across the box border at x = 0, halo 3 has no subhalos
+const HALOS = Dict(
+    :pos => [1.0 50.0 80.0; 50.0 51.0 20.0; 50.0 50.0 20.0],
+    :rvir => [5.0, 4.0, 2.0],
+    :mass => [2.5, 1.5, 1.0],
+)
+const HALO_PARTICLE_IDS = [[1, 2, 7], [5, 8], [6]]
+const HALO_SUBHALOS = [[1, 2], [3], Int[]]
+const HALO_MAIN_SUBHALO = [1, 3, nothing]
 const SUBHALOS = Dict(:pos => [1.0 99.0 50.0; 50.0 50.0 51.0; 50.0 50.0 50.0], :mass => [2.0, 0.5, 1.5])
 const SUBHALO_HALO = [1, 1, 2]
 
@@ -84,7 +88,7 @@ CRB.is_cosmological(sim::MockSimulation) = sim.config.cosmological
 CRB.isperiodic(::MockSimulation) = true
 CRB.cosmology(::MockSimulation) = Cosmology.cosmology(; h=H0, OmegaM=0.3)
 CRB.has_tree(::MockSimulation) = true
-CRB.get_tree(sim::MockSimulation) = MockTree(sim)
+CRB.get_tree(sim::MockSimulation; verbose::Bool=false) = MockTree(sim)
 
 function CRB.get_snapshot(sim::MockSimulation, id)
     id in eachindex(REDSHIFTS) || throw(ArgumentError("snapshot $id does not exist"))
@@ -181,7 +185,10 @@ CRB.convert_halo_prop(val, prop::Symbol, h::AbstractHalo{<:MockSnapshot}; kwargs
 
 CRB.get_subhalos(h::Halo{<:MockSnapshot}) = [Subhalo(h.snapshot, id) for id in HALO_SUBHALOS[h.id]]
 CRB.get_halo(s::Subhalo{<:MockSnapshot}) = Halo(s.snapshot, SUBHALO_HALO[s.id])
-CRB.get_main_subhalo(h::Halo{<:MockSnapshot}) = Subhalo(h.snapshot, HALO_MAIN_SUBHALO[h.id])
+function CRB.get_main_subhalo(h::Halo{<:MockSnapshot})
+    id = HALO_MAIN_SUBHALO[h.id]
+    return isnothing(id) ? nothing : Subhalo(h.snapshot, id)
+end
 
 columns(a::AbstractMatrix, ids) = a[:, ids]
 columns(a::AbstractVector, ids) = a[ids]

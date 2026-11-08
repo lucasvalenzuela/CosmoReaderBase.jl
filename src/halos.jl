@@ -28,7 +28,7 @@ function get_main_subhalo end
 """
     get_main_subhalo(halo::Halo) -> Subhalo
 
-Returns the main subhalo of the halo.
+Returns the main subhalo of the halo, or `nothing` if the halo has no subhalos.
 """
 get_main_subhalo(::Halo)
 

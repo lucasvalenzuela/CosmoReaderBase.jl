@@ -106,8 +106,11 @@ has_tree(::AbstractCosmoSimulation) = false
     get_tree(sim::AbstractCosmoSimulation) -> AbstractMergerTree
 
 Returns the merger tree, or `nothing` if it does not exist for the simulation.
+
+Implementations can take keyword arguments, e.g., to select one of several merger trees. The default method
+returns `nothing` and ignores all keyword arguments.
 """
-get_tree(::AbstractCosmoSimulation) = nothing
+get_tree(::AbstractCosmoSimulation; kwargs...) = nothing
 
 function get_snapshot end
 
