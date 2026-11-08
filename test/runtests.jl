@@ -245,4 +245,19 @@ using .MockSims
             @test issetequal(propertynames(h, true), [:snapshot, :props, :id, :mass])
         end
     end
+
+    @testset "Halos" begin
+        s = get_snapshot(mocksim(), 3)
+
+        @testset "copy" begin
+            for H in (Halos, Subhalos)
+                h = H(s, :id => [1, 2], :mass => [1.0, 2.0])
+                h2 = copy(h)
+                @test h2 == h
+                @test h2.mass === h.mass
+                h2.rvir = [3.0, 4.0]
+                @test !haskey(h, :rvir)
+            end
+        end
+    end
 end
