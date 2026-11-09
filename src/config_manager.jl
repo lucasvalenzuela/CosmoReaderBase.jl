@@ -34,7 +34,7 @@ export PropertyConfig,
 public properties
 
 """
-    struct PropertyConfig{T} where {T}
+    struct PropertyConfig{T}
         props::Dict{T,Symbol}
         identifiers::Dict{Symbol,T}
         units::Dict{Symbol,<:Tuple}
