@@ -416,19 +416,26 @@ The table has the following column names:
 See also [`CosmoReaderBase.particle_properties`](@ref), [`CosmoReaderBase.halo_properties`](@ref), [`CosmoReaderBase.subhalo_properties`](@ref), which require
 the format returned here.
 """
-function properties(c::PropertyConfig, available_props=nothing; private=startswith("_"))
+function properties(c::PropertyConfig{T}, available_props=nothing; private=startswith("_")) where {T}
     if !isnothing(available_props)
         avail = Set(available_props)
     else
         avail = nothing
     end
 
-    arr = [
+    Row = @NamedTuple{
+        prop::T,
+        unit::Union{Nothing,Unitful.Units},
+        identifiers::Vector{Symbol},
+        rownames::Union{Nothing,Tuple{Vararg{Symbol}}},
+        available::Union{Bool,Missing},
+    }
+    arr = Row[
         (;
             prop,
             unit=c.units[ident][2],
             identifiers=_get_identifiers(c, prop),
-            rownames=get(c.rownames, ident, Symbol[]),
+            rownames=get(c.rownames, ident, nothing),
             available=isnothing(avail) ? missing : prop in avail,
         ) for (prop, ident) in pairs(c.props) if !(private(prop))
     ]
@@ -437,7 +444,7 @@ function properties(c::PropertyConfig, available_props=nothing; private=startswi
     if !isnothing(avail)
         additional_props = setdiff(avail, keys(c.props))
         for prop in additional_props
-            push!(arr, (; prop, unit=nothing, identifiers=Symbol[], rownames=Symbol[], available=true))
+            push!(arr, (; prop, unit=nothing, identifiers=Symbol[], rownames=nothing, available=true))
         end
     end
 

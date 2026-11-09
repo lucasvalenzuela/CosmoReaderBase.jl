@@ -657,6 +657,13 @@ using .MockSims
         @test !only(row.available for row in table if row.prop == "ZS")
         @test all(ismissing(row.available) for row in CosmoReaderBase.ConfigManager.properties(c))
 
+        table = CosmoReaderBase.ConfigManager.properties(c, ["POS", "MASS"])
+        mass = only(row for row in table if row.prop == "MASS")
+        @test mass.unit === nothing && mass.rownames === nothing && mass.available
+        @test only(row.unit for row in table if row.prop == "POS") == u"m"
+        c3 = add_property!(PropertyConfig(), "POS", (nothing, u"km"), 1, :pos)
+        @test length(CosmoReaderBase.ConfigManager.properties(c3, ["POS", "MASS"])) == 2
+
         @test repr("text/plain", PropertyConfig()) == "PropertyConfig: "
 
         @testset "Symbol property names" begin
