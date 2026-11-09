@@ -678,6 +678,8 @@ using .MockSims
             set_units!(c, :zs, nothing, u"km")
             @test c.units[:zs] == (nothing, u"km")
             @test_throws "The property config object :mass is not defined" set_rownames!(c, :mass, nothing)
+            add_property!(c, :_hidden, (nothing, nothing), :hidden)
+            @test [row.prop for row in CosmoReaderBase.ConfigManager.properties(c)] == [:Zs]
         end
     end
 

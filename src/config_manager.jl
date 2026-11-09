@@ -395,7 +395,7 @@ Base.copy(c::PropertyConfig) = PropertyConfig(
 )
 
 """
-    properties(c::PropertyConfig, available_props=nothing; private=startswith("_"))
+    properties(c::PropertyConfig, available_props=nothing; private=prop -> startswith(string(prop), "_"))
 
 Returns the available properties as a `NamedTuple` vector.
 
@@ -410,13 +410,17 @@ The table has the following column names:
 # Arguments
 - `available_props`: vector of properties that are available from the simulation output, used for the `available`
   column
-- `private=startswith("_")`: function that takes a property name and returns true if it should not be output in
+- `private=prop -> startswith(string(prop), "_")`: function that takes a property name and returns true if it should not be output in
   the table
 
 See also [`CosmoReaderBase.particle_properties`](@ref), [`CosmoReaderBase.halo_properties`](@ref), [`CosmoReaderBase.subhalo_properties`](@ref), which require
 the format returned here.
 """
-function properties(c::PropertyConfig{T}, available_props=nothing; private=startswith("_")) where {T}
+function properties(
+    c::PropertyConfig{T},
+    available_props=nothing;
+    private=prop -> startswith(string(prop), "_"),
+) where {T}
     if !isnothing(available_props)
         avail = Set(available_props)
     else
