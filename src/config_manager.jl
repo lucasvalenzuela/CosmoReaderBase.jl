@@ -8,7 +8,7 @@ Configuration objects for the property names, units and particle types found in 
 ```jldoctest
 julia> using CosmoReaderBase.ConfigManager
 
-julia> c = add_property!(PropertyConfig(), "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates)
+julia> c = add_property!(PropertyConfig(), "POS", (p -> 1 / p.h0, u"kpc"), 1, :pos, :Coordinates)
 PropertyConfig: POS
 
 julia> c[:Coordinates]
@@ -44,13 +44,8 @@ public properties
 
 Configuration struct to manage the properties in a simulation file.
 
-It is recommended to create this configuration object in the following way (by default, `T` will be `String`):
-```julia
-using CosmoReaderBase.ConfigManager
-c = PropertyConfig() # or PropertyConfig{String}()
-add_property!(c, "POS", (h -> 1 / h.h0, u"kpc"), 1, :pos, :Coordinates, :POS)
-add_property!(c, "ID", (nothing, nothing), :id, :ParticleIDs, :ID)
-```
+It is recommended to create this configuration object with `PropertyConfig()` (where `T` is `String`) and to
+add the properties with [`add_property!`](@ref), as shown in the example below.
 
 # Attributes
 - `props`: `Dict` of the property names saved in the simulation output pointing to the default `Symbol`
@@ -69,11 +64,11 @@ add_property!(c, "ID", (nothing, nothing), :id, :ParticleIDs, :ID)
 ```jldoctest
 julia> using CosmoReaderBase.ConfigManager
 
-julia> c = PropertyConfig();
+julia> c = PropertyConfig(); # or PropertyConfig{String}()
 
-julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+julia> add_property!(c, "POS", (h -> 1 / h.h0, u"kpc"), 1, :pos, :Coordinates, :POS);
 
-julia> add_property!(c, "ID", (nothing, nothing), :id, :ParticleIDs);
+julia> add_property!(c, "ID", (nothing, nothing), :id, :ParticleIDs, :ID);
 
 julia> c[:ParticleIDs]
 "ID"
@@ -101,15 +96,6 @@ PropertyConfig() = PropertyConfig{String}()
 
 Adds the property `prop` with the given parameters to the configuration and returns `config`.
 
-Example usage:
-```julia
-using CosmoReaderBase.ConfigManager
-c = PropertyConfig() # or PropertyConfig{String}()
-add_property!(c, "POS", (h -> 1 / h.h0, u"kpc"), 1, :pos, :Coordinates, :POS)
-add_property!(c, "ID", (nothing, nothing), :id, :ParticleIDs, :ID)
-add_property!(c, "Zs", (nothing, nothing), (:He, :C, :O, :Ej) :zs, :GFM_Metals, :Zs)
-```
-
 # Arguments
 - `config::PropertyConfig{T}`: the configuration object to which to add the property
 - `prop::T`: property name saved in the simulation output, e.g. `"POS"`
@@ -131,12 +117,16 @@ julia> using CosmoReaderBase.ConfigManager
 
 julia> c = PropertyConfig();
 
-julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+julia> add_property!(c, "POS", (h -> 1 / h.h0, u"kpc"), 1, :pos, :Coordinates, :POS);
 
-julia> add_property!(c, "Zs", nothing, nothing, (:He, :C, :O), :zs, :Metals);
+julia> add_property!(c, "MASS", h -> 1e10 / h.h0, u"Msun", :mass, :Masses, :MASS);
 
-julia> c[:Metals], c.rownames[:Metals]
-("Zs", (:He, :C, :O))
+julia> add_property!(c, "ID", (nothing, nothing), :id, :ParticleIDs, :ID);
+
+julia> add_property!(c, "Zs", (nothing, nothing), (:He, :C, :O, :Ej), :zs, :GFM_Metals, :Zs);
+
+julia> c[:GFM_Metals], c.rownames[:GFM_Metals]
+("Zs", (:He, :C, :O, :Ej))
 ```
 """
 function add_property!(
@@ -261,7 +251,7 @@ julia> using CosmoReaderBase.ConfigManager
 
 julia> c = PropertyConfig();
 
-julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"kpc"), 1, :pos, :Coordinates);
 
 julia> add_identifier!(c, "POS", :positions);
 
@@ -298,27 +288,22 @@ Modifies the units of an existing property `prop` in the configuration.
 The property can be passed by its original name or by any of its identifiers.
 
 # Examples
-```julia
-using CosmoReaderBase.ConfigManager
-c = PropertyConfig()
-add_property!(c, "POS", (h -> 1 / h.h0, u"kpc"), 1, :pos, :Coordinates, :POS)
-set_units!(c, "POS", (nothing, u"kpc")) # no little h involved
-
-# or using the second syntax with four arguments and using one of the Symbol identifiers:
-set_units!(c, :Coordinates, h -> 1000, u"pc") # default to pc instead of kpc
-```
-
 ```jldoctest
 julia> using CosmoReaderBase.ConfigManager
 
 julia> c = PropertyConfig();
 
-julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+julia> add_property!(c, "POS", (h -> 1 / h.h0, u"kpc"), 1, :pos, :Coordinates, :POS);
 
-julia> set_units!(c, :Coordinates, nothing, u"m");
+julia> set_units!(c, "POS", (nothing, u"kpc")); # no little h involved
 
 julia> c.units[:pos]
-(nothing, m)
+(nothing, kpc)
+
+julia> set_units!(c, :Coordinates, h -> 1000, u"pc"); # four arguments and a Symbol identifier
+
+julia> c.units[:pos][2]
+pc
 ```
 
 See [`add_property!`](@ref) about creating new properties.
@@ -351,27 +336,22 @@ Modifies the row names of an existing property `prop` in the configuration.
 The property can be passed by its original name or by any of its identifiers.
 
 # Examples
-```julia
-using CosmoReaderBase.ConfigManager
-c = PropertyConfig()
-add_property!(c, "Zs", (h -> 1e10 / h.h0, u"Msun"), (:H, :He), :Zs, :Metallicities)
-set_rownames!(c, "Zs", (:H, :He, :Fe))
-
-# or removing the rownames entirely:
-set_rownames!(c, "Zs", nothing)
-```
-
 ```jldoctest
 julia> using CosmoReaderBase.ConfigManager
 
 julia> c = PropertyConfig();
 
-julia> add_property!(c, "Zs", (nothing, nothing), (:H, :He), :Zs, :Metallicities);
+julia> add_property!(c, "Zs", (h -> 1e10 / h.h0, u"Msun"), (:H, :He), :Zs, :Metallicities);
 
 julia> set_rownames!(c, "Zs", (:H, :He, :Fe));
 
 julia> c.rownames[:Metallicities]
 (:H, :He, :Fe)
+
+julia> set_rownames!(c, "Zs", nothing); # removes the row names
+
+julia> haskey(c.rownames, :Metallicities)
+false
 ```
 
 See [`add_property!`](@ref) about creating new properties.
@@ -403,7 +383,7 @@ julia> using CosmoReaderBase.ConfigManager
 
 julia> c = PropertyConfig();
 
-julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"kpc"), 1, :pos, :Coordinates);
 
 julia> delete!(c, :Coordinates);
 
@@ -448,7 +428,7 @@ julia> using CosmoReaderBase.ConfigManager
 
 julia> c = PropertyConfig();
 
-julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"kpc"), 1, :pos, :Coordinates);
 
 julia> c[:Coordinates]
 "POS"
@@ -467,7 +447,7 @@ julia> using CosmoReaderBase.ConfigManager
 
 julia> c = PropertyConfig();
 
-julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"kpc"), 1, :pos, :Coordinates);
 
 julia> c["POS"]
 :pos
@@ -486,7 +466,7 @@ julia> using CosmoReaderBase.ConfigManager
 
 julia> c = PropertyConfig();
 
-julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"kpc"), 1, :pos, :Coordinates);
 
 julia> get(c, :Coordinates, nothing)
 "POS"
@@ -508,7 +488,7 @@ julia> using CosmoReaderBase.ConfigManager
 
 julia> c = PropertyConfig();
 
-julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"kpc"), 1, :pos, :Coordinates);
 
 julia> get(c, "POS", nothing)
 :pos
@@ -530,7 +510,7 @@ julia> using CosmoReaderBase.ConfigManager
 
 julia> c = PropertyConfig();
 
-julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"kpc"), 1, :pos, :Coordinates);
 
 julia> haskey(c, :Coordinates), haskey(c, :Velocities)
 (true, false)
@@ -549,7 +529,7 @@ julia> using CosmoReaderBase.ConfigManager
 
 julia> c = PropertyConfig();
 
-julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"kpc"), 1, :pos, :Coordinates);
 
 julia> haskey(c, "POS"), haskey(c, "VEL")
 (true, false)
@@ -593,12 +573,12 @@ julia> using CosmoReaderBase.ConfigManager
 
 julia> c = PropertyConfig();
 
-julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"kpc"), 1, :pos, :Coordinates);
 
 julia> table = ConfigManager.properties(c, ["POS", "MASS"]);
 
 julia> first(table).prop, first(table).unit, first(table).available
-("POS", km, true)
+("POS", kpc, true)
 
 julia> last(table).prop, last(table).available
 ("MASS", true)

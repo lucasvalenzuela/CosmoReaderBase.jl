@@ -7,6 +7,7 @@ using Cosmology: Cosmology
 using ExplicitImports
 using JET
 using Unitful
+using UnitfulAstro
 
 const CRB = CosmoReaderBase
 
@@ -220,7 +221,7 @@ using .MockSims
                 @test h.gas.pos ≈ gaspos * factor
             end
             h = read_particles!(Halo(s, 1), typeprops; units=:comoving, unitful=true)
-            @test h.dm.pos ≈ dmpos * u"km"
+            @test h.dm.pos ≈ dmpos * u"kpc"
         end
     end
 
@@ -318,14 +319,14 @@ using .MockSims
         @test boxcorners(s; units=:comoving) == (zeros(3), fill(L, 3))
         @test boxcorners(s; units=:sim) == (zeros(3), fill(BOX, 3))
         @test boxlengths(s) == fill(a * L, 3)
-        @test boxlengths(s; units=:comoving, unitful=true) == fill(L, 3) * u"km"
+        @test boxlengths(s; units=:comoving, unitful=true) == fill(L, 3) * u"kpc"
         @test boxlengths(s; units=:sim) == fill(BOX, 3)
 
         # physical and comoving units are the same without a redshift
         s = get_snapshot(mocksim(; cosmological=false), 2)
         @test boxcorners(s) == (zeros(3), fill(L, 3))
         @test boxlengths(s) == fill(L, 3)
-        @test boxlengths(s; unitful=true) == fill(L, 3) * u"km"
+        @test boxlengths(s; unitful=true) == fill(L, 3) * u"kpc"
         @test boxlengths(s; units=:sim) == fill(BOX, 3)
     end
 
@@ -572,7 +573,7 @@ using .MockSims
         @test CRB.get_id(h) == 1
         @test read_prop(h, :rvir) == 10.0
         @test read_prop(h, :rvir; units=:sim) == 5.0
-        @test read_prop(h, :rvir; unitful=true) == 10.0u"km"
+        @test read_prop(h, :rvir; unitful=true) == 10.0u"kpc"
         @test read_prop(Halo(get_snapshot(mocksim(), 2), 1), :rvir) == 5.0
         h.props[:rvir] = 7.0
         @test read_prop(h, :rvir; units=:sim) == 7.0

@@ -8,7 +8,7 @@ DocMeta.setdocmeta!(
     CosmoReaderBase,
     :DocTestSetup,
     quote
-        using CosmoReaderBase, CosmoParticles, Unitful
+        using CosmoReaderBase, CosmoParticles, Unitful, UnitfulAstro
         Base.include(@__MODULE__, joinpath(pkgdir(CosmoReaderBase), "test", "mocksims.jl"))
         using .MockSims: mocksim
         sim = mocksim()

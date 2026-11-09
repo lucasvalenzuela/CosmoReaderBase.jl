@@ -170,7 +170,7 @@ julia> read_prop(node, :mass)
 4.0
 
 julia> read_prop(node, :mass; unitful=true)
-4.0 kg
+4.0 M⊙
 ```
 """
 function read_prop(halonode::AbstractMergerTreeNode, prop; kwargs...)
@@ -216,7 +216,7 @@ true
 julia> node = get_tree_node(Subhalo(get_snapshot(sim, 2), 1));
 
 julia> CosmoReaderBase.convert_halonode_prop(2.0, :mass, node; units=:physical, unitful=true)
-4.0 kg
+4.0 M⊙
 ```
 """
 convert_halonode_prop(_, ::Symbol, ::AbstractMergerTreeNode)

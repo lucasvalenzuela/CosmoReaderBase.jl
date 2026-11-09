@@ -38,7 +38,7 @@ The supported combinations are the following:
 
 # Examples
 ```jldoctest
-julia> CosmoReaderBase.assert_pos_of_unit_type([1.0, 2.0, 3.0]u"km", :physical, true)
+julia> CosmoReaderBase.assert_pos_of_unit_type([1.0, 2.0, 3.0]u"kpc", :physical, true)
 true
 
 julia> CosmoReaderBase.assert_pos_of_unit_type([1.0, 2.0, 3.0], :sim, false)
@@ -108,10 +108,10 @@ Any of `factor` and `u` can be `nothing`.
 
 # Examples
 ```jldoctest
-julia> CosmoReaderBase.convert_by_factor(1.5, 2, u"km")
-3.0 km
+julia> CosmoReaderBase.convert_by_factor(1.5, 2, u"kpc")
+3.0 kpc
 
-julia> CosmoReaderBase.convert_by_factor(3.0u"km", 0.5, u"m")
+julia> CosmoReaderBase.convert_by_factor(3.0u"kpc", 0.5, u"pc")
 1500.0
 ```
 """
@@ -221,7 +221,7 @@ Returns the (in-place) property array converted from simulation to other units g
 
 # Examples
 ```jldoctest
-julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"km"));
+julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"kpc"));
 
 julia> params = CosmoReaderBase.SnapParams(0.5, 1.0);
 
@@ -230,7 +230,7 @@ julia> CosmoReaderBase.convert_sim_to(10.0, :pos, simunits, params; units=:comov
 20.0
 
 julia> CosmoReaderBase.convert_sim_to(10.0, :pos, simunits, params; unitful=true)
-10.0 km
+10.0 kpc
 ```
 """
 function convert_sim_to end
@@ -256,7 +256,7 @@ Returns the (in-place) property array converted from simulation to other units g
 
 # Examples
 ```jldoctest
-julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"km"));
+julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"kpc"));
 
 julia> params = CosmoReaderBase.SnapParams(0.5, 1.0);
 
@@ -264,7 +264,7 @@ julia> params = CosmoReaderBase.SnapParams(0.5, 1.0);
 julia> CosmoReaderBase.convert_to_sim(20.0, :pos, simunits, params; units=:comoving)
 10.0
 
-julia> CosmoReaderBase.convert_to_sim(10.0u"km", :pos, simunits, params)
+julia> CosmoReaderBase.convert_to_sim(10.0u"kpc", :pos, simunits, params)
 10.0
 ```
 """
@@ -370,7 +370,7 @@ In-place version of [`convert_sim_to`](@ref).
 
 # Examples
 ```jldoctest
-julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"km"));
+julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"kpc"));
 
 julia> params = CosmoReaderBase.SnapParams(0.5, 1.0);
 
@@ -394,7 +394,7 @@ In-place version of [`convert_to_sim`](@ref).
 
 # Examples
 ```jldoctest
-julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"km"));
+julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"kpc"));
 
 julia> params = CosmoReaderBase.SnapParams(0.5, 1.0);
 

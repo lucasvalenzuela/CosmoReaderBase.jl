@@ -621,7 +621,7 @@ julia> read_prop(halo, :mass)
 5.0
 
 julia> read_prop(halo, :rvir; unitful=true)
-5.0 km
+5.0 kpc
 
 julia> read_prop(halo, :rvir; units=:sim)
 5.0
@@ -676,7 +676,7 @@ true
 julia> s = get_last_snapshot(sim);
 
 julia> CosmoReaderBase.convert_halo_prop(5.0, :rvir, Halo(s, 1); units=:physical, unitful=true)
-10.0 km
+10.0 kpc
 ```
 """
 convert_halo_prop(_, ::Symbol, ::AbstractHalo)

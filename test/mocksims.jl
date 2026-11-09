@@ -3,7 +3,8 @@ Minimal implementation of the CosmoReaderBase interface for the tests.
 
 `mocksim()` is a periodic cosmological box with three snapshots at the redshifts `REDSHIFTS`, halos,
 subhalos, and a merger tree; `mocksim(; cosmological=false)` is a non-cosmological simulation with the
-same data. Simulation units are `km/h` for lengths and `kg/h` for masses, comoving lengths are in `km`.
+same data. Simulation units are `kpc/h` for lengths, `M⊙/h` for masses, and `km/s` for velocities, as in
+GADGET; comoving lengths are in `kpc`.
 """
 module MockSims
 
@@ -12,6 +13,7 @@ using CosmoReaderBase: AbstractHalo, AbstractMergerTree, AbstractMergerTreeNode,
 using CosmoParticles
 using Cosmology: Cosmology
 using Unitful
+using UnitfulAstro
 
 const CRB = CosmoReaderBase
 
@@ -23,10 +25,10 @@ const REDSHIFTS = [2.0, 1.0, 0.0]
 const TIMES = [1.0, 2.0, 3.0]
 
 const SIMUNITS = Dict{Symbol,Tuple}(
-    :pos => (p -> 1 / p.h0, u"km"),
+    :pos => (p -> 1 / p.h0, u"kpc"),
     :vel => (nothing, u"km/s"),
-    :mass => (p -> 1 / p.h0, u"kg"),
-    :rvir => (p -> 1 / p.h0, u"km"),
+    :mass => (p -> 1 / p.h0, u"Msun"),
+    :rvir => (p -> 1 / p.h0, u"kpc"),
 )
 const PROPEXP = Dict(:pos => 1, :vel => 1, :rvir => 1)
 
