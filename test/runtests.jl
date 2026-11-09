@@ -545,6 +545,14 @@ using .MockSims
             @test read_particles!(Subhalo(s, 2), hshift; shift_to_center=true).dm.pos_x == [0.0]
             @test read_particles!(Subhalo(s, 2), hshift, nothing, 2.5; readall=true).dm.id == [2]
             @test read_particles!(Subhalo(s, 2), hshift, nothing, 2.5; shift_to_center=true).dm.pos_x == [0.0]
+
+            # positions relative to the center of halo 1, read without shifting
+            @test isnothing(h.props[:origin])
+            @test hshift.props[:origin] == [1.0, 50.0, 50.0]
+            sh = read_particles!(Subhalo(s, 2), hshift)
+            @test sh.props[:origin] == [1.0, 50.0, 50.0]
+            @test read_particles!(Subhalo(s, 2), sh; shift_to_center=true).dm.pos_x == [0.0]
+            @test read_particles!(Subhalo(s, 2), sh, nothing, 2.5; readall=true).dm.id == [2]
         end
     end
 

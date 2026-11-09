@@ -208,6 +208,10 @@ Particles are shifted across the box borders if the halo reaches across the bord
 If `pc` is a halo, the positions are kept as they are in `pc` unless `shift_to_center=true`, which shifts them
 to the center of `halo`, also if `pc` is shifted to its own center.
 
+The frame of the positions is stored in `halo.props`: `halo.props[:origin]` is the position in simulation units
+that the positions are relative to, or `nothing` if they are coordinates of the simulation box, and
+`halo.props[:shift_to_center]` is the value of the keyword argument `shift_to_center`.
+
 # Optional arguments
 - `radius`: A Number or a radius property of the halo as a Symbol to indicate what cubic volume around the halo's
   center should be read in. When a Number is passed, the units are assumed to be identical to the ones requested
@@ -260,7 +264,7 @@ function read_particles!(
     else
         translate_periodic!(halo, centerpos, posprop; units, unitful)
     end
-    halo.props[:shift_to_center] = shift_to_center
+    _set_origin!(halo, shift_to_center)
 
     return halo
 end
@@ -302,9 +306,8 @@ function read_particles!(
         filter!(pc; ids)
     end
 
-    halo.props[:shift_to_center] = shift_to_center
-
     copy!(halo, pc)
+    _set_origin!(halo, shift_to_center)
     return halo
 end
 
@@ -349,22 +352,34 @@ function read_particles!(
     else
         translate_periodic!(halo, centerpos, posprop; units, unitful)
     end
-    halo.props[:shift_to_center] = shift_to_center
+    _set_origin!(halo, shift_to_center)
     return halo
 end
 
-# Returns the center of `halo` in the coordinates of the particles of `pc`: relative to the center of `pc` if its
-# particles are shifted to its center, and for periodic boxes the periodic image closest to the center of `pc`.
+# Records the frame of the particle positions of `halo`: `halo.props[:origin]` is the position in simulation units
+# that the positions are relative to, or `nothing` if they are coordinates of the simulation box.
+function _set_origin!(halo::AbstractHalo, shift_to_center::Bool, origin=nothing)
+    halo.props[:shift_to_center] = shift_to_center
+    halo.props[:origin] = shift_to_center ? read_prop(halo, :pos; units=:sim) : origin
+    return halo
+end
+
+# Returns the center of `halo` in the frame of the particle positions of `pc`. For periodic boxes, this is the
+# periodic image closest to the origin of the frame, or to the center of `pc` for coordinates of the box.
 function _center_in_frame(halo::AbstractHalo, pc::AbstractHalo; units::Symbol, unitful::Bool)
-    centerpos = read_prop(halo, :pos; units, unitful)
-    pccenter = read_prop(pc, :pos; units, unitful)
-    Δ = centerpos .- pccenter
+    origin = get(pc.props, :origin, nothing)
+    reference = if isnothing(origin)
+        read_prop(pc, :pos; units, unitful)
+    else
+        convert_halo_prop(origin, :pos, pc; units, unitful)
+    end
+    Δ = read_prop(halo, :pos; units, unitful) .- reference
     snapshot = get_snapshot(pc)
     if isperiodic(get_simulation(snapshot))
         lengths = boxlengths(snapshot; units, unitful)
         Δ = Δ .- lengths .* round.(Δ ./ lengths)
     end
-    return get(pc.props, :shift_to_center, false) ? Δ : pccenter .+ Δ
+    return isnothing(origin) ? reference .+ Δ : Δ
 end
 
 # from already read-out halo within radius
@@ -396,9 +411,8 @@ function read_particles!(
         filter!(pc_halo; ids)
     end
 
-    halo.props[:shift_to_center] = shift_to_center
-
     copy!(halo, pc_halo)
+    _set_origin!(halo, shift_to_center, get(pc.props, :origin, nothing))
     return halo
 end
 
@@ -419,9 +433,8 @@ function read_particles!(
     ids = read_particle_ids(halo) |> sort!
     pc_halo = filter(pc; ids, affect=typeprops)
 
-    halo.props[:shift_to_center] = shift_to_center
-
     copy!(halo, pc_halo)
+    _set_origin!(halo, shift_to_center, get(pc.props, :origin, nothing))
     return halo
 end
 
@@ -470,9 +483,8 @@ function read_particles!(
         filter!(pc_halo; ids)
     end
 
-    halo.props[:shift_to_center] = shift_to_center
-
     copy!(halo, pc_halo)
+    _set_origin!(halo, shift_to_center)
     return halo
 end
 
