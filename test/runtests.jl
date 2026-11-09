@@ -416,7 +416,7 @@ using .MockSims
         s = get_snapshot(sim, 2)
         c = cosmology(sim)
         @test CRB.get_config(sim) === sim.config
-        @test CRB.get_dir(sim) == "mockdir"
+        @test CRB.get_dir(sim) == "path/to/simulation"
         @test CRB.get_config(s) === sim.config
         @test get_simulation(s) === sim
         @test get_snapshotid(s) == 2
@@ -736,9 +736,9 @@ using .MockSims
     @testset "show" begin
         s = get_snapshot(mocksim(), 2)
         pc = SimulationParticleCollection(s, Particles(:dm, :id => [1]))
-        @test startswith(repr("text/plain", pc), "ParticleCollection at z = 1.0 in MockSim")
-        @test startswith(repr("text/plain", Halo(s, 3)), "Halo 3 at z = 1.0 in MockSim")
+        @test startswith(repr("text/plain", pc), "ParticleCollection at z = 1.0 in Box")
+        @test startswith(repr("text/plain", Halo(s, 3)), "Halo 3 at z = 1.0 in Box")
         @test repr(Subhalo(s, 3)) == "Subhalo 3"
-        @test startswith(repr("text/plain", Halos(s, :id => [1, 2])), "Halos at z = 1.0 in MockSim")
+        @test startswith(repr("text/plain", Halos(s, :id => [1, 2])), "Halos at z = 1.0 in Box")
     end
 end

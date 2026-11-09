@@ -3,6 +3,17 @@
 
 Configuration objects for the property names, units and particle types found in simulation files:
 [`PropertyConfig`](@ref) and [`ParticleTypeConfig`](@ref).
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = add_property!(PropertyConfig(), "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates)
+PropertyConfig: POS
+
+julia> c[:Coordinates]
+"POS"
+```
 """
 module ConfigManager
 
@@ -53,6 +64,20 @@ add_property!(c, "ID", (nothing, nothing), :id, :ParticleIDs, :ID)
   or `:rho => -3`. This is necessary for the conversion between comoving and physical quantities.
 - `rownames::Dict{Symbol,NTuple}`: `Dict` of the row names of the properties,
   they can be used to create a `NamedRowArray`
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = PropertyConfig();
+
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+
+julia> add_property!(c, "ID", (nothing, nothing), :id, :ParticleIDs);
+
+julia> c[:ParticleIDs]
+"ID"
+```
 """
 struct PropertyConfig{T}
     props::Dict{T,Symbol}
@@ -99,6 +124,20 @@ add_property!(c, "Zs", (nothing, nothing), (:He, :C, :O, :Ej) :zs, :GFM_Metals, 
 - `rownames::Union{NTuple{N,Symbol},Nothing}`: row names of the property, for example for metals
 - `identifiers::Symbol...`: possible identifiers (at least one is needed) for usage when reading properties,
   e.g. `:pos`, `:Coordinates`, `:positions`, etc.
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = PropertyConfig();
+
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+
+julia> add_property!(c, "Zs", nothing, nothing, (:He, :C, :O), :zs, :Metals);
+
+julia> c[:Metals], c.rownames[:Metals]
+("Zs", (:He, :C, :O))
+```
 """
 function add_property!(
     c::PropertyConfig,
@@ -215,6 +254,20 @@ end
     add_identifier!(config::PropertyConfig, prop, identifier::Symbol)
 
 Adds a further identifier for an already existing property in the configuration and returns `config`.
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = PropertyConfig();
+
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+
+julia> add_identifier!(c, "POS", :positions);
+
+julia> c[:positions]
+"POS"
+```
 """
 function add_identifier!(c::PropertyConfig, prop, identifier::Symbol)
     _check_property(c, prop)
@@ -253,6 +306,19 @@ set_units!(c, "POS", (nothing, u"kpc")) # no little h involved
 
 # or using the second syntax with four arguments and using one of the Symbol identifiers:
 set_units!(c, :Coordinates, h -> 1000, u"pc") # default to pc instead of kpc
+```
+
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = PropertyConfig();
+
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+
+julia> set_units!(c, :Coordinates, nothing, u"m");
+
+julia> c.units[:pos]
+(nothing, m)
 ```
 
 See [`add_property!`](@ref) about creating new properties.
@@ -295,6 +361,19 @@ set_rownames!(c, "Zs", (:H, :He, :Fe))
 set_rownames!(c, "Zs", nothing)
 ```
 
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = PropertyConfig();
+
+julia> add_property!(c, "Zs", (nothing, nothing), (:H, :He), :Zs, :Metallicities);
+
+julia> set_rownames!(c, "Zs", (:H, :He, :Fe));
+
+julia> c.rownames[:Metallicities]
+(:H, :He, :Fe)
+```
+
 See [`add_property!`](@ref) about creating new properties.
 """
 function set_rownames!(c::PropertyConfig, prop, rownames::Union{Nothing,Tuple{Vararg{Symbol}}})
@@ -317,6 +396,20 @@ end
 
 Deletes the property in the configuration if it exists, else assumes it is an identifier and deletes the
 identifier for another property (but only if `prop` is a `Symbol`).
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = PropertyConfig();
+
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+
+julia> delete!(c, :Coordinates);
+
+julia> haskey(c, "POS"), haskey(c, :pos)
+(false, false)
+```
 """
 function Base.delete!(c::PropertyConfig, prop::Symbol)
     if haskey(c.props, prop)
@@ -348,6 +441,18 @@ end
     Base.getindex(config::PropertyConfig, identifier::Symbol)
 
 Returns the property corresponding to the identifier.
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = PropertyConfig();
+
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+
+julia> c[:Coordinates]
+"POS"
+```
 """
 Base.getindex(c::PropertyConfig, prop::Symbol) = getindex(c.identifiers, prop)
 
@@ -355,6 +460,18 @@ Base.getindex(c::PropertyConfig, prop::Symbol) = getindex(c.identifiers, prop)
     Base.getindex(config::PropertyConfig, identifier)
 
 Returns the default identifier corresponding to the property.
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = PropertyConfig();
+
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+
+julia> c["POS"]
+:pos
+```
 """
 Base.getindex(c::PropertyConfig, prop) = getindex(c.props, prop)
 
@@ -362,6 +479,21 @@ Base.getindex(c::PropertyConfig, prop) = getindex(c.props, prop)
     Base.get(config::PropertyConfig, identifier::Symbol, default)
 
 Returns the property corresponding to the identifier, or `default` if the identifier does not exist.
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = PropertyConfig();
+
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+
+julia> get(c, :Coordinates, nothing)
+"POS"
+
+julia> get(c, :Velocities, nothing) === nothing
+true
+```
 """
 Base.get(c::PropertyConfig, prop::Symbol, default) = get(c.identifiers, prop, default)
 
@@ -369,6 +501,21 @@ Base.get(c::PropertyConfig, prop::Symbol, default) = get(c.identifiers, prop, de
     Base.get(config::PropertyConfig, prop, default)
 
 Returns the default identifier corresponding to the property, or `default` if the property does not exist.
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = PropertyConfig();
+
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+
+julia> get(c, "POS", nothing)
+:pos
+
+julia> get(c, "VEL", nothing) === nothing
+true
+```
 """
 Base.get(c::PropertyConfig, prop, default) = get(c.props, prop, default)
 
@@ -376,6 +523,18 @@ Base.get(c::PropertyConfig, prop, default) = get(c.props, prop, default)
     Base.haskey(config::PropertyConfig, identifier::Symbol)
 
 Returns if the identifier exists in the configuration.
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = PropertyConfig();
+
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+
+julia> haskey(c, :Coordinates), haskey(c, :Velocities)
+(true, false)
+```
 """
 Base.haskey(c::PropertyConfig, prop::Symbol) = haskey(c.identifiers, prop)
 
@@ -383,6 +542,18 @@ Base.haskey(c::PropertyConfig, prop::Symbol) = haskey(c.identifiers, prop)
     Base.haskey(config::PropertyConfig, prop)
 
 Returns if the property exists in the configuration.
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = PropertyConfig();
+
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+
+julia> haskey(c, "POS"), haskey(c, "VEL")
+(true, false)
+```
 """
 Base.haskey(c::PropertyConfig, prop) = haskey(c.props, prop)
 
@@ -415,6 +586,23 @@ The table has the following column names:
 
 See also [`CosmoReaderBase.particle_properties`](@ref), [`CosmoReaderBase.halo_properties`](@ref), [`CosmoReaderBase.subhalo_properties`](@ref), which require
 the format returned here.
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = PropertyConfig();
+
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates);
+
+julia> table = ConfigManager.properties(c, ["POS", "MASS"]);
+
+julia> first(table).prop, first(table).unit, first(table).available
+("POS", km, true)
+
+julia> last(table).prop, last(table).available
+("MASS", true)
+```
 """
 function properties(
     c::PropertyConfig{T},
@@ -480,12 +668,19 @@ Configuration struct to manage the particle types in a simulation file.
 It is recommended to create this configuration object in the following way (where in this example the first
 number indicates the particle name, such as the 0-based index in Gadget format 2, and the second number is the
 1-based index that Julia is supposed to use when indexing into arrays):
-```julia
-using CosmoReaderBase.ConfigManager
-c = ParticleTypeConfig{Int}()
-add_particle_type!(c, 0, :gas, 1)
-add_particle_type!(c, 1, :dm, 2)
-add_particle_type!(c, 4, :stars, 5)
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = ParticleTypeConfig{Int}();
+
+julia> add_particle_type!(c, 0, :gas, 1);
+
+julia> add_particle_type!(c, 1, :dm, 2);
+
+julia> add_particle_type!(c, 4, :stars, 5);
+
+julia> c[:stars], particleindex(c, :stars)
+(4, 5)
 ```
 
 # Attributes
@@ -509,12 +704,19 @@ ParticleTypeConfig{T}() where {T} = ParticleTypeConfig(Dict{T,Symbol}(), Dict{Sy
 Adds the particle type `prop` with the given identifier and 1-based index to the configuration and returns `config`.
 
 Example usage:
-```julia
-using CosmoReaderBase.ConfigManager
-c = ParticleTypeConfig{Int}()
-add_particle_type!(c, 0, :gas, 1)
-add_particle_type!(c, 1, :dm, 2)
-add_particle_type!(c, 4, :stars, 5)
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = ParticleTypeConfig{Int}();
+
+julia> add_particle_type!(c, 0, :gas, 1);
+
+julia> add_particle_type!(c, 1, :dm, 2);
+
+julia> add_particle_type!(c, 4, :stars, 5);
+
+julia> c[:stars], particleindex(c, :stars)
+(4, 5)
 ```
 
 # Arguments
@@ -536,6 +738,22 @@ end
 
 Deletes the particle in the configuration if it exists, else assumes it is an identifier and deletes the
 identifier for another particle (but only if `prop` is a `Symbol`).
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = ParticleTypeConfig{Int}();
+
+julia> add_particle_type!(c, 0, :gas, 1);
+
+julia> add_particle_type!(c, 1, :dm, 2);
+
+julia> delete!(c, :gas);
+
+julia> haskey(c, :gas), haskey(c, :dm)
+(false, true)
+```
 """
 function Base.delete!(c::ParticleTypeConfig, prop::Symbol)
     if haskey(c.props, prop)
@@ -563,6 +781,20 @@ end
     Base.getindex(config::ParticleTypeConfig, identifier::Symbol)
 
 Returns the property corresponding to the identifier.
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = ParticleTypeConfig{Int}();
+
+julia> add_particle_type!(c, 0, :gas, 1);
+
+julia> add_particle_type!(c, 1, :dm, 2);
+
+julia> c[:dm]
+1
+```
 """
 Base.getindex(c::ParticleTypeConfig, identifier::Symbol) = getindex(c.identifiers, identifier)
 
@@ -570,6 +802,23 @@ Base.getindex(c::ParticleTypeConfig, identifier::Symbol) = getindex(c.identifier
     Base.get(config::ParticleTypeConfig, identifier::Symbol, default)
 
 Returns the property corresponding to the identifier, or `default` if the identifier does not exist.
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = ParticleTypeConfig{Int}();
+
+julia> add_particle_type!(c, 0, :gas, 1);
+
+julia> add_particle_type!(c, 1, :dm, 2);
+
+julia> get(c, :dm, nothing)
+1
+
+julia> get(c, :stars, nothing) === nothing
+true
+```
 """
 Base.get(c::ParticleTypeConfig, identifier::Symbol, default) = get(c.identifiers, identifier, default)
 
@@ -577,6 +826,20 @@ Base.get(c::ParticleTypeConfig, identifier::Symbol, default) = get(c.identifiers
     Base.haskey(config::ParticleTypeConfig, identifier::Symbol)
 
 Returns if the identifier exists in the configuration.
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = ParticleTypeConfig{Int}();
+
+julia> add_particle_type!(c, 0, :gas, 1);
+
+julia> add_particle_type!(c, 1, :dm, 2);
+
+julia> haskey(c, :dm), haskey(c, :stars)
+(true, false)
+```
 """
 Base.haskey(c::ParticleTypeConfig, identifier::Symbol) = haskey(c.identifiers, identifier)
 
@@ -586,6 +849,20 @@ Base.copy(c::ParticleTypeConfig) = ParticleTypeConfig(copy(c.props), copy(c.iden
     particleidentifier(config::ParticleTypeConfig, prop)
 
 Returns the identifier corresponding to the particle type name.
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = ParticleTypeConfig{Int}();
+
+julia> add_particle_type!(c, 0, :gas, 1);
+
+julia> add_particle_type!(c, 1, :dm, 2);
+
+julia> particleidentifier(c, 1)
+:dm
+```
 """
 particleidentifier(c::ParticleTypeConfig, prop) = getindex(c.props, prop)
 
@@ -593,6 +870,20 @@ particleidentifier(c::ParticleTypeConfig, prop) = getindex(c.props, prop)
     particleindex(config::ParticleTypeConfig, identifier::Symbol)
 
 Returns the 1-based index corresponding to the particle type identifier.
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = ParticleTypeConfig{Int}();
+
+julia> add_particle_type!(c, 0, :gas, 1);
+
+julia> add_particle_type!(c, 1, :dm, 2);
+
+julia> particleindex(c, :dm)
+2
+```
 """
 particleindex(c::ParticleTypeConfig, identifier::Symbol) = getindex(c.indices, identifier)
 
@@ -610,6 +901,20 @@ particlearray(config, :dm, masstab)
 ```
 
 See also [`particlearrayview`](@ref).
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = ParticleTypeConfig{Int}();
+
+julia> add_particle_type!(c, 0, :gas, 1);
+
+julia> add_particle_type!(c, 1, :dm, 2);
+
+julia> particlearray(c, :dm, [0.0, 1.5, 0.0, 0.0, 0.0, 0.0])
+1.5
+```
 """
 particlearray(c::ParticleTypeConfig, identifier::Symbol, a::AbstractVector) = a[particleindex(c, identifier)]
 
@@ -627,6 +932,23 @@ particlearray(config, :dm, smst)
 ```
 
 See also [`particlearrayview`](@ref).
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = ParticleTypeConfig{Int}();
+
+julia> add_particle_type!(c, 0, :gas, 1);
+
+julia> add_particle_type!(c, 1, :dm, 2);
+
+julia> particlearray(c, :dm, [1.0 2.0 3.0; 4.0 5.0 6.0])
+3-element Vector{Float64}:
+ 4.0
+ 5.0
+ 6.0
+```
 """
 particlearray(c::ParticleTypeConfig, identifier::Symbol, a::AbstractMatrix) =
     a[particleindex(c, identifier), :]
@@ -645,6 +967,23 @@ particlearrayview(config, :dm, smst)
 ```
 
 See also [`particlearray`](@ref).
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = ParticleTypeConfig{Int}();
+
+julia> add_particle_type!(c, 0, :gas, 1);
+
+julia> add_particle_type!(c, 1, :dm, 2);
+
+julia> particlearrayview(c, :dm, [1.0 2.0 3.0; 4.0 5.0 6.0])
+3-element view(::Matrix{Float64}, 2, :) with eltype Float64:
+ 4.0
+ 5.0
+ 6.0
+```
 """
 particlearrayview(c::ParticleTypeConfig, identifier::Symbol, a::AbstractMatrix) =
     @view a[particleindex(c, identifier), :]

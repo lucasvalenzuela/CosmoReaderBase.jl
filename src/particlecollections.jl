@@ -10,6 +10,19 @@ abstract type AbstractSimulationParticleCollection{AS,AP} <: AbstractParticleCol
     get_snapshot(pc::AbstractSimulationParticleCollection) -> AbstractSnapshot
 
 Returns the simulation snapshot that the particle collection is from.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> pc = read_particles(s, :dm);
+
+julia> get_snapshot(pc) == s
+true
+```
 """
 get_snapshot(pc::AbstractSimulationParticleCollection) = pc.snapshot
 
@@ -38,6 +51,17 @@ Create an empty particle collection of the passed type belonging to the passed `
 
 By default, the particle collection is created for the
 [`Particles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/#CosmoParticles.Particles) type.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> SimulationParticleCollection(s)
+ParticleCollection at z = 1.0 in Box
+```
 """
 function SimulationParticleCollection(
     ::Type{AP},
@@ -54,9 +78,17 @@ end
 
 Create a particle collection for the given `snapshot` from pairs of Symbols and particles.
 
-# Example
-```julia
-SimulationParticleCollection(snapshot, :dm => Particles(:dm), :gas => Particles(:gas))
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> snapshot = get_snapshot(sim, 2);
+
+julia> pc = SimulationParticleCollection(snapshot, :dm => Particles(:dm), :gas => Particles(:gas));
+
+julia> haskey(pc, :dm), haskey(pc, :gas)
+(true, true)
 ```
 """
 function SimulationParticleCollection(
@@ -76,9 +108,17 @@ Create a particle collection for the given `snapshot` from multiple
 The dictionary keys are taken from the
 [`Particles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/#CosmoParticles.Particles) type.
 
-# Example
-```julia
-SimulationParticleCollection(snapshot, Particles(:dm), Particles(:gas))
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> snapshot = get_snapshot(sim, 2);
+
+julia> pc = SimulationParticleCollection(snapshot, Particles(:dm), Particles(:gas));
+
+julia> haskey(pc, :dm), haskey(pc, :gas)
+(true, true)
 ```
 """
 function SimulationParticleCollection(snapshot::AbstractSnapshot, p::Particles, ps::Particles...)
@@ -128,6 +168,17 @@ abstract type AbstractHalo{AS,AP,T} <: AbstractSimulationParticleCollection{AS,A
     CosmoReaderBase.get_id(halo::AbstractHalo)
 
 Returns the halo's id.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> CosmoReaderBase.get_id(Halo(s, 2))
+2
+```
 """
 get_id(halo::AbstractHalo) = halo.id
 
@@ -195,6 +246,17 @@ for H in [:Halo, :Subhalo]
 
         By default, the particle collection is created for the
         [`Particles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/#CosmoParticles.Particles) type.
+
+        # Examples
+        ```jldoctest
+        julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+        true
+
+        julia> s = get_snapshot(sim, 2);
+
+        julia> $($(String(H)))(s, 1)
+        $($(String(H))) 1 at z = 1.0 in Box
+        ```
         """
         function $H(
             ::Type{AP},
@@ -213,9 +275,19 @@ for H in [:Halo, :Subhalo]
 
         Create a $($(lowercase(String(H)))) particle collection for the given `snapshot` from pairs of Symbols and particles.
 
-        # Example
-        ```julia
-        $($(String(H)))(snapshot, id, :dm => Particles(:dm), :gas => Particles(:gas))
+        # Examples
+        ```jldoctest
+        julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+        true
+
+        julia> snapshot = get_snapshot(sim, 2);
+
+        julia> id = 1;
+
+        julia> halo = $($(String(H)))(snapshot, id, :dm => Particles(:dm), :gas => Particles(:gas));
+
+        julia> haskey(halo, :dm), haskey(halo, :gas)
+        (true, true)
         ```
         """
         function $H(
@@ -246,9 +318,19 @@ for H in [:Halo, :Subhalo]
         [`Particles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/#CosmoParticles.Particles)
         type.
 
-        # Example
-        ```julia
-        $($(String(H)))(snapshot, id, Particles(:dm), Particles(:gas))
+        # Examples
+        ```jldoctest
+        julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+        true
+
+        julia> snapshot = get_snapshot(sim, 2);
+
+        julia> id = 1;
+
+        julia> halo = $($(String(H)))(snapshot, id, Particles(:dm), Particles(:gas));
+
+        julia> haskey(halo, :dm), haskey(halo, :gas)
+        (true, true)
         ```
         """
         function $H(snapshot::AbstractSnapshot, id, props::Dict, p::Particles, ps::Particles...)
@@ -312,6 +394,26 @@ The particle positions are not shifted if the simulation box is not periodic.
   units, respectively
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> pc = read_particles(get_last_snapshot(sim), :dm, :pos);
+
+julia> pc.dm.pos
+3×6 Matrix{Float64}:
+   4.0  198.0    6.0  100.0  100.0  160.0
+ 100.0  100.0  100.0  100.0  104.0   40.0
+ 100.0  100.0  100.0  100.0  100.0   40.0
+
+julia> translate_periodic(pc, [10.0, 100.0, 100.0]).dm.pos
+3×6 Matrix{Float64}:
+   4.0   -2.0    6.0  100.0  100.0  -40.0
+ 100.0  100.0  100.0  100.0  104.0   40.0
+ 100.0  100.0  100.0  100.0  100.0   40.0
+```
 """
 function CosmoParticles.translate_periodic(
     pc::AbstractSimulationParticleCollection,
@@ -335,6 +437,22 @@ end
 In-place version of [`translate_periodic`](@ref).
 
 For the possible keyword arguments, see [`translate_periodic`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> pc = read_particles(get_last_snapshot(sim), :dm, :pos);
+
+julia> translate_periodic!(pc, [10.0, 100.0, 100.0]);
+
+julia> pc.dm.pos
+3×6 Matrix{Float64}:
+   4.0   -2.0    6.0  100.0  100.0  -40.0
+ 100.0  100.0  100.0  100.0  104.0   40.0
+ 100.0  100.0  100.0  100.0  100.0   40.0
+```
 """
 function CosmoParticles.translate_periodic!(
     pc::AbstractSimulationParticleCollection,
@@ -361,6 +479,26 @@ The particles are translated periodically to place them closest to `centerpos`.
 The particle positions are not shifted if the simulation box is not periodic.
 
 For the possible keyword arguments, see [`translate_periodic`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> pc = read_particles(get_last_snapshot(sim), :dm, :pos);
+
+julia> pc.dm.pos
+3×6 Matrix{Float64}:
+   4.0  198.0    6.0  100.0  100.0  160.0
+ 100.0  100.0  100.0  100.0  104.0   40.0
+ 100.0  100.0  100.0  100.0  100.0   40.0
+
+julia> translate_periodic_to_center(pc, [10.0, 100.0, 100.0]).dm.pos
+3×6 Matrix{Float64}:
+ -6.0  -12.0  -4.0  90.0  90.0  -50.0
+  0.0    0.0   0.0   0.0   4.0  -60.0
+  0.0    0.0   0.0   0.0   0.0  -60.0
+```
 """
 function CosmoParticles.translate_periodic_to_center(
     pc::AbstractSimulationParticleCollection,
@@ -384,6 +522,22 @@ end
 In-place version of [`translate_periodic_to_center`](@ref).
 
 For the possible keyword arguments, see [`translate_periodic`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> pc = read_particles(get_last_snapshot(sim), :dm, :pos);
+
+julia> translate_periodic_to_center!(pc, [10.0, 100.0, 100.0]);
+
+julia> pc.dm.pos
+3×6 Matrix{Float64}:
+ -6.0  -12.0  -4.0  90.0  90.0  -50.0
+  0.0    0.0   0.0   0.0   4.0  -60.0
+  0.0    0.0   0.0   0.0   0.0  -60.0
+```
 """
 function CosmoParticles.translate_periodic_to_center!(
     pc::AbstractSimulationParticleCollection,

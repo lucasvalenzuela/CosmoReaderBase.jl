@@ -77,7 +77,7 @@ struct MockSnapshot{S<:MockSimulation} <: AbstractSnapshot{S}
 end
 
 mocksim(; cosmological::Bool=true, periodic::Bool=true) =
-    CosmoSimulation(MockConfig(cosmological, periodic), "mockdir")
+    CosmoSimulation(MockConfig(cosmological, periodic), "path/to/simulation")
 
 params(s::MockSnapshot) = SnapParams(H0, is_cosmological(get_simulation(s)) ? redshift(s) : 0.0)
 
@@ -85,7 +85,7 @@ convert_prop(val, prop, s::MockSnapshot; units=:physical, unitful=false) =
     CRB.convert_sim_to(val, prop, SIMUNITS, params(s); units, unitful, propexp=PROPEXP)
 
 # simulation
-CRB.get_name(::MockSimulation) = "MockSim"
+CRB.get_name(::MockSimulation) = "Box"
 CRB.is_cosmological(sim::MockSimulation) = sim.config.cosmological
 CRB.isperiodic(sim::MockSimulation) = sim.config.periodic
 CRB.cosmology(::MockSimulation) = Cosmology.cosmology(; h=H0, OmegaM=0.3)

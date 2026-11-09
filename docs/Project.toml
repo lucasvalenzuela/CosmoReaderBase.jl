@@ -1,15 +1,19 @@
 [deps]
 CosmoParticles = "b2fead7a-f6ae-4e5b-9c3d-9b85ace3042d"
 CosmoReaderBase = "6579406a-6dd7-4184-8517-ba945250c43d"
+Cosmology = "76746363-e552-5dba-9a5a-cef6fa9cc5ab"
 Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
 DocumenterInterLinks = "d12716ef-a0f6-4df4-a9f1-a5a34e75c656"
 FastUnitfulOperations = "b031420d-871e-4e9c-8878-33bec386257e"
+Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 
 [sources]
 CosmoReaderBase = {path = ".."}
 
 [compat]
 CosmoParticles = "0.4"
+Cosmology = "1"
 Documenter = "1.20"
 DocumenterInterLinks = "1.1"
 FastUnitfulOperations = "0.2"
+Unitful = "1.29"

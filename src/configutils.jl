@@ -4,6 +4,15 @@
 Returns `true` if `units` has one of the supported values, else throws an `ArgumentError`.
 
 The supported values for `units` are `:physical`, `:comoving`, and `:sim`.
+
+# Examples
+```jldoctest
+julia> CosmoReaderBase.assert_unit_type(:comoving)
+true
+
+julia> CosmoReaderBase.assert_unit_type(:km)
+ERROR: ArgumentError: Invalid units value `:km` passed - only the following values are supported: :physical, :comoving, :sim
+```
 """
 function assert_unit_type(units::Symbol)
     if units !== :physical && units !== :comoving && units !== :sim
@@ -26,6 +35,15 @@ Returns `true` if the position value and the units are compatible, else throws a
 The supported combinations are the following:
 - If `units` is `:physical` or `:comoving` and `unitful === true`, the value has to be a unitful quantity.
 - If `units` is `:sim` or `unitful === false`, the value has to be a non-unitful real quantity.
+
+# Examples
+```jldoctest
+julia> CosmoReaderBase.assert_pos_of_unit_type([1.0, 2.0, 3.0]u"km", :physical, true)
+true
+
+julia> CosmoReaderBase.assert_pos_of_unit_type([1.0, 2.0, 3.0], :sim, false)
+true
+```
 """
 assert_pos_of_unit_type(_::T, units, unitful) where {T} = assert_pos_of_unit_type(T, units, unitful)
 assert_pos_of_unit_type(_::AbstractArray{T}, units, unitful) where {T} =
@@ -64,6 +82,14 @@ abstract type AbstractSnapParams end
     end
 
 Type containing little h and redshift `z` for property conversions.
+
+# Examples
+```jldoctest
+julia> p = CosmoReaderBase.SnapParams(0.7, 1.0);
+
+julia> p.h0, p.z
+(0.7, 1.0)
+```
 """
 struct SnapParams{T,S} <: AbstractSnapParams
     h0::T
@@ -79,6 +105,15 @@ Multiply the scalar or array `a` with `factor` and the unit `u` or strip the uni
 
 The `convert_by_factor!` function modifies the arrays in-place.
 Any of `factor` and `u` can be `nothing`.
+
+# Examples
+```jldoctest
+julia> CosmoReaderBase.convert_by_factor(1.5, 2, u"km")
+3.0 km
+
+julia> CosmoReaderBase.convert_by_factor(3.0u"km", 0.5, u"m")
+1500.0
+```
 """
 function convert_by_factor(a::Real, factor::Real, _::Nothing)
     a * factor
@@ -183,6 +218,20 @@ Returns the (in-place) property array converted from simulation to other units g
 - `unitful::Bool=false`: `true` if the returned scalar or array should be unitful objects
 - `propexp::Dict`: Dict of the format `prop => n`, where `n` is the positional dimension of the unit (e.g. 1 for
   positions or -3 for densities)
+
+# Examples
+```jldoctest
+julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"km"));
+
+julia> params = CosmoReaderBase.SnapParams(0.5, 1.0);
+
+
+julia> CosmoReaderBase.convert_sim_to(10.0, :pos, simunits, params; units=:comoving)
+20.0
+
+julia> CosmoReaderBase.convert_sim_to(10.0, :pos, simunits, params; unitful=true)
+10.0 km
+```
 """
 function convert_sim_to end
 
@@ -204,6 +253,20 @@ Returns the (in-place) property array converted from simulation to other units g
 - `units::Symbol=:physical`: one of `:sim`, `:physical`, or `:comoving`
 - `propexp::Dict=Dict{Symbol,Float64}(:pos => 1, :vel => 1)`: Dict of the format `prop => n`, where `n` is the
   positional dimension of the unit (e.g. 1 for positions or -3 for densities)
+
+# Examples
+```jldoctest
+julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"km"));
+
+julia> params = CosmoReaderBase.SnapParams(0.5, 1.0);
+
+
+julia> CosmoReaderBase.convert_to_sim(20.0, :pos, simunits, params; units=:comoving)
+10.0
+
+julia> CosmoReaderBase.convert_to_sim(10.0u"km", :pos, simunits, params)
+10.0
+```
 """
 function convert_to_sim end
 
@@ -285,6 +348,18 @@ end
     convert_by_factor!(a::AbstractArray, factor, u)
 
 In-place version of [`convert_by_factor`](@ref) for arrays.
+
+# Examples
+```jldoctest
+julia> a = [1.0, 2.0];
+
+julia> CosmoReaderBase.convert_by_factor!(a, 2, nothing);
+
+julia> a
+2-element Vector{Float64}:
+ 2.0
+ 4.0
+```
 """
 convert_by_factor!
 
@@ -292,6 +367,23 @@ convert_by_factor!
     convert_sim_to!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, unitful=false, propexp)
 
 In-place version of [`convert_sim_to`](@ref).
+
+# Examples
+```jldoctest
+julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"km"));
+
+julia> params = CosmoReaderBase.SnapParams(0.5, 1.0);
+
+
+julia> a = [10.0, 20.0];
+
+julia> CosmoReaderBase.convert_sim_to!(a, :pos, simunits, params; units=:comoving);
+
+julia> a
+2-element Vector{Float64}:
+ 20.0
+ 40.0
+```
 """
 convert_sim_to!
 
@@ -299,5 +391,22 @@ convert_sim_to!
     convert_to_sim!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, propexp)
 
 In-place version of [`convert_to_sim`](@ref).
+
+# Examples
+```jldoctest
+julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"km"));
+
+julia> params = CosmoReaderBase.SnapParams(0.5, 1.0);
+
+
+julia> a = [20.0, 40.0];
+
+julia> CosmoReaderBase.convert_to_sim!(a, :pos, simunits, params; units=:comoving);
+
+julia> a
+2-element Vector{Float64}:
+ 10.0
+ 20.0
+```
 """
 convert_to_sim!

@@ -111,6 +111,15 @@ Base.broadcastable(sim::AbstractCosmoSimulation) = Ref(sim)
     has_tree(sim::AbstractCosmoSimulation)
 
 Returns whether the simulation has a merger tree or not.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> has_tree(sim)
+true
+```
 """
 has_tree(::AbstractCosmoSimulation) = false
 
@@ -121,6 +130,17 @@ Returns the merger tree, or `nothing` if it does not exist for the simulation.
 
 Implementations can take keyword arguments, e.g., to select one of several merger trees. The default method
 returns `nothing` and ignores all keyword arguments.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> tree = get_tree(sim);
+
+julia> get_simulation(tree) == sim
+true
+```
 """
 get_tree(::AbstractCosmoSimulation; kwargs...) = nothing
 
@@ -130,6 +150,17 @@ function get_snapshot end
     get_snapshot(sim::AbstractCosmoSimulation, snapid) -> AbstractSnapshot
 
 Returns the simulation's snapshot of the given `snapid`.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> redshift(s)
+1.0
+```
 """
 get_snapshot(::AbstractCosmoSimulation, snapid)
 
@@ -141,6 +172,17 @@ function get_nearest_snapshot end
 
 Returns the nearest snapshot of the simulation to the redshift `z` or to the simulation time
 if the simulation is non-cosmological.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_nearest_snapshot(sim, 0.8);
+
+julia> get_snapshotid(s), redshift(s)
+(2, 1.0)
+```
 """
 get_nearest_snapshot(::AbstractCosmoSimulation, ::Number)
 
@@ -150,6 +192,15 @@ function get_first_snapshot end
     get_first_snapshot(sim::AbstractCosmoSimulation) -> AbstractSnapshot
 
 Returns the first snapshot of the simulation, i.e., the one at the highest redshift.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> redshift(get_first_snapshot(sim))
+2.0
+```
 """
 get_first_snapshot(::AbstractCosmoSimulation)
 
@@ -159,6 +210,15 @@ function get_last_snapshot end
     get_last_snapshot(sim::AbstractCosmoSimulation) -> AbstractSnapshot
 
 Returns the last snapshot of the simulation, i.e., the one at the lowest redshift.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> redshift(get_last_snapshot(sim))
+0.0
+```
 """
 get_last_snapshot(::AbstractCosmoSimulation)
 
@@ -171,6 +231,24 @@ Returns an iterator over the snapshots from earliest to latest in time.
 
 # Keyword Arguments
 - `rev::Bool=false`: if `true`, the latest snapshots will be iterated over first
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> [redshift(s) for s in snapshots(sim)]
+3-element Vector{Float64}:
+ 2.0
+ 1.0
+ 0.0
+
+julia> [get_snapshotid(s) for s in snapshots(sim; rev=true)]
+3-element Vector{Int64}:
+ 3
+ 2
+ 1
+```
 """
 snapshots(::AbstractCosmoSimulation)
 
@@ -180,6 +258,17 @@ snapshots(::AbstractCosmoSimulation)
 Returns the cosmology associated with the simulation.
 
 See [Cosmology.jl](https://github.com/JuliaAstro/Cosmology.jl).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> c = cosmology(sim);
+
+julia> c.h
+0.5
+```
 """
 cosmology(::AbstractCosmoSimulation)
 
@@ -189,6 +278,15 @@ function isperiodic end
     isperiodic(sim::AbstractCosmoSimulation) -> Bool
 
 Returns whether the simulated volume is periodic or not.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> isperiodic(sim)
+true
+```
 """
 isperiodic(::AbstractCosmoSimulation)
 
@@ -204,6 +302,18 @@ Returns a tuple of the lower left and upper right corners.
   units, respectively
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> boxcorners(sim)
+([0.0, 0.0, 0.0], [200.0, 200.0, 200.0])
+
+julia> boxcorners(sim; units=:sim)
+([0.0, 0.0, 0.0], [100.0, 100.0, 100.0])
+```
 """
 boxcorners(::AbstractCosmoSimulation)
 
@@ -217,6 +327,24 @@ Returns a vector of the side lengths along the three axes.
   units, respectively
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> boxlengths(sim)
+3-element Vector{Float64}:
+ 200.0
+ 200.0
+ 200.0
+
+julia> boxlengths(sim; units=:sim)
+3-element Vector{Float64}:
+ 100.0
+ 100.0
+ 100.0
+```
 """
 function boxlengths(sim::AbstractCosmoSimulation; kwargs...)
     corners = boxcorners(sim; kwargs...)
@@ -229,6 +357,15 @@ function is_cosmological end
     is_cosmological(sim::AbstractCosmoSimulation)
 
 Returns whether the simulation is cosmological, that is whether there is a redshift evolving.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> is_cosmological(sim)
+true
+```
 """
 is_cosmological(::AbstractCosmoSimulation)
 
@@ -238,6 +375,15 @@ function get_name end
     get_name(::AbstractCosmoSimulation)
 
 Returns the name of the simulation.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> CosmoReaderBase.get_name(sim)
+"Box"
+```
 """
 get_name(::AbstractCosmoSimulation)
 
@@ -266,6 +412,15 @@ end
     get_config(cs::CosmoSimulation) -> AbstractCosmoReaderConfig
 
 Returns the configuration object associated with the simulation.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> CosmoReaderBase.get_config(sim) isa CosmoReaderBase.AbstractCosmoReaderConfig
+true
+```
 """
 get_config(cs::CosmoSimulation) = cs.config
 
@@ -273,6 +428,15 @@ get_config(cs::CosmoSimulation) = cs.config
     get_dir(cs::CosmoSimulation)
 
 Returns the directory of the simulation.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> CosmoReaderBase.get_dir(sim)
+"path/to/simulation"
+```
 """
 get_dir(cs::CosmoSimulation) = cs.dir
 
@@ -303,6 +467,17 @@ Base.broadcastable(s::AbstractSnapshot) = Ref(s)
     get_simulation(snapshot::AbstractSnapshot) -> AbstractCosmoSimulation
 
 Returns the simulation to which the snapshot belongs.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> get_simulation(s) == sim
+true
+```
 """
 get_simulation(s::AbstractSnapshot) = s.sim
 
@@ -310,6 +485,17 @@ get_simulation(s::AbstractSnapshot) = s.sim
     get_snapshotid(snapshot::AbstractSnapshot)
 
 Returns the id of the snapshot.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_last_snapshot(sim);
+
+julia> get_snapshotid(s)
+3
+```
 """
 get_snapshotid(s::AbstractSnapshot) = s.id
 
@@ -317,6 +503,17 @@ get_snapshotid(s::AbstractSnapshot) = s.id
     get_config(snapshot::AbstractSnapshot) -> AbstractCosmoReaderConfig
 
 Returns the configuration object associated with the snapshot.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> CosmoReaderBase.get_config(s) == CosmoReaderBase.get_config(sim)
+true
+```
 """
 get_config(s::AbstractSnapshot) = get_config(get_simulation(s))
 
@@ -326,6 +523,17 @@ function prev_snapshot end
     prev_snapshot(snapshot::AbstractSnapshot) -> AbstractSnapshot
 
 Returns the previous existing snapshot.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> get_snapshotid(prev_snapshot(s))
+1
+```
 """
 prev_snapshot(::AbstractSnapshot)
 
@@ -335,6 +543,17 @@ function next_snapshot end
     next_snapshot(snapshot::AbstractSnapshot) -> AbstractSnapshot
 
 Returns the next existing snapshot.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> get_snapshotid(next_snapshot(s))
+3
+```
 """
 next_snapshot(::AbstractSnapshot)
 
@@ -342,6 +561,17 @@ next_snapshot(::AbstractSnapshot)
     CosmoParticles.redshift(snapshot::AbstractSnapshot)
 
 Returns the redshift of the snapshot.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> redshift(s)
+1.0
+```
 """
 CosmoParticles.redshift(::AbstractSnapshot)
 
@@ -357,6 +587,20 @@ See [Cosmology.jl](https://github.com/JuliaAstro/Cosmology.jl).
   units, respectively (note that physical and comoving will be the same for times)
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> round(lookback_time(s); digits=2)
+10.8
+
+julia> round(u"Gyr", lookback_time(s; unitful=true); digits=2)
+10.8 Gyr
+```
 """
 function lookback_time(s::AbstractSnapshot; units=:physical, unitful=false)
     sim = get_simulation(s)
@@ -379,6 +623,20 @@ Returns the time of the snapshot.
   units, respectively (note that physical and comoving will be the same for times)
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_last_snapshot(sim);
+
+julia> round(simulation_time(s); digits=2)
+18.84
+
+julia> round(u"Gyr", simulation_time(s; unitful=true); digits=2)
+18.84 Gyr
+```
 """
 function simulation_time(s::AbstractSnapshot; units=:physical, unitful=false)
     sim = get_simulation(s)
@@ -404,6 +662,20 @@ Returns the time of the snapshot for an isolated simulation.
   `units=:sim`.
 
 This is called by [`simulation_time`](@ref).
+
+# Examples
+```jldoctest; setup = :(sim = mocksim(; cosmological=false))
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> is_cosmological(sim)
+false
+
+julia> s = get_snapshot(sim, 2);
+
+julia> CosmoReaderBase.simulation_time_isolated(s)
+2.0
+```
 """
 simulation_time_isolated(s::AbstractSnapshot)
 
@@ -413,6 +685,17 @@ simulation_time_isolated(s::AbstractSnapshot)
 Returns the cosmology associated with the simulation of the snapshot.
 
 See [Cosmology.jl](https://github.com/JuliaAstro/Cosmology.jl).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> cosmology(s) == cosmology(sim)
+true
+```
 """
 cosmology(s::AbstractSnapshot) = cosmology(get_simulation(s))
 
@@ -426,6 +709,20 @@ Returns a tuple of the lower left and upper right corners.
   units, respectively
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> boxcorners(s)
+([0.0, 0.0, 0.0], [100.0, 100.0, 100.0])
+
+julia> boxcorners(s; units=:comoving)
+([0.0, 0.0, 0.0], [200.0, 200.0, 200.0])
+```
 """
 function boxcorners(s::AbstractSnapshot; units::Symbol=:physical, unitful::Bool=false)
     sim = get_simulation(s)
@@ -448,6 +745,26 @@ Returns a vector of the side lengths along the three axes.
   units, respectively
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> boxlengths(s)
+3-element Vector{Float64}:
+ 100.0
+ 100.0
+ 100.0
+
+julia> boxlengths(s; units=:comoving)
+3-element Vector{Float64}:
+ 200.0
+ 200.0
+ 200.0
+```
 """
 function boxlengths(s::AbstractSnapshot; units::Symbol=:physical, unitful::Bool=false)
     sim = get_simulation(s)

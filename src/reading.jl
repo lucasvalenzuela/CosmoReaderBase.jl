@@ -18,6 +18,28 @@ The value of `typeprops` is a vector of tuples or pairs in the format of
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`.
 - `verbose::Bool=false`: whether the output should be verbose or not
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> pc = read_particles(s, :dm, [:id, :mass])
+ParticleCollection at z = 1.0 in Box
+dm: 6 Particles
+ id mass
+
+julia> pc.dm.mass
+6-element Vector{Float64}:
+ 2.0
+ 2.0
+ 2.0
+ 2.0
+ 2.0
+ 2.0
+```
 """
 read_particles(::AbstractSnapshot)
 
@@ -53,6 +75,25 @@ read in first and particles outside the radius are read in.
   `centerpos` is not given.
 
 For the format of `typeprops` and further possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> pc = read_particles(s, [:dm => [:mass], :gas => [:mass]], [1, 3, 8]);
+
+julia> pc.dm.id
+2-element Vector{Int64}:
+ 1
+ 3
+
+julia> pc.gas.id
+1-element Vector{Int64}:
+ 8
+```
 """
 read_particles(::AbstractSnapshot, ::AbstractVector{<:Union{Tuple,Pair}}, ::AbstractVector)
 
@@ -92,6 +133,22 @@ outside the defined volume. This is particularly relevant for simulations with a
   origin. Particles are shifted across the box borders if the box is periodic.
 
 For further possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> pc = read_particles(s, [:dm => [:pos]], CosmoSphere([50.0, 50.0, 50.0], 3.0));
+
+julia> pc.dm.pos
+3×2 Matrix{Float64}:
+ 50.0  50.0
+ 50.0  52.0
+ 50.0  50.0
+```
 """
 function read_particles(
     snapshot::AbstractSnapshot,
@@ -166,6 +223,23 @@ to the center of `halo`, also if `pc` is shifted to its own center.
   only the particles belonging to the halo. This leads to an error if `centerpos` is not given.
 
 For further possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> halo = Halo(s, 2);
+
+julia> read_particles!(halo, [:dm => [:pos, :mass], :gas => [:pos, :mass]])
+Halo 2 at z = 1.0 in Box
+dm: 1 Particles
+ id mass pos
+gas: 1 Particles
+ id mass pos
+```
 """
 function read_particles!(
     halo::AbstractHalo,
@@ -460,6 +534,22 @@ Particles are shifted across the box borders if the cuboid reaches across the bo
 For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref), and additionally:
 - `shift_to_center=false`: if `true`, the particle positions are shifted such that `centerpos` becomes the
   origin. Particles are shifted across the box borders if the box is periodic.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> pc = CosmoReaderBase.read_particles_in_cuboid(s, [:gas => [:pos]], [45.0, 45.0, 45.0], [55.0, 55.0, 55.0]);
+
+julia> pc.gas.pos
+3×1 Matrix{Float64}:
+ 50.0
+ 51.0
+ 50.0
+```
 """
 read_particles_in_cuboid(
     ::AbstractSnapshot,
@@ -474,6 +564,20 @@ function read_particle_ids end
     read_particle_ids(halo::AbstractHalo) -> Vector
 
 Returns the particle IDs of the halo.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> read_particle_ids(Halo(s, 1))
+3-element Vector{Int64}:
+ 1
+ 2
+ 7
+```
 """
 read_particle_ids(::AbstractHalo)
 
@@ -491,6 +595,25 @@ If `halo.props` contains the property, that value in simulation units is used. O
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`
 - `verbose::Bool=false`: whether the output should be verbose or not
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> halo = Halo(s, 1);
+
+julia> read_prop(halo, :mass)
+5.0
+
+julia> read_prop(halo, :rvir; unitful=true)
+5.0 km
+
+julia> read_prop(halo, :rvir; units=:sim)
+5.0
+```
 """
 function read_prop(halo::AbstractHalo, prop::Symbol; units::Symbol=:physical, unitful::Bool=false, kwargs...)
     val = haskey(halo.props, prop) ? halo.props[prop] : read_prop_simunits(halo, prop; kwargs...)
@@ -508,6 +631,17 @@ Contrary to [`read_prop`](@ref), this function always reads in the value from th
 Implementations can store the value in `halo.props`, so that [`read_prop`](@ref) uses it afterwards.
 
 Packages implement this method for their halo types. For other halo types, an `ArgumentError` is thrown.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_last_snapshot(sim);
+
+julia> CosmoReaderBase.read_prop_simunits(Halo(s, 1), :rvir)
+5.0
+```
 """
 read_prop_simunits(halo::AbstractHalo, ::Symbol; kwargs...) =
     throw(ArgumentError("read_prop_simunits is not implemented for $(typeof(halo))"))
@@ -521,6 +655,17 @@ Returns the halo's property or properties converted from simulation units to the
 
 For the allowed values of `units` and `unitful`, see [`read_prop`](@ref).
 The passed value can be a scalar value (`Number`) or an array of values (`AbstractArray`).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_last_snapshot(sim);
+
+julia> CosmoReaderBase.convert_halo_prop(5.0, :rvir, Halo(s, 1); units=:physical, unitful=true)
+10.0 km
+```
 """
 convert_halo_prop(_, ::Symbol, ::AbstractHalo)
 

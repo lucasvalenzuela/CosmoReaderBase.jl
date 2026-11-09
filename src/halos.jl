@@ -4,6 +4,21 @@ function get_subhalos end
     get_subhalos(halo::Halo) -> Vector{Subhalo}
 
 Returns the subhalos of the halo.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> subhalos = get_subhalos(Halo(s, 1));
+
+julia> CosmoReaderBase.get_id.(subhalos)
+2-element Vector{Int64}:
+ 1
+ 2
+```
 """
 get_subhalos(::Halo)
 
@@ -13,6 +28,17 @@ function get_halo end
     get_halo(subhalo::Subhalo) -> Halo
 
 Returns the host halo of the subhalo.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> get_halo(Subhalo(s, 3))
+Halo 2 at z = 1.0 in Box
+```
 """
 get_halo(::Subhalo)
 
@@ -20,6 +46,17 @@ get_halo(::Subhalo)
     get_parent_subhalo(subhalo::Subhalo) -> Subhalo
 
 Returns the parent subhalo of the subhalo, or `nothing` if it does not have a parent subhalo.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> isnothing(get_parent_subhalo(Subhalo(s, 2)))
+true
+```
 """
 get_parent_subhalo(::Subhalo) = nothing
 
@@ -29,6 +66,20 @@ function get_main_subhalo end
     get_main_subhalo(halo::Halo) -> Subhalo
 
 Returns the main subhalo of the halo, or `nothing` if the halo has no subhalos.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> get_main_subhalo(Halo(s, 2))
+Subhalo 3 at z = 1.0 in Box
+
+julia> isnothing(get_main_subhalo(Halo(s, 3)))
+true
+```
 """
 get_main_subhalo(::Halo)
 
@@ -36,6 +87,17 @@ get_main_subhalo(::Halo)
     is_main_subhalo(subhalo::Subhalo)
 
 Returns true if the subhalo is the main subhalo in the host halo.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> is_main_subhalo(Subhalo(s, 1)), is_main_subhalo(Subhalo(s, 2))
+(true, false)
+```
 """
 function is_main_subhalo(s::Subhalo)
     smain = get_main_subhalo(get_halo(s))
@@ -76,6 +138,19 @@ for H in [:Halos, :Subhalos]
         Create a [`$($(String(H)))`](@ref) object at the given `snapshot` and pairs of `Symbol` to the property
         values. The properties are set one after another like `h[key] = val`, so they need the same number of
         $($(lowercase(String(H)))) and a scalar is stored as a `Fill` array.
+
+        # Examples
+        ```jldoctest
+        julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+        true
+
+        julia> s = get_snapshot(sim, 2);
+
+        julia> h = $($(String(H)))(s, :id => [1, 2], :mass => [5.0, 3.0])
+        $($(String(H))) at z = 1.0 in Box
+        2 $($(String(H)))
+         id mass
+        ```
         """
         $H(snapshot::AbstractSnapshot) = $H(snapshot, Dict{Symbol,Any}())
         function $H(snapshot::AbstractSnapshot, pairs::Pair...)
@@ -100,6 +175,19 @@ Base.hash(h::AH, x::UInt) where {AH<:AbstractHalos} = hash(h.props, hash(h.snaps
     get_snapshot(h::AbstractHalos)
 
 Returns the snapshot of the halos.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> halos = read_halos(s, [:mass]);
+
+julia> get_snapshot(halos) == s
+true
+```
 """
 get_snapshot(h::AbstractHalos) = h.snapshot
 
@@ -107,6 +195,17 @@ get_snapshot(h::AbstractHalos) = h.snapshot
     CosmoParticles.redshift(h::AbstractHalos)
 
 Returns the redshift of the halos.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> halos = read_halos(get_snapshot(sim, 2), [:mass]);
+
+julia> redshift(halos)
+1.0
+```
 """
 CosmoParticles.redshift(h::AbstractHalos) = CosmoParticles.redshift(h.snapshot)
 

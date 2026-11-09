@@ -7,6 +7,25 @@ Returns the halos in a snapshot with the specified properties.
 
 # Keyword arguments
 For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> halos = read_halos(s, [:mass, :rvir])
+Halos at z = 1.0 in Box
+3 Halos
+ id mass rvir
+
+julia> halos.mass
+3-element Vector{Float64}:
+ 5.0
+ 3.0
+ 2.0
+```
 """
 read_halos(::AbstractSnapshot, ::AbstractVector{Symbol})
 
@@ -19,6 +38,25 @@ Returns the subhalos in a snapshot with the specified properties.
 
 # Keyword arguments
 For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> subhalos = read_subhalos(s, [:mass])
+Subhalos at z = 1.0 in Box
+3 Subhalos
+ id mass
+
+julia> subhalos.mass
+3-element Vector{Float64}:
+ 4.0
+ 1.0
+ 3.0
+```
 """
 read_subhalos(::AbstractSnapshot, ::AbstractVector{Symbol})
 
@@ -62,6 +100,19 @@ read_subhalos(::AbstractSnapshot, ::AbstractVector{Symbol})
 Returns the halos with the given ids in a snapshot with the specified properties.
 
 For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref), and additionally:
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> read_halos(s, [:mass], [1, 3]).mass
+2-element Vector{Float64}:
+ 5.0
+ 2.0
+```
 """
 read_halos(::AbstractSnapshot, ::AbstractVector{Symbol}, ::AbstractVector)
 
@@ -71,5 +122,18 @@ read_halos(::AbstractSnapshot, ::AbstractVector{Symbol}, ::AbstractVector)
 Returns the subhalos with the given ids in a snapshot with the specified properties.
 
 For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref), and additionally:
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> s = get_snapshot(sim, 2);
+
+julia> read_subhalos(s, [:mass], [2, 3]).mass
+2-element Vector{Float64}:
+ 1.0
+ 3.0
+```
 """
 read_subhalos(::AbstractSnapshot, ::AbstractVector{Symbol}, ::AbstractVector)
