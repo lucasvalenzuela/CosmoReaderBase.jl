@@ -99,7 +99,7 @@ read_subhalos(::AbstractSnapshot, ::AbstractVector{Symbol})
 
 Returns the halos with the given ids in a snapshot with the specified properties.
 
-For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref), and additionally:
+For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
 
 # Examples
 ```jldoctest
@@ -121,7 +121,7 @@ read_halos(::AbstractSnapshot, ::AbstractVector{Symbol}, ::AbstractVector)
 
 Returns the subhalos with the given ids in a snapshot with the specified properties.
 
-For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref), and additionally:
+For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
 
 # Examples
 ```jldoctest
