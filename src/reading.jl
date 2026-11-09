@@ -195,7 +195,7 @@ end
 Returns the particles within the given halo with the specified properties.
 
 The first method reads out the particles including at least all the particles within the
-given radius (times the scaling factor `rscale`, see the keyword arguments), depending on
+given `minradius` (times the scaling factor `rscale`, see the keyword arguments), depending on
 the most performant read-out method.
 The second method in contrast filters the particles to only include those located within
 the radius of the `CosmoSphere` (created by `CosmoSphere(radius)`).
@@ -213,18 +213,18 @@ that the positions are relative to, or `nothing` if they are coordinates of the 
 `halo.props[:shift_to_center]` is the value of the keyword argument `shift_to_center`.
 
 # Optional arguments
-- `radius`: A Number or a radius property of the halo as a Symbol to indicate what cubic volume around the halo's
-  center should be read in. When a Number is passed, the units are assumed to be identical to the ones requested
-  of the particles to read in.
+- `minradius`: A Number or a radius property of the halo as a Symbol to indicate what cubic volume around the
+  halo's center should be read in. When a Number is passed, the units are assumed to be identical to the ones
+  requested of the particles to read in.
 
 # Keyword arguments
-- `rscale::Real=1`: If `radius` given, it is multiplied by rscale to determine the cubic volume to read in. This
-  is especially relevant for when `radius` is a halo property.
+- `rscale::Real=1`: If `minradius` is given, it is multiplied by rscale to determine the cubic volume to read
+  in. This is especially relevant for when `minradius` is a halo property.
 - `shift_to_center=false`: if `true`, the particle positions are shifted such that `centerpos` becomes the
   origin. Particles are shifted across the box borders if the box is periodic. This leads to an error if
   `centerpos` is not given.
-- `readall::Bool=false`: if `true`, all particles within a cube with the given `radius` are returned instead of
-  only the particles belonging to the halo. This leads to an error if `centerpos` is not given.
+- `readall::Bool=false`: if `true`, all particles within a cube with the given `minradius` are returned instead
+  of only the particles belonging to the halo. This leads to an error if `centerpos` is not given.
 
 For further possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
 
