@@ -482,7 +482,8 @@ read_particle_ids(::AbstractHalo)
 
 Returns the halo property.
 
-This function caches the value in simulation units and uses the cached value if available.
+If `halo.props` contains the property, that value in simulation units is used. Otherwise, the value is read with
+[`read_prop_simunits`](@ref).
 
 # Keyword arguments
 - `units::Symbol=:physical`: has to be `:sim`, `:physical`, or `:comoving` for simulation, physical, or comoving
@@ -504,6 +505,7 @@ function read_prop_simunits end
 Returns the halo property in simulation units.
 
 Contrary to [`read_prop`](@ref), this function always reads in the value from the simulation.
+Implementations can store the value in `halo.props`, so that [`read_prop`](@ref) uses it afterwards.
 
 Packages implement this method for their halo types. For other halo types, an `ArgumentError` is thrown.
 """
