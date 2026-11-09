@@ -872,13 +872,7 @@ particleindex(c::ParticleTypeConfig, identifier::Symbol) = getindex(c.indices, i
 
 Returns `a[particleindex]` with the index given by the config for the particle identifier.
 
-This is relevant for the mass table array, for example:
-```julia
-using CosmoReaderBase.ConfigManager
-config::ParticleTypeConfig # set up as seen in ParticleTypeConfig docstring
-masstab = rand(6)
-particlearray(config, :dm, masstab)
-```
+This is relevant for the mass table array, which has an entry for each particle type.
 
 See also [`particlearrayview`](@ref).
 
@@ -892,7 +886,9 @@ julia> add_particle_type!(c, 0, :gas, 1);
 
 julia> add_particle_type!(c, 1, :dm, 2);
 
-julia> particlearray(c, :dm, [0.0, 1.5, 0.0, 0.0, 0.0, 0.0])
+julia> masstab = [0.0, 1.5, 0.0, 0.0, 0.0, 0.0];
+
+julia> particlearray(c, :dm, masstab)
 1.5
 ```
 """
@@ -903,13 +899,8 @@ particlearray(c::ParticleTypeConfig, identifier::Symbol, a::AbstractVector) = a[
 
 Returns `a[particleindex, :]` with the index given by the config for the particle identifier.
 
-This is relevant for the subhalo mass table array, for example:
-```julia
-using CosmoReaderBase.ConfigManager
-config::ParticleTypeConfig # set up as seen in ParticleTypeConfig docstring
-smst = rand(6, 100)
-particlearray(config, :dm, smst)
-```
+This is relevant for the subhalo mass table array, which has a row for each particle type and a column for each
+subhalo.
 
 See also [`particlearrayview`](@ref).
 
@@ -923,7 +914,9 @@ julia> add_particle_type!(c, 0, :gas, 1);
 
 julia> add_particle_type!(c, 1, :dm, 2);
 
-julia> particlearray(c, :dm, [1.0 2.0 3.0; 4.0 5.0 6.0])
+julia> smst = [0.5 0.2 0.0; 4.0 5.0 6.0; 0.0 0.0 0.0; 0.0 0.0 0.0; 1.0 0.3 0.0; 0.0 0.0 0.0];
+
+julia> particlearray(c, :dm, smst)
 3-element Vector{Float64}:
  4.0
  5.0
@@ -938,13 +931,8 @@ particlearray(c::ParticleTypeConfig, identifier::Symbol, a::AbstractMatrix) =
 
 Returns `@view a[particleindex, :]` with the index given by the config for the particle identifier.
 
-This is relevant for the subhalo mass table array, for example:
-```julia
-using CosmoReaderBase.ConfigManager
-config::ParticleTypeConfig # set up as seen in ParticleTypeConfig docstring
-smst = rand(6, 100)
-particlearrayview(config, :dm, smst)
-```
+This is relevant for the subhalo mass table array, which has a row for each particle type and a column for each
+subhalo.
 
 See also [`particlearray`](@ref).
 
@@ -958,7 +946,9 @@ julia> add_particle_type!(c, 0, :gas, 1);
 
 julia> add_particle_type!(c, 1, :dm, 2);
 
-julia> particlearrayview(c, :dm, [1.0 2.0 3.0; 4.0 5.0 6.0])
+julia> smst = [0.5 0.2 0.0; 4.0 5.0 6.0; 0.0 0.0 0.0; 0.0 0.0 0.0; 1.0 0.3 0.0; 0.0 0.0 0.0];
+
+julia> particlearrayview(c, :dm, smst)
 3-element view(::Matrix{Float64}, 2, :) with eltype Float64:
  4.0
  5.0
