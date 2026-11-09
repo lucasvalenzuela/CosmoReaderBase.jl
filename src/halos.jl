@@ -137,7 +137,7 @@ for H in [:Halos, :Subhalos]
 
         Create a [`$($(String(H)))`](@ref) object at the given `snapshot` and pairs of `Symbol` to the property
         values. The properties are set one after another like `h[key] = val`, so they need the same number of
-        $($(lowercase(String(H)))) and a scalar is stored as a `Fill` array.
+        $($(lowercase(String(H)))).
 
         # Examples
         ```jldoctest
