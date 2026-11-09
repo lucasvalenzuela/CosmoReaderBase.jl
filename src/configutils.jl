@@ -240,7 +240,7 @@ function convert_sim_to end
     convert_to_sim(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, propexp)
     convert_to_sim!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, propexp)
 
-Returns the (in-place) property array converted from simulation to other units given by `units`.
+Returns the (in-place) property array converted from the units given by `units` to simulation units.
 
 # Arguments
 - `prop::Symbol`: property name to be converted, this is used to look up conversion information from `simunits`
