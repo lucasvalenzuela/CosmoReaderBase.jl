@@ -444,11 +444,11 @@ function read_particles!(
     centerpos = read_prop(halo, :pos; units, unitful)
     r = rscale * _get_val_or_halo_prop(radius, halo, units, unitful)
 
-    sim = get_snapshot(pc) |> get_simulation
+    snapshot = get_snapshot(pc)
 
     # shift according to halo center and check if volume not inside box for periodic boxes
-    if isperiodic(sim)
-        lowerleft, upperright = boxcorners(sim)
+    if isperiodic(get_simulation(snapshot))
+        lowerleft, upperright = boxcorners(snapshot; units, unitful)
         if any(centerpos .- r .≤ lowerleft) || any(centerpos .+ r .≥ upperright) || forceshift
             if shift_to_center
                 pc = translate_periodic_to_center(pc, centerpos, posprop; units, unitful)

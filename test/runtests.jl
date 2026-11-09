@@ -514,6 +514,11 @@ using .MockSims
             h = read_particles!(Halo(s, 1), pc, nothing, CosmoSphere(3.0); shift_to_center=true)
             @test h.dm.id == [1]
             @test h.dm.pos_x == [2.0]
+
+            # at z = 2, subhalo 2 reaches across the border of the box in physical units
+            s1 = get_snapshot(mocksim(), 1)
+            sh = read_particles!(Subhalo(s1, 2), read_particles(s1), nothing, 2.5; readall=true)
+            @test sort(sh.dm.id) == [1, 2]
         end
 
         @testset "From a halo" begin
