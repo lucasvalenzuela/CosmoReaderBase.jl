@@ -504,8 +504,11 @@ function read_prop_simunits end
 Returns the halo property in simulation units.
 
 Contrary to [`read_prop`](@ref), this function always reads in the value from the simulation.
+
+Packages implement this method for their halo types. For other halo types, an `ArgumentError` is thrown.
 """
-read_prop_simunits(::AbstractHalo, ::Symbol)
+read_prop_simunits(halo::AbstractHalo, ::Symbol; kwargs...) =
+    throw(ArgumentError("read_prop_simunits is not implemented for $(typeof(halo))"))
 
 function convert_halo_prop end
 

@@ -28,8 +28,12 @@ The table has the following column names:
 - `rownames`: row names of the properties, else `nothing`
 - `available`: `true`, `false`, or `missing`, depending on whether the property is actually available for the
   current simulation at hand
+
+Packages implement the method for their configuration type. For other configuration types, an `ArgumentError`
+is thrown.
 """
-particle_properties(config::AbstractCosmoReaderConfig)
+particle_properties(config::AbstractCosmoReaderConfig) =
+    throw(ArgumentError("particle_properties is not implemented for $(typeof(config))"))
 
 function halo_properties end
 
@@ -47,8 +51,12 @@ The table has the following column names:
 - `rownames`: row names of the properties, else `nothing`
 - `available`: `true`, `false`, or `missing`, depending on whether the property is actually available for the
   current simulation at hand
+
+Packages implement the method for their configuration type. For other configuration types, an `ArgumentError`
+is thrown.
 """
-halo_properties(config::AbstractCosmoReaderConfig)
+halo_properties(config::AbstractCosmoReaderConfig) =
+    throw(ArgumentError("halo_properties is not implemented for $(typeof(config))"))
 
 function subhalo_properties end
 
@@ -66,8 +74,12 @@ The table has the following column names:
 - `rownames`: row names of the properties, else `nothing`
 - `available`: `true`, `false`, or `missing`, depending on whether the property is actually available for the
   current simulation at hand
+
+Packages implement the method for their configuration type. For other configuration types, an `ArgumentError`
+is thrown.
 """
-subhalo_properties(config::AbstractCosmoReaderConfig)
+subhalo_properties(config::AbstractCosmoReaderConfig) =
+    throw(ArgumentError("subhalo_properties is not implemented for $(typeof(config))"))
 
 """
     abstract type AbstractCosmoSimulation end

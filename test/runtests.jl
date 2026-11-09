@@ -345,10 +345,11 @@ using .MockSims
         @test get_tree(sim) === nothing
         @test get_parent_subhalo(sh) === nothing
 
+        for f in (particle_properties, halo_properties, subhalo_properties)
+            @test_throws "$f is not implemented for $(typeof(sim.config))" f(sim)
+            @test_throws "$f is not implemented for $(typeof(sim.config))" f(s)
+        end
         for f in (
-            particle_properties,
-            halo_properties,
-            subhalo_properties,
             get_first_snapshot,
             get_last_snapshot,
             snapshots,
@@ -377,7 +378,7 @@ using .MockSims
         @test_throws MethodError get_main_subhalo(h)
         @test_throws MethodError get_halo(sh)
         @test_throws MethodError read_particle_ids(h)
-        @test_throws MethodError read_prop(h, :mass)
+        @test_throws "read_prop_simunits is not implemented for $(typeof(h))" read_prop(h, :mass)
 
         for f in (get_subhalo, first_progenitor, descendant, next_progenitor_sibling)
             @test_throws MethodError f(node)
