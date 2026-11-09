@@ -8,7 +8,7 @@ CurrentModule = CosmoReaderBase
 
 Simulations can be loaded through implementing packages of the `CosmoReaderBase` API. In general, this means
 that `CosmoReaderBase` does not have to be installed directly, but only the implementing package.
-Currently, only [`GadgetReader.jl`](https://gitlab.com/juliacosmosims/GadgetReader.jl) implements the API for
+Currently, only [`GadgetReader.jl`](https://github.com/lucasvalenzuela/GadgetReader.jl) implements the API for
 simulations written in the Gadget 2 format.
 
 For example, using [`CASTSims.jl`](https://gitlab.com/juliacosmosims/CASTSims.jl) for simulations of the CAST
