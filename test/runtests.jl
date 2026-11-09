@@ -658,6 +658,20 @@ using .MockSims
         @test all(ismissing(row.available) for row in CosmoReaderBase.ConfigManager.properties(c))
 
         @test repr("text/plain", PropertyConfig()) == "PropertyConfig: "
+
+        @testset "Symbol property names" begin
+            c = PropertyConfig{Symbol}()
+            add_property!(c, :Zs, (nothing, nothing), (:H, :He), :zs)
+            set_rownames!(c, :Zs, (:H, :He, :Fe))
+            @test c.rownames[:zs] == (:H, :He, :Fe)
+            set_rownames!(c, :zs, nothing)
+            @test !haskey(c.rownames, :zs)
+            set_units!(c, :Zs, (nothing, u"m"))
+            @test c.units[:zs] == (nothing, u"m")
+            set_units!(c, :zs, nothing, u"km")
+            @test c.units[:zs] == (nothing, u"km")
+            @test_throws "The property config object :mass is not defined" set_rownames!(c, :mass, nothing)
+        end
     end
 
     @testset "ParticleTypeConfig" begin

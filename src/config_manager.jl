@@ -204,6 +204,13 @@ end
 _check_property(c::PropertyConfig, prop) =
     haskey(c.props, prop) || throw(ArgumentError(_undefined_property_message(prop)))
 
+# Returns the property name for a property name or a Symbol identifier, checking the property names first.
+function _property_name(c::PropertyConfig, prop)
+    haskey(c.props, prop) && return prop
+    prop isa Symbol && haskey(c.identifiers, prop) && return c.identifiers[prop]
+    throw(ArgumentError(_undefined_property_message(prop)))
+end
+
 """
     add_identifier!(config::PropertyConfig, prop, identifier::Symbol)
 
@@ -251,8 +258,7 @@ set_units!(c, :Coordinates, h -> 1000, u"pc") # default to pc instead of kpc
 See [`add_property!`](@ref) about creating new properties.
 """
 function set_units!(c::PropertyConfig, prop, units::Tuple)
-    _check_property(c, prop)
-
+    prop = _property_name(c, prop)
     identifiers = [key for (key, val) in pairs(c.identifiers) if val == prop]
 
     for identifier in identifiers
@@ -260,16 +266,6 @@ function set_units!(c::PropertyConfig, prop, units::Tuple)
     end
 
     return c
-end
-
-function set_units!(c::PropertyConfig, prop::Symbol, units::Tuple)
-    if haskey(c.props, prop)
-        @invoke set_units!(c::PropertyConfig, prop::Any, units::Tuple)
-    elseif haskey(c.identifiers, prop)
-        set_units!(c, c.identifiers[prop], units)
-    else
-        throw(ArgumentError(_undefined_property_message(prop)))
-    end
 end
 
 function set_units!(
@@ -301,9 +297,8 @@ set_rownames!(c, "Zs", nothing)
 
 See [`add_property!`](@ref) about creating new properties.
 """
-function set_rownames!(c::PropertyConfig, prop, rownames::Union{Nothing,NTuple{N,Symbol}}) where {N}
-    _check_property(c, prop)
-
+function set_rownames!(c::PropertyConfig, prop, rownames::Union{Nothing,Tuple{Vararg{Symbol}}})
+    prop = _property_name(c, prop)
     identifiers = [key for (key, val) in pairs(c.identifiers) if val == prop]
 
     for identifier in identifiers
@@ -315,16 +310,6 @@ function set_rownames!(c::PropertyConfig, prop, rownames::Union{Nothing,NTuple{N
     end
 
     return c
-end
-
-function set_rownames!(c::PropertyConfig, prop::Symbol, rownames::Union{Nothing,NTuple{N,Symbol}}) where {N}
-    if haskey(c.props, prop)
-        @invoke set_rownames!(c::PropertyConfig, prop::Any, rownames::NTuple{Any,Symbol})
-    elseif haskey(c.identifiers, prop)
-        set_rownames!(c, c.identifiers[prop], rownames)
-    else
-        throw(ArgumentError(_undefined_property_message(prop)))
-    end
 end
 
 """
