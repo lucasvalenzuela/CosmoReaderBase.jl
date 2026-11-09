@@ -561,6 +561,8 @@ The table has the following column names:
 # Arguments
 - `available_props`: vector of properties that are available from the simulation output, used for the `available`
   column
+
+# Keyword arguments
 - `private=prop -> startswith(string(prop), "_")`: function that takes a property name and returns true if it should not be output in
   the table
 
