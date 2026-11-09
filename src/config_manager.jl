@@ -640,7 +640,7 @@ end
     struct ParticleTypeConfig{T}
         props::Dict{T,Symbol}
         identifiers::Dict{Symbol,T}
-        index::Dict{Symbol,Int}
+        indices::Dict{Symbol,Int}
     end
 
 Configuration struct to manage the particle types in a simulation file.
