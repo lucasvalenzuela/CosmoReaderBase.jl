@@ -448,6 +448,18 @@ using .MockSims
 
         pc = read_particles(s; units=:sim)
         @test translate_periodic(pc, center / 2; units=:sim).dm.pos_x == x / 2
+
+        # a third argument that is not a property name is the period
+        @test translate_periodic(read_particles(s), center, 2BOX).dm.pos_x == x
+        @test translate_periodic!(read_particles(s), center, 2BOX).dm.pos_x == x
+
+        nonperiodic = get_snapshot(mocksim(; periodic=false), 3)
+        x_box = read_particles(nonperiodic).dm.pos_x
+        @test translate_periodic(read_particles(nonperiodic), center).dm.pos_x == x_box
+        @test translate_periodic!(read_particles(nonperiodic), center).dm.pos_x == x_box
+        @test translate_periodic_to_center!(read_particles(nonperiodic), center).dm.pos_x == x_box .- 2
+        h = read_particles!(Halo(nonperiodic, 1), [:dm => [:id, :pos]])
+        @test h.dm.pos_x == x_box[1:2]
     end
 
     @testset "read_particles" begin

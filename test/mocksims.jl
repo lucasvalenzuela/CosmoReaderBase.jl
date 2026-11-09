@@ -66,6 +66,7 @@ const SUBHALO_HALO = [1, 1, 2]
 
 struct MockConfig <: CRB.AbstractCosmoReaderConfig
     cosmological::Bool
+    periodic::Bool
 end
 
 const MockSimulation = CosmoSimulation{MockConfig}
@@ -75,7 +76,8 @@ struct MockSnapshot{S<:MockSimulation} <: AbstractSnapshot{S}
     id::Int
 end
 
-mocksim(; cosmological::Bool=true) = CosmoSimulation(MockConfig(cosmological), "mockdir")
+mocksim(; cosmological::Bool=true, periodic::Bool=true) =
+    CosmoSimulation(MockConfig(cosmological, periodic), "mockdir")
 
 params(s::MockSnapshot) = SnapParams(H0, is_cosmological(get_simulation(s)) ? redshift(s) : 0.0)
 
@@ -85,7 +87,7 @@ convert_prop(val, prop, s::MockSnapshot; units=:physical, unitful=false) =
 # simulation
 CRB.get_name(::MockSimulation) = "MockSim"
 CRB.is_cosmological(sim::MockSimulation) = sim.config.cosmological
-CRB.isperiodic(::MockSimulation) = true
+CRB.isperiodic(sim::MockSimulation) = sim.config.periodic
 CRB.cosmology(::MockSimulation) = Cosmology.cosmology(; h=H0, OmegaM=0.3)
 CRB.has_tree(::MockSimulation) = true
 CRB.get_tree(sim::MockSimulation; verbose::Bool=false) = MockTree(sim)

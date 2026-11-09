@@ -299,10 +299,12 @@ end
 
 
 """
-    CosmoParticles.translate_periodic(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}, posprop=:pos)
+    CosmoParticles.translate_periodic(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}, posprop::Symbol=:pos)
 
-Translates the particles in-place periodically along the simulation box borders to minimize the distances to `centerpos`.
+Translates the particles periodically along the simulation box borders to minimize the distances to `centerpos`.
 
+The box lengths are taken from the snapshot of `pc`, in the units given by the keyword arguments, which have to
+match the units of the particle positions.
 The particle positions are not shifted if the simulation box is not periodic.
 
 # Keyword arguments
@@ -314,7 +316,7 @@ The particle positions are not shifted if the simulation box is not periodic.
 function CosmoParticles.translate_periodic(
     pc::AbstractSimulationParticleCollection,
     centerpos::AbstractVector{<:Number},
-    posprop=:pos;
+    posprop::Symbol=:pos;
     units::Symbol=:physical,
     unitful::Bool=false,
 )
@@ -328,7 +330,7 @@ end
 
 
 """
-    CosmoParticles.translate_periodic!(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}, posprop=:pos)
+    CosmoParticles.translate_periodic!(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}, posprop::Symbol=:pos)
 
 In-place version of [`translate_periodic`](@ref).
 
@@ -337,13 +339,13 @@ For the possible keyword arguments, see [`translate_periodic`](@ref).
 function CosmoParticles.translate_periodic!(
     pc::AbstractSimulationParticleCollection,
     centerpos::AbstractVector{<:Number},
-    posprop=:pos;
+    posprop::Symbol=:pos;
     units::Symbol=:physical,
     unitful::Bool=false,
 )
     snapshot = get_snapshot(pc)
     sim = get_simulation(snapshot)
-    isperiodic(sim) || return translate!(pc, -centerpos, posprop)
+    isperiodic(sim) || return pc
 
     lengths = boxlengths(snapshot; units, unitful)
     return translate_periodic!(pc, centerpos, lengths, posprop)
@@ -351,7 +353,7 @@ end
 
 
 """
-    CosmoParticles.translate_periodic_to_center(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}, posprop=:pos)
+    CosmoParticles.translate_periodic_to_center(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}, posprop::Symbol=:pos)
 
 Translates the specified property of the particles or collection to place `centerpos` at the origin.
 
@@ -363,7 +365,7 @@ For the possible keyword arguments, see [`translate_periodic`](@ref).
 function CosmoParticles.translate_periodic_to_center(
     pc::AbstractSimulationParticleCollection,
     centerpos::AbstractVector{<:Number},
-    posprop=:pos;
+    posprop::Symbol=:pos;
     units::Symbol=:physical,
     unitful::Bool=false,
 )
@@ -377,7 +379,7 @@ end
 
 
 """
-    CosmoParticles.translate_periodic_to_center!(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}, posprop=:pos)
+    CosmoParticles.translate_periodic_to_center!(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}, posprop::Symbol=:pos)
 
 In-place version of [`translate_periodic_to_center`](@ref).
 
@@ -386,7 +388,7 @@ For the possible keyword arguments, see [`translate_periodic`](@ref).
 function CosmoParticles.translate_periodic_to_center!(
     pc::AbstractSimulationParticleCollection,
     centerpos::AbstractVector{<:Number},
-    posprop=:pos;
+    posprop::Symbol=:pos;
     units::Symbol=:physical,
     unitful::Bool=false,
 )
