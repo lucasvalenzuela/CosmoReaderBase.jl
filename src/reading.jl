@@ -148,6 +148,8 @@ given, all available particle types and properties are filtered. The units passe
 particle collection was read in with.
 
 Particles are shifted across the box borders if the halo reaches across the borders and the box is periodic.
+If `pc` is a halo, the positions are kept as they are in `pc` unless `shift_to_center=true`, which shifts them
+to the center of `halo`, also if `pc` is shifted to its own center.
 
 # Optional arguments
 - `radius`: A Number or a radius property of the halo as a Symbol to indicate what cubic volume around the halo's
@@ -277,6 +279,20 @@ function read_particles!(
     return halo
 end
 
+# Returns the center of `halo` in the coordinates of the particles of `pc`: relative to the center of `pc` if its
+# particles are shifted to its center, and for periodic boxes the periodic image closest to the center of `pc`.
+function _center_in_frame(halo::AbstractHalo, pc::AbstractHalo; units::Symbol, unitful::Bool)
+    centerpos = read_prop(halo, :pos; units, unitful)
+    pccenter = read_prop(pc, :pos; units, unitful)
+    Δ = centerpos .- pccenter
+    snapshot = get_snapshot(pc)
+    if isperiodic(get_simulation(snapshot))
+        lengths = boxlengths(snapshot; units, unitful)
+        Δ = Δ .- lengths .* round.(Δ ./ lengths)
+    end
+    return get(pc.props, :shift_to_center, false) ? Δ : pccenter .+ Δ
+end
+
 # from already read-out halo within radius
 function read_particles!(
     halo::AbstractHalo,
@@ -292,26 +308,14 @@ function read_particles!(
 )
     radius isa Number && assert_pos_of_unit_type(radius, units, unitful)
 
-    centerpos = read_prop(halo, :pos; units, unitful)
+    centerpos = _center_in_frame(halo, pc; units, unitful)
     r = rscale * _get_val_or_halo_prop(radius, halo, units, unitful)
 
     if shift_to_center
-        if get(pc.props, :shift_to_center, false)
-            # collection from which particles are read were already shifted
-            shift_by = read_prop(pc, :pos; units, unitful) .- centerpos
-        else
-            shift_by = -centerpos
-        end
-        pc = translate(pc, shift_by, posprop)
-    else
-        if get(pc.props, :shift_to_center, false)
-            # collection from which particles are read were already shifted
-            centerpos .-= read_prop(pc, :pos; units, unitful)
-        end
+        pc = translate(pc, -centerpos, posprop)
+        centerpos = zero(centerpos)
     end
-
-    centerpos_new = shift_to_center ? zeros(length(centerpos)) : centerpos
-    pc_halo = filter(pc, CosmoHypersphere(centerpos_new, r); affect=typeprops)
+    pc_halo = filter(pc, CosmoHypersphere(centerpos, r); affect=typeprops)
 
     if !readall
         ids = read_particle_ids(halo) |> sort!
@@ -334,16 +338,8 @@ function read_particles!(
     unitful::Bool=false,
     posprop::Symbol=:pos,
 )
-    centerpos = read_prop(halo, :pos; units, unitful)
-
     if shift_to_center
-        if get(pc.props, :shift_to_center, false)
-            # collection from which particles are read were already shifted
-            shift_by = read_prop(pc, :pos; units, unitful) .- centerpos
-        else
-            shift_by = -centerpos
-        end
-        pc = translate(pc, shift_by, posprop)
+        pc = translate(pc, -_center_in_frame(halo, pc; units, unitful), posprop)
     end
 
     ids = read_particle_ids(halo) |> sort!

@@ -525,6 +525,20 @@ using .MockSims
             sh = read_particles!(Subhalo(s, 1), h, nothing, 3.0)
             @test sh.dm.id == [1]
             @test sh.gas.id == [7]
+
+            # subhalo 2 lies at x = 198, the periodic image of x = -2 next to halo 1
+            @test read_particles!(Subhalo(s, 2), h; shift_to_center=true).dm.pos_x == [0.0]
+            sh = read_particles!(Subhalo(s, 2), h, nothing, 2.5; readall=true)
+            @test sh.dm.id == [2]
+            @test sh.gas.id == [9]
+            sh = read_particles!(Subhalo(s, 2), h, nothing, 2.5; shift_to_center=true)
+            @test sh.dm.pos_x == [0.0]
+
+            hshift = read_particles!(Halo(s, 1), typeprops, :rvir; readall=true, shift_to_center=true)
+            @test read_particles!(Subhalo(s, 2), hshift).dm.pos_x == [-4.0]
+            @test read_particles!(Subhalo(s, 2), hshift; shift_to_center=true).dm.pos_x == [0.0]
+            @test read_particles!(Subhalo(s, 2), hshift, nothing, 2.5; readall=true).dm.id == [2]
+            @test read_particles!(Subhalo(s, 2), hshift, nothing, 2.5; shift_to_center=true).dm.pos_x == [0.0]
         end
     end
 
