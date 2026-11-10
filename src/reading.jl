@@ -220,11 +220,10 @@ that the positions are relative to, or `nothing` if they are coordinates of the 
 # Keyword arguments
 - `rscale::Real=1`: If `minradius` is given, it is multiplied by rscale to determine the cubic volume to read
   in. This is especially relevant for when `minradius` is a halo property.
-- `shift_to_center=false`: if `true`, the particle positions are shifted such that `centerpos` becomes the
-  origin. Particles are shifted across the box borders if the box is periodic. This leads to an error if
-  `centerpos` is not given.
+- `shift_to_center=false`: if `true`, the particle positions are shifted such that the center of the halo
+  becomes the origin. Particles are shifted across the box borders if the box is periodic.
 - `readall::Bool=false`: if `true`, all particles within a cube with the given `minradius` are returned instead
-  of only the particles belonging to the halo. This leads to an error if `centerpos` is not given.
+  of only the particles belonging to the halo.
 
 For further possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
 
