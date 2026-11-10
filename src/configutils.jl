@@ -225,7 +225,6 @@ julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"kpc"));
 
 julia> params = CosmoReaderBase.SnapParams(0.5, 1.0);
 
-
 julia> CosmoReaderBase.convert_sim_to(10.0, :pos, simunits, params; units=:comoving)
 20.0
 
@@ -259,7 +258,6 @@ Returns the (in-place) property array converted from the units given by `units` 
 julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"kpc"));
 
 julia> params = CosmoReaderBase.SnapParams(0.5, 1.0);
-
 
 julia> CosmoReaderBase.convert_to_sim(20.0, :pos, simunits, params; units=:comoving)
 10.0
@@ -374,7 +372,6 @@ julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"kpc"));
 
 julia> params = CosmoReaderBase.SnapParams(0.5, 1.0);
 
-
 julia> a = [10.0, 20.0];
 
 julia> CosmoReaderBase.convert_sim_to!(a, :pos, simunits, params; units=:comoving);
@@ -397,7 +394,6 @@ In-place version of [`convert_to_sim`](@ref).
 julia> simunits = Dict(:pos => (p -> 1 / p.h0, u"kpc"));
 
 julia> params = CosmoReaderBase.SnapParams(0.5, 1.0);
-
 
 julia> a = [20.0, 40.0];
 
