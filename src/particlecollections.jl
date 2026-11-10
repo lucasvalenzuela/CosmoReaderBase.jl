@@ -24,7 +24,7 @@ julia> get_snapshot(pc) == s
 true
 ```
 """
-get_snapshot(pc::AbstractSimulationParticleCollection) = pc.snapshot
+get_snapshot(pc::AbstractSimulationParticleCollection) = pc.snapshot::AbstractSnapshot
 
 CosmoParticles.redshift(pc::AbstractSimulationParticleCollection) = redshift(get_snapshot(pc))
 
