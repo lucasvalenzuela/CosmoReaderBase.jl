@@ -270,6 +270,12 @@ using .MockSims
                 @test h2.mass === h.mass
                 h2.rvir = [3.0, 4.0]
                 @test !haskey(h, :rvir)
+
+                e = empty(h)
+                @test e isa H
+                @test e.snapshot === s
+                @test isempty(e)
+                @test h.mass == [1.0, 2.0]
             end
         end
 
@@ -288,6 +294,7 @@ using .MockSims
                 @test_throws BoundsError h[3]
                 @test collect(h) isa Vector{<:T}
                 @test eltype(H(s)) == T
+                @test CosmoParticles.particle_name(h) == String(nameof(H))
             end
         end
     end
