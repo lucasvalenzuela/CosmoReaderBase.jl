@@ -485,7 +485,11 @@ using .MockSims
         @test pc.dm.pos_x == [4.0, -2.0, 6.0]
         pc = read_particles(s, typeprops, CosmoSphere(center, 5.0); shift_to_center=true)
         @test pc.dm.pos_x == [2.0, -4.0, 4.0]
-        @test read_particles(s, typeprops, CosmoCuboid([0.0, 95.0, 95.0], [5.0, 105.0, 105.0])).dm.id == [1]
+        cuboid = CosmoCuboid([0.0, 95.0, 95.0], [5.0, 105.0, 105.0])
+        @test read_particles(s, typeprops, cuboid).dm.id == [1]
+        pc = read_particles(s, typeprops, cuboid; shift_to_center=true)
+        @test pc.dm.id == [1]
+        @test pc.dm.pos == [1.5; 0.0; 0.0;;]
 
         pc = read_particles(s, [:dm => [:pos]], [2, 4], center, 5.0)
         @test pc.dm.id == [2]
@@ -512,12 +516,17 @@ using .MockSims
             h = read_particles!(Halo(s, 1), typeprops, CosmoSphere(3.0))
             @test h.dm.id == [1]
             @test h.gas.id == [7]
+            h = read_particles!(Halo(s, 1), typeprops; shift_to_center=true)
+            @test h.dm.pos_x == [2.0, -4.0]
+            @test h.props[:origin] == [1.0, 50.0, 50.0]
         end
 
         @testset "From a particle collection" begin
             h = read_particles!(Halo(s, 1), pc)
             @test h.dm.id == [1, 2]
             @test h.dm.pos_x == [4.0, -2.0]
+            h = read_particles!(Halo(s, 1), pc; shift_to_center=true)
+            @test h.dm.pos_x == [2.0, -4.0]
             h = read_particles!(Halo(s, 1), pc, nothing, :rvir)
             @test h.dm.id == [1, 2]
             h = read_particles!(Halo(s, 1), pc, :rvir; readall=true)
@@ -526,6 +535,25 @@ using .MockSims
             h = read_particles!(Halo(s, 1), pc, nothing, CosmoSphere(3.0); shift_to_center=true)
             @test h.dm.id == [1]
             @test h.dm.pos_x == [2.0]
+            h = read_particles!(Halo(s, 1), pc, nothing, CosmoSphere(3.0))
+            @test h.dm.id == [1]
+            @test h.dm.pos == [4.0; 100.0; 100.0;;]
+
+            # halo 2 lies far from the border of the box
+            h = read_particles!(Halo(s, 2), pc, nothing, :rvir; shift_to_center=true)
+            @test h.dm.id == [5]
+            @test h.dm.pos == [0.0; 2.0; 0.0;;]
+            @test h.gas.pos == [0.0; 0.0; 0.0;;]
+            nonperiodic = get_snapshot(mocksim(; periodic=false), 3)
+            h = read_particles!(
+                Halo(nonperiodic, 2),
+                read_particles(nonperiodic),
+                nothing,
+                :rvir;
+                shift_to_center=true,
+            )
+            @test h.dm.id == [5]
+            @test h.dm.pos == [0.0; 2.0; 0.0;;]
 
             # at z = 2, subhalo 2 reaches across the border of the box in physical units
             s1 = get_snapshot(mocksim(), 1)
@@ -541,6 +569,9 @@ using .MockSims
             sh = read_particles!(Subhalo(s, 1), h; shift_to_center=true)
             @test sh.dm.pos_x == [2.0, -4.0]
             sh = read_particles!(Subhalo(s, 1), h, nothing, 3.0)
+            @test sh.dm.id == [1]
+            @test sh.gas.id == [7]
+            sh = read_particles!(Subhalo(s, 1), h, nothing, CosmoSphere(3.0))
             @test sh.dm.id == [1]
             @test sh.gas.id == [7]
 
