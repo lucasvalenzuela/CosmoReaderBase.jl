@@ -15,11 +15,16 @@ simulations written in the Gadget 2 format.
 
 ## Installation
 
-To install the package, make sure the JuliaCosmoSims registry is installed.
-
-The latest version of the package is available for Julia 1.7 and newer versions and can be installed with:
-
+This package is available through the public registry
+[CosmoAnalysisRegistry](https://github.com/lucasvalenzuela/CosmoAnalysisRegistry). Add the registry
+once per Julia installation, together with the General registry, which provides the dependencies:
 ```julia
 using Pkg
+Pkg.Registry.add("General")
+Pkg.Registry.add(url="https://github.com/lucasvalenzuela/CosmoAnalysisRegistry")
+```
+
+The package requires Julia 1.12 or newer and can then be installed with:
+```julia
 Pkg.add("CosmoReaderBase")
 ```
