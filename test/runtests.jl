@@ -203,6 +203,7 @@ using .MockSims
             @test collect(keys(SimulationParticleCollection(s, ps...))) == types
             @test collect(keys(SimulationParticleCollection(s, (types .=> ps)...))) == types
             @test collect(keys(Halo(s, 1, ps...))) == types
+            @test collect(keys(Halo(s, 1, (types .=> ps)...))) == types
             @test collect(keys(Subhalo(s, 1, Dict{Symbol,Any}(), (types .=> ps)...))) == types
         end
     end
