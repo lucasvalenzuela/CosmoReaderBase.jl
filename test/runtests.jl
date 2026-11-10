@@ -676,6 +676,8 @@ using .MockSims
         add_property!(c, "POS", (p -> 1 / p.h0, u"km"), 1, :pos, :Coordinates)
         add_property!(c, "ID", nothing, nothing, :id)
         add_property!(c, "ZS", nothing, nothing, (:H, :He), :zs)
+        add_property!(c, "VEL", nothing, u"km/s", :vel, :Velocities)
+        add_property!(c, "ZG", nothing, nothing, (:H, :He), :zg, :GasMetals)
 
         @test c["POS"] == :pos
         @test c[:Coordinates] == "POS"
@@ -684,6 +686,11 @@ using .MockSims
         @test get(c, "POS", nothing) == :pos
         @test c.dist_exponents[:Coordinates] == 1
         @test c.rownames[:zs] == (:H, :He)
+        @test c.units[:Velocities] == (nothing, u"km/s")
+        @test !haskey(c.dist_exponents, :vel)
+        @test c.rownames[:GasMetals] == (:H, :He)
+        delete!(c, "VEL")
+        delete!(c, "ZG")
 
         add_identifier!(c, "ID", :ParticleIDs)
         @test c[:ParticleIDs] == "ID"
@@ -704,6 +711,15 @@ using .MockSims
         @test only(row.available for row in table if row.prop == "ID")
         @test !only(row.available for row in table if row.prop == "ZS")
         @test all(ismissing(row.available) for row in CosmoReaderBase.ConfigManager.properties(c))
+
+        c4 = PropertyConfig()
+        add_property!(c4, "POS", p -> 2 / p.h0, u"kpc", 1, :pos, :Coordinates)
+        add_property!(c4, "ZS", nothing, u"m", 1, (:H, :He), :zs)
+        @test c4.units[:Coordinates][1]((; h0=0.5)) == 4.0
+        @test c4.units[:Coordinates][2] == u"kpc"
+        @test c4.dist_exponents[:Coordinates] == 1
+        @test c4.dist_exponents[:zs] == 1
+        @test c4.rownames[:zs] == (:H, :He)
 
         table = CosmoReaderBase.ConfigManager.properties(c, ["POS", "MASS"])
         mass = only(row for row in table if row.prop == "MASS")
@@ -728,6 +744,8 @@ using .MockSims
             @test_throws "The property config object :mass is not defined" set_rownames!(c, :mass, nothing)
             add_property!(c, :_hidden, (nothing, nothing), :hidden)
             @test [row.prop for row in CosmoReaderBase.ConfigManager.properties(c)] == [:Zs]
+            delete!(c, :Zs)
+            @test !haskey(c, :Zs) && !haskey(c, :zs)
         end
     end
 
@@ -752,6 +770,15 @@ using .MockSims
         @test haskey(c, :gas)
         delete!(c2, 1)
         @test !haskey(c2, :dm)
+
+        c = ParticleTypeConfig{Symbol}()
+        add_particle_type!(c, :PartType0, :gas, 1)
+        add_particle_type!(c, :PartType1, :dm, 2)
+        @test repr("text/plain", c) == "ParticleTypeConfig: " * join(keys(c.identifiers), ", ")
+        delete!(c, :PartType0)
+        @test !haskey(c, :gas) && !haskey(c, :PartType0)
+        @test haskey(c, :dm)
+        @test repr("text/plain", c) == "ParticleTypeConfig: dm"
     end
 
     @testset "show" begin
