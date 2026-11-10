@@ -563,8 +563,8 @@ The table has the following column names:
   column
 
 # Keyword arguments
-- `private=prop -> startswith(string(prop), "_")`: function that takes a property name and returns true if it should not be output in
-  the table
+- `private=prop -> startswith(string(prop), "_")`: function that takes a property name and returns true if it
+  should not be output in the table
 
 See also [`CosmoReaderBase.particle_properties`](@ref), [`CosmoReaderBase.halo_properties`](@ref), [`CosmoReaderBase.subhalo_properties`](@ref), which require
 the format returned here.
