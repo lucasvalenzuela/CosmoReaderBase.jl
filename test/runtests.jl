@@ -649,6 +649,8 @@ using .MockSims
         @test first_progenitor_sibling(sub(s2, 2)) == sub(s2, 1)
         @test prev_progenitor_sibling(sub(s2, 2)) == sub(s2, 1)
         @test prev_progenitor_sibling(sub(s2, 1)) === nothing
+        @test prev_progenitor_sibling(sub(s1, 3)) == sub(s1, 2)
+        @test collect(direct_progenitors(sub(s2, 1))) == [sub(s1, 1), sub(s1, 2), sub(s1, 3)]
 
         @test collect(first_progenitors(sub(s3, 1))) == [sub(s2, 1), sub(s1, 1)]
         @test collect(first_progenitors_and_self(sub(s3, 1))) == [sub(s3, 1), sub(s2, 1), sub(s1, 1)]
@@ -679,6 +681,12 @@ using .MockSims
         @test get_tree(sub(s3, 1)) == get_tree(sim)
         @test get_simulation(get_tree(sim)) === sim
         @test get_tree(node) == get_tree(sim)
+        @test Base.broadcastable(get_tree(sim))[] == get_tree(sim)
+        @test Base.broadcastable(node)[] === node
+        @test get_subhalo.(node) == sub(s3, 1)
+        @test eltype(first_progenitors(node)) === typeof(node)
+        @test eltype(descendants(node)) === typeof(node)
+        @test eltype(direct_progenitors(node)) === typeof(node)
 
         @testset "Missing relations" begin
             @test first_progenitor_at(sub(s2, 2); id=1) === nothing
@@ -695,6 +703,7 @@ using .MockSims
             @test first_progenitor_at(node, s1) == get_tree_node(sub(s1, 1))
             @test descendant_at(get_tree_node(sub(s1, 1)), 0.1) == node
             @test descendant_at(get_tree_node(sub(s1, 1)); id=3) == node
+            @test descendant_at(get_tree_node(sub(s1, 1)), s3) == node
             @test first_progenitor_at(sub(s3, 1), 0.9; verbose=true) == sub(s2, 1)
             @test first_progenitor_at(sub(s3, 1); id=1, verbose=true) == sub(s1, 1)
             @test descendant_at(sub(s1, 1), s3; verbose=true) == sub(s3, 1)

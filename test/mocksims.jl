@@ -216,7 +216,9 @@ CRB.read_subhalos(
 
 # merger tree: (snapshot id, subhalo id) => (first progenitor, next progenitor sibling, descendant)
 const TREE = Dict(
-    (1, 1) => (nothing, nothing, (2, 1)),
+    (1, 1) => (nothing, (1, 2), (2, 1)),
+    (1, 2) => (nothing, (1, 3), (2, 1)),
+    (1, 3) => (nothing, nothing, (2, 1)),
     (2, 1) => ((1, 1), (2, 2), (3, 1)),
     (2, 2) => (nothing, nothing, (3, 1)),
     (3, 1) => ((2, 1), nothing, nothing),
