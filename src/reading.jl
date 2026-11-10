@@ -598,7 +598,7 @@ read_particle_ids(::AbstractHalo)
 Returns the halo property.
 
 If `halo.props` contains the property, that value in simulation units is used. Otherwise, the value is read with
-[`read_prop_simunits`](@ref).
+[`read_prop_simunits`](@ref) and stored in `halo.props`.
 
 # Keyword arguments
 - `units::Symbol=:physical`: has to be `:sim`, `:physical`, or `:comoving` for simulation, physical, or comoving
@@ -627,7 +627,7 @@ julia> read_prop(halo, :rvir; units=:sim)
 ```
 """
 function read_prop(halo::AbstractHalo, prop::Symbol; units::Symbol=:physical, unitful::Bool=false, kwargs...)
-    val = haskey(halo.props, prop) ? halo.props[prop] : read_prop_simunits(halo, prop; kwargs...)
+    val = get!(() -> read_prop_simunits(halo, prop; kwargs...), halo.props, prop)
     return convert_halo_prop(val, prop, halo; units, unitful)
 end
 
@@ -639,8 +639,6 @@ function read_prop_simunits end
 Returns the halo property in simulation units.
 
 Contrary to [`read_prop`](@ref), this function always reads in the value from the simulation.
-Implementations can store the value in `halo.props`, so that [`read_prop`](@ref) uses it afterwards.
-
 Packages implement this method for their halo types. For other halo types, an `ArgumentError` is thrown.
 
 # Examples
@@ -665,7 +663,8 @@ function convert_halo_prop end
 Returns the halo's property or properties converted from simulation units to the specified units.
 
 For the allowed values of `units` and `unitful`, see [`read_prop`](@ref).
-The passed value can be a scalar value (`Number`) or an array of values (`AbstractArray`).
+The passed value can be a scalar value (`Number`) or an array of values (`AbstractArray`). An array is
+returned as a new array, also for `units=:sim`, since `val` can be the value stored in `halo.props`.
 
 # Examples
 ```jldoctest

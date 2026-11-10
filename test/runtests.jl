@@ -566,6 +566,13 @@ using .MockSims
         @test hs[end] == Halo(s, 3)
         @test collect(hs) == [Halo(s, 1), Halo(s, 2), Halo(s, 3)]
         @test read_subhalos(s, [:mass], [2, 3]).id == [2, 3]
+
+        # read_prop stores the value in simulation units in halo.props and returns a copy of it
+        h = Halo(s, 1)
+        pos = read_prop(h, :pos; units=:sim)
+        @test h.props[:pos] == [1.0, 50.0, 50.0]
+        pos[1] = -1.0
+        @test read_prop(h, :pos; units=:sim) == [1.0, 50.0, 50.0]
         @test get_snapshot(hs) === s
         @test redshift(hs) == REDSHIFTS[3]
 
