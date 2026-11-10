@@ -28,12 +28,10 @@ Pkg.add("CosmoReaderBase")
 ## Usage
 
 CosmoReaderBase defines the interface; a package for a specific simulation format, such as GadgetReader,
-provides the simulation object. For example, with CASTSims, which configures GadgetReader for the
-simulations of the CAST group:
+provides the simulation object. With a simulation `sim` loaded by such a package:
 ```julia
-using CASTSims, CosmoReaderBase
+using CosmoReaderBase
 
-sim = Box4()                            # a CosmoSimulation
 snapshot = get_nearest_snapshot(sim, 0.5)
 
 halos = read_halos(snapshot, [:id, :pos, :rvir])

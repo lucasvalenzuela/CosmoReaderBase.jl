@@ -11,16 +11,8 @@ that `CosmoReaderBase` does not have to be installed directly, but only the impl
 Currently, only [`GadgetReader.jl`](https://github.com/lucasvalenzuela/GadgetReader.jl) implements the API for
 simulations written in the Gadget 2 format.
 
-For example, using [`CASTSims.jl`](https://gitlab.com/juliacosmosims/CASTSims.jl) for simulations of the CAST
-group:
-```julia
-using CASTSims, GadgetReader
-
-sim = Box4() # loads the default configuration object defined in CASTSims
-sim isa CosmoSimulation
-```
-
-For more ways of loading simulations, refer to the documentation pages of the respective packages.
+For how to load simulations, refer to the documentation pages of the respective packages. The examples below
+assume that a simulation object `sim` has been loaded.
 
 
 ## Loading a Snapshot
