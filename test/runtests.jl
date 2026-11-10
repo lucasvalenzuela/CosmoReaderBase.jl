@@ -575,6 +575,12 @@ using .MockSims
             @test sh.dm.id == [1]
             @test sh.gas.id == [7]
 
+            msg = "the sphere must be centered at the origin, since it is placed at the center of the halo"
+            sphere = CosmoSphere([1.0, 0.0, 0.0], 3.0)
+            @test_throws msg read_particles!(Halo(s, 1), typeprops, sphere)
+            @test_throws msg read_particles!(Halo(s, 1), pc, nothing, sphere)
+            @test_throws msg read_particles!(Subhalo(s, 1), h, nothing, sphere)
+
             # subhalo 2 lies at x = 198, the periodic image of x = -2 next to halo 1
             @test read_particles!(Subhalo(s, 2), h; shift_to_center=true).dm.pos_x == [0.0]
             sh = read_particles!(Subhalo(s, 2), h, nothing, 2.5; readall=true)

@@ -198,7 +198,9 @@ The first method reads out the particles including at least all the particles wi
 given `minradius` (times the scaling factor `rscale`, see the keyword arguments), depending on
 the most performant read-out method.
 The second method in contrast filters the particles to only include those located within
-the radius of the `CosmoSphere` (created by `CosmoSphere(radius)`).
+the radius of the `CosmoSphere` (created by `CosmoSphere(radius)`). The sphere is placed at the center of the
+halo, so an `ArgumentError` is thrown if its center is not at the origin. This also applies to a `CosmoSphere`
+passed to the third method.
 
 For the third method, the particles are purely read from the particle collection `pc`. If `typeprops` are not
 given, all available particle types and properties are filtered. The units passed should be the same as the
@@ -310,6 +312,14 @@ function read_particles!(
     return halo
 end
 
+# The sphere is placed at the center of the halo.
+_assert_centered_at_origin(sphere::CosmoSphere) =
+    all(iszero, sphere.center) || throw(
+        ArgumentError(
+            "the sphere must be centered at the origin, since it is placed at the center of the halo",
+        ),
+    )
+
 # from simulation within sphere
 function read_particles!(
     halo::AbstractHalo,
@@ -321,6 +331,7 @@ function read_particles!(
     posprop::Symbol=:pos,
     kwargs...,
 )
+    _assert_centered_at_origin(sphere)
     read_particles!(halo, typeprops, sphere.radius; units, unitful, shift_to_center, kwargs...)
     if !shift_to_center
         centerpos = read_prop(halo, :pos; units, unitful)
@@ -499,6 +510,7 @@ function read_particles!(
     posprop::Symbol=:pos,
     kwargs...,
 )
+    _assert_centered_at_origin(sphere)
     read_particles!(halo, pc, typeprops, sphere.radius; units, unitful, shift_to_center, posprop, kwargs...)
     if !shift_to_center
         centerpos = read_prop(halo, :pos; units, unitful)
@@ -517,6 +529,7 @@ function read_particles!(
     sphere::CosmoSphere;
     kwargs...,
 )
+    _assert_centered_at_origin(sphere)
     read_particles!(halo, pc, typeprops, sphere.radius; kwargs...)
 end
 
