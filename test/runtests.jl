@@ -424,6 +424,9 @@ using .MockSims
         @test cosmology(s) === c
         @test boxlengths(sim) == fill(BOX / H0, 3)
         @test boxlengths(sim; units=:sim) == fill(BOX, 3)
+        @test Base.broadcastable(sim.config)[] === sim.config
+        @test get_snapshotid.(s) == 2
+        @test is_cosmological.(get_simulation.(s))
 
         @test lookback_time(s) ≈ ustrip(lookback_time(u"Gyr", c, REDSHIFTS[2]))
         @test lookback_time(s; unitful=true) ≈ lookback_time(u"Gyr", c, REDSHIFTS[2])
