@@ -546,7 +546,7 @@ Base.copy(c::PropertyConfig) = PropertyConfig(
 )
 
 """
-    properties(c::PropertyConfig, available_props=nothing; private=prop -> startswith(string(prop), "_"))
+    ConfigManager.properties(c::PropertyConfig, available_props=nothing; private=prop -> startswith(string(prop), "_"))
 
 Returns the available properties as a `NamedTuple` vector.
 

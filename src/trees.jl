@@ -183,7 +183,7 @@ function read_prop(halonode::AbstractMergerTreeNode, prop; kwargs...)
 end
 
 """
-    read_prop_simunits(halonode::AbstractMergerTreeNode, prop::Symbol)
+    CosmoReaderBase.read_prop_simunits(halonode::AbstractMergerTreeNode, prop::Symbol)
 
 Returns the halo property in simulation units.
 
@@ -205,7 +205,7 @@ read_prop_simunits(::AbstractMergerTreeNode, ::Symbol)
 function convert_halonode_prop end
 
 """
-    convert_halonode_prop(val, prop::Symbol, halonode::AbstractMergerTreeNode; units::Symbol, unitful::Bool)
+    CosmoReaderBase.convert_halonode_prop(val, prop::Symbol, halonode::AbstractMergerTreeNode; units::Symbol, unitful::Bool)
 
 Returns the halo node's property or properties converted from simulation units to the specified units.
 

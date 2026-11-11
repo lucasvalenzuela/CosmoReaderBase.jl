@@ -376,7 +376,7 @@ is_cosmological(::AbstractCosmoSimulation)
 function get_name end
 
 """
-    get_name(::AbstractCosmoSimulation)
+    CosmoReaderBase.get_name(::AbstractCosmoSimulation)
 
 Returns the name of the simulation.
 
@@ -413,7 +413,7 @@ struct CosmoSimulation{C<:AbstractCosmoReaderConfig,T} <: AbstractCosmoSimulatio
 end
 
 """
-    get_config(cs::CosmoSimulation) -> AbstractCosmoReaderConfig
+    CosmoReaderBase.get_config(cs::CosmoSimulation) -> AbstractCosmoReaderConfig
 
 Returns the configuration object associated with the simulation.
 
@@ -429,7 +429,7 @@ true
 get_config(cs::CosmoSimulation) = cs.config
 
 """
-    get_dir(cs::CosmoSimulation)
+    CosmoReaderBase.get_dir(cs::CosmoSimulation)
 
 Returns the directory of the simulation.
 
@@ -504,7 +504,7 @@ julia> get_snapshotid(s)
 get_snapshotid(s::AbstractSnapshot) = s.id
 
 """
-    get_config(snapshot::AbstractSnapshot) -> AbstractCosmoReaderConfig
+    CosmoReaderBase.get_config(snapshot::AbstractSnapshot) -> AbstractCosmoReaderConfig
 
 Returns the configuration object associated with the snapshot.
 
@@ -655,7 +655,7 @@ end
 function simulation_time_isolated end
 
 """
-    simulation_time_isolated(s::AbstractSnapshot)
+    CosmoReaderBase.simulation_time_isolated(s::AbstractSnapshot)
 
 Returns the time of the snapshot for an isolated simulation.
 

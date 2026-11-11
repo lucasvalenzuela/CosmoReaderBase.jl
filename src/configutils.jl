@@ -1,5 +1,5 @@
 """
-    assert_unit_type(units::Symbol)
+    CosmoReaderBase.assert_unit_type(units::Symbol)
 
 Returns `true` if `units` has one of the supported values, else throws an `ArgumentError`.
 
@@ -27,8 +27,8 @@ function assert_unit_type(units::Symbol)
 end
 
 """
-    assert_pos_of_unit_type(pos, units::Symbol, unitful::Bool)   
-    assert_pos_of_unit_type(::Type, units::Symbol, unitful::Bool)
+    CosmoReaderBase.assert_pos_of_unit_type(pos, units::Symbol, unitful::Bool)   
+    CosmoReaderBase.assert_pos_of_unit_type(::Type, units::Symbol, unitful::Bool)
 
 Returns `true` if the position value and the units are compatible, else throws an `ArgumentError`.
 
@@ -102,8 +102,8 @@ end
 
 
 """
-    convert_by_factor(a, factor, u::Unitful.Units)
-    convert_by_factor!(a::AbstractArray, factor, u::Unitful.Units)
+    CosmoReaderBase.convert_by_factor(a, factor, u::Unitful.Units)
+    CosmoReaderBase.convert_by_factor!(a::AbstractArray, factor, u::Unitful.Units)
 
 Multiply the scalar or array `a` with `factor` and the unit `u` or strip the unit if `a` is unitful.
 
@@ -205,8 +205,8 @@ end
 
 
 """
-    convert_sim_to(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, unitful=false, propexp)
-    convert_sim_to!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, unitful=false, propexp)
+    CosmoReaderBase.convert_sim_to(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, unitful=false, propexp)
+    CosmoReaderBase.convert_sim_to!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, unitful=false, propexp)
 
 Returns the (in-place) property array converted from simulation to other units given by `units`.
 
@@ -240,8 +240,8 @@ function convert_sim_to end
 
 
 """
-    convert_to_sim(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, propexp)
-    convert_to_sim!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, propexp)
+    CosmoReaderBase.convert_to_sim(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, propexp)
+    CosmoReaderBase.convert_to_sim!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, propexp)
 
 Returns the (in-place) property array converted from the units given by `units` to simulation units.
 
@@ -347,7 +347,7 @@ for (excl, sim_return) in zip(["", "!"], [:(copy(a)), :a])
 end
 
 """
-    convert_by_factor!(a::AbstractArray, factor, u)
+    CosmoReaderBase.convert_by_factor!(a::AbstractArray, factor, u)
 
 In-place version of [`convert_by_factor`](@ref) for arrays.
 
@@ -366,7 +366,7 @@ julia> a
 convert_by_factor!
 
 """
-    convert_sim_to!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, unitful=false, propexp)
+    CosmoReaderBase.convert_sim_to!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, unitful=false, propexp)
 
 In-place version of [`convert_sim_to`](@ref).
 
@@ -389,7 +389,7 @@ julia> a
 convert_sim_to!
 
 """
-    convert_to_sim!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, propexp)
+    CosmoReaderBase.convert_to_sim!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, propexp)
 
 In-place version of [`convert_to_sim`](@ref).
 

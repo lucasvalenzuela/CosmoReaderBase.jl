@@ -548,7 +548,7 @@ end
 function read_particles_in_cuboid end
 
 """
-    read_particles_in_cuboid(snapshot::AbstractSnapshot, typeprops::AbstractVector{<:Union{Tuple,Pair}}, lowerleft::AbstractArray, upperright::AbstractArray) -> SimulationParticleCollection
+    CosmoReaderBase.read_particles_in_cuboid(snapshot::AbstractSnapshot, typeprops::AbstractVector{<:Union{Tuple,Pair}}, lowerleft::AbstractArray, upperright::AbstractArray) -> SimulationParticleCollection
 
 Returns the particles within the cuboid given by the lower left and upper right corner in a snapshot with the
 specified properties.
@@ -647,7 +647,7 @@ end
 function read_prop_simunits end
 
 """
-    read_prop_simunits(halo::AbstractHalo, prop::Symbol; verbose=false)
+    CosmoReaderBase.read_prop_simunits(halo::AbstractHalo, prop::Symbol; verbose=false)
 
 Returns the halo property in simulation units.
 
@@ -671,7 +671,7 @@ read_prop_simunits(halo::AbstractHalo, ::Symbol; kwargs...) =
 function convert_halo_prop end
 
 """
-    convert_halo_prop(val, prop::Symbol, halo::AbstractHalo; units::Symbol, unitful::Bool)
+    CosmoReaderBase.convert_halo_prop(val, prop::Symbol, halo::AbstractHalo; units::Symbol, unitful::Bool)
 
 Returns the halo's property or properties converted from simulation units to the specified units.
 
@@ -696,7 +696,7 @@ convert_halo_prop(_, ::Symbol, ::AbstractHalo)
 function convert_particle_prop! end
 
 """
-    convert_particle_prop!(val, prop::Symbol, snapshot::AbstractSnapshot; units::Symbol, unitful::Bool)
+    CosmoReaderBase.convert_particle_prop!(val, prop::Symbol, snapshot::AbstractSnapshot; units::Symbol, unitful::Bool)
 
 Returns the particles' property or properties converted in-place from simulation units to the specified units.
 
