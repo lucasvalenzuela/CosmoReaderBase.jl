@@ -387,15 +387,11 @@ end
 
 Translates the particles periodically along the simulation box borders to minimize the distances to `centerpos`.
 
-The box lengths are taken from the snapshot of `pc`, in the units given by the keyword arguments, which have to
-match the units of the particle positions.
 The particle positions are not shifted if the simulation box is not periodic.
 
 # Keyword arguments
-- `units::Symbol=:physical`: has to be `:sim`, `:physical`, or `:comoving` for simulation, physical, or comoving
-  units, respectively
-- `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
-  `units=:sim`.
+- `units::Symbol=:physical`: the units the particles were read in with, `:sim`, `:physical`, or `:comoving`
+- `unitful::Bool=false`: whether the particles were read in with unitful units
 
 # Examples
 ```jldoctest
