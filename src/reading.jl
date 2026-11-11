@@ -410,15 +410,15 @@ function read_particles!(
     centerpos = _center_in_frame(halo, pc; units, unitful)
     r = rscale * _get_val_or_halo_prop(radius, halo, units, unitful)
 
-    if shift_to_center
-        pc = translate(pc, -centerpos, posprop)
-        centerpos = zero(centerpos)
-    end
     pc_halo = filter(pc, CosmoHypersphere(centerpos, r); affect=typeprops)
 
     if !readall
         ids = read_particle_ids(halo) |> sort!
         filter!(pc_halo; ids)
+    end
+
+    if shift_to_center
+        pc_halo = translate(pc_halo, -centerpos, posprop)
     end
 
     copy!(halo, pc_halo)
@@ -436,12 +436,12 @@ function read_particles!(
     unitful::Bool=false,
     posprop::Symbol=:pos,
 )
-    if shift_to_center
-        pc = translate(pc, -_center_in_frame(halo, pc; units, unitful), posprop)
-    end
-
     ids = read_particle_ids(halo) |> sort!
     pc_halo = filter(pc; ids, affect=typeprops)
+
+    if shift_to_center
+        pc_halo = translate(pc_halo, -_center_in_frame(halo, pc; units, unitful), posprop)
+    end
 
     copy!(halo, pc_halo)
     _set_origin!(halo, shift_to_center, get(pc.props, :origin, nothing))
@@ -469,28 +469,23 @@ function read_particles!(
 
     snapshot = get_snapshot(pc)
 
-    # shift according to halo center and check if volume not inside box for periodic boxes
+    # for periodic boxes, wrap the particles around the halo center if the sphere reaches across the box border
     if isperiodic(get_simulation(snapshot))
         lowerleft, upperright = boxcorners(snapshot; units, unitful)
         if any(centerpos .- r .≤ lowerleft) || any(centerpos .+ r .≥ upperright) || forceshift
-            if shift_to_center
-                pc = translate_periodic_to_center(pc, centerpos, posprop; units, unitful)
-            else
-                pc = translate_periodic(pc, centerpos, posprop; units, unitful)
-            end
-        elseif shift_to_center
-            pc = translate(pc, -centerpos, posprop)
+            pc = translate_periodic(pc, centerpos, posprop; units, unitful)
         end
-    elseif shift_to_center
-        pc = translate(pc, -centerpos, posprop)
     end
 
-    centerpos_new = shift_to_center ? zero(centerpos) : centerpos
-    pc_halo = filter(pc, CosmoHypersphere(centerpos_new, r); affect=typeprops)
+    pc_halo = filter(pc, CosmoHypersphere(centerpos, r); affect=typeprops)
 
     if !readall
         ids = read_particle_ids(halo) |> sort!
         filter!(pc_halo; ids)
+    end
+
+    if shift_to_center
+        pc_halo = translate(pc_halo, -centerpos, posprop)
     end
 
     copy!(halo, pc_halo)
