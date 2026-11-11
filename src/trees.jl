@@ -756,7 +756,8 @@ _halo_of_node(::Subhalo, node) = isnothing(node) ? nothing : get_subhalo(node)
     first_progenitor_at(halo::AbstractHalo, z::Real; kwargs...)
     first_progenitor_at(halonode::AbstractMergerTreeNode, z::Real)
 
-Returns the first progenitor closest to the given redshift, which can be the passed halo itself.
+Returns the first progenitor whose scale factor is closest to the one at redshift `z`, which can be the passed
+halo itself.
 
 The keyword arguments are passed on to [`get_tree`](@ref).
 See [`first_progenitors`](@ref).
@@ -813,7 +814,8 @@ first_progenitor_at(halo::AbstractHalo, snapshot::AbstractSnapshot; kwargs...) =
     descendant_at(halo::AbstractHalo, z::Real; kwargs...)
     descendant_at(halonode::AbstractMergerTreeNode, z::Real)
 
-Returns the descendant closest to the given redshift, which can be the passed halo itself.
+Returns the descendant whose scale factor is closest to the one at redshift `z`, which can be the passed halo
+itself.
 
 The keyword arguments are passed on to [`get_tree`](@ref).
 See [`descendants`](@ref).
