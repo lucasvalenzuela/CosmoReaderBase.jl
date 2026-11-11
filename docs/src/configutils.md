@@ -28,6 +28,7 @@ ConfigManager.get(::ConfigManager.PropertyConfig, ::Symbol, _)
 ConfigManager.get(::ConfigManager.PropertyConfig, _, _)
 ConfigManager.haskey(::ConfigManager.PropertyConfig, ::Symbol)
 ConfigManager.haskey(::ConfigManager.PropertyConfig, _)
+ConfigManager.properties
 ```
 
 ### Particle Type Configuration
@@ -62,5 +63,4 @@ convert_to_sim
 convert_to_sim!
 assert_unit_type
 assert_pos_of_unit_type
-ConfigManager.properties
 ```

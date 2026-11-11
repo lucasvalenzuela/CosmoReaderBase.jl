@@ -12,6 +12,8 @@ Different backends for concrete simulation types implement this API individually
 ## General Simulations
 
 ```@docs
+AbstractCosmoSimulation
+CosmoReaderBase.get_name
 has_tree
 get_tree(::AbstractCosmoSimulation)
 get_snapshot(::AbstractCosmoSimulation, snapid)
@@ -58,8 +60,6 @@ Packages for specific simulation formats subtype [`AbstractCosmoSimulation`](@re
 docstrings.
 
 ```@docs
-AbstractCosmoSimulation
-CosmoReaderBase.get_name
 AbstractCosmoReaderConfig
 CosmoReaderBase.get_config
 CosmoReaderBase.get_dir

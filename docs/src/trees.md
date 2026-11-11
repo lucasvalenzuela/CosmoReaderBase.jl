@@ -7,6 +7,9 @@ CurrentModule = CosmoReaderBase
 ## Halo & Merger Tree Node Types
 
 ```@docs
+AbstractMergerTree
+get_simulation(::AbstractMergerTree)
+AbstractMergerTreeNode
 get_tree(::AbstractHalo)
 get_tree(::AbstractMergerTreeNode)
 get_snapshot(::AbstractMergerTreeNode)
@@ -47,9 +50,6 @@ If this is not the case, [`get_halo(::AbstractMergerTreeNode)`](@ref) and [`get_
 be implemented.
 
 ```@docs
-AbstractMergerTree
-get_simulation(::AbstractMergerTree)
-AbstractMergerTreeNode
 read_prop_simunits(::AbstractMergerTreeNode, ::Symbol)
 convert_halonode_prop
 ```
