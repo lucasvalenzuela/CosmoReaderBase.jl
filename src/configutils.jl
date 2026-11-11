@@ -72,6 +72,8 @@ end
 
 Abstract type containing parameters for conversion of properties between simulation and physical
 or comoving units.
+
+This type is not exported; it is accessible as `CosmoReaderBase.AbstractSnapParams`.
 """
 abstract type AbstractSnapParams end
 
@@ -82,6 +84,8 @@ abstract type AbstractSnapParams end
     end
 
 Type containing little h and redshift `z` for property conversions.
+
+This type is not exported; it is accessible as `CosmoReaderBase.SnapParams`.
 
 # Examples
 ```jldoctest

@@ -161,6 +161,8 @@ Abstract type representing a halo's particle collection belonging to a `snapshot
 `particles::AP<:AbstractParticles`.
 
 The halo has an id of type `T`.
+
+This type is not exported; it is accessible as `CosmoReaderBase.AbstractHalo`.
 """
 abstract type AbstractHalo{AS,AP,T} <: AbstractSimulationParticleCollection{AS,AP} end
 

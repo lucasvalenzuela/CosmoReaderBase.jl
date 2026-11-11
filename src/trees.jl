@@ -3,6 +3,8 @@
 
 Abstract type representing the merger tree of a simulation `S<:AbstractCosmoSimulation`.
 
+This type is not exported; it is accessible as `CosmoReaderBase.AbstractMergerTree`.
+
 Subtypes have to implement the following methods:
 - [`get_simulation(::AbstractMergerTree)`](@ref): if `simulation` is not a field
 """
@@ -14,6 +16,8 @@ Base.broadcastable(tree::AbstractMergerTree) = Ref(tree)
     abstract type AbstractMergerTreeNode end
 
 Abstract type representing a halo in the merger tree of a simulation.
+
+This type is not exported; it is accessible as `CosmoReaderBase.AbstractMergerTreeNode`.
 
 Subtypes have to implement the following methods:
 - [`has_prop(::AbstractMergerTreeNode)`](@ref)

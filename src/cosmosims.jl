@@ -3,6 +3,8 @@
 
 Abstract type for representing different configurations for cosmological simulations.
 
+This type is not exported; it is accessible as `CosmoReaderBase.AbstractCosmoReaderConfig`.
+
 Subtypes have to implement the following methods:
 - [`particle_properties`](@ref)
 - [`halo_properties`](@ref)
@@ -85,6 +87,8 @@ subhalo_properties(config::AbstractCosmoReaderConfig) =
     abstract type AbstractCosmoSimulation end
 
 Abstract type for representing a cosmological simulation.
+
+This type is not exported; it is accessible as `CosmoReaderBase.AbstractCosmoSimulation`.
 
 Subtypes have to implement the following methods:
 - [`has_tree`](@ref)

@@ -110,6 +110,8 @@ end
     abstract type AbstractHalos <: AbstractParticles end
 
 Abstract type for lists of halo properties.
+
+This type is not exported; it is accessible as `CosmoReaderBase.AbstractHalos`.
 """
 abstract type AbstractHalos <: AbstractParticles end
 
