@@ -555,6 +555,12 @@ using .MockSims
             @test h.dm.id == [5]
             @test h.dm.pos == [0.0; 2.0; 0.0;;]
 
+            pcunitful = read_particles(s; unitful=true)
+            h = read_particles!(Halo(s, 2), pcunitful, nothing, :rvir; shift_to_center=true, unitful=true)
+            @test h.dm.pos == [0.0; 2.0; 0.0;;] * u"kpc"
+            h = read_particles!(Halo(s, 1), pcunitful, nothing, 3.0u"kpc"; shift_to_center=true, unitful=true)
+            @test h.dm.pos == [2.0; 0.0; 0.0;;] * u"kpc"
+
             # at z = 2, subhalo 2 reaches across the border of the box in physical units
             s1 = get_snapshot(mocksim(), 1)
             sh = read_particles!(Subhalo(s1, 2), read_particles(s1), nothing, 2.5; readall=true)

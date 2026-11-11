@@ -485,7 +485,7 @@ function read_particles!(
         pc = translate(pc, -centerpos, posprop)
     end
 
-    centerpos_new = shift_to_center ? zeros(length(centerpos)) : centerpos
+    centerpos_new = shift_to_center ? zero(centerpos) : centerpos
     pc_halo = filter(pc, CosmoHypersphere(centerpos_new, r); affect=typeprops)
 
     if !readall
