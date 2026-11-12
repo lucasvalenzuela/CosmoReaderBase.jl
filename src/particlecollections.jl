@@ -398,7 +398,15 @@ The particle positions are not shifted if the simulation box is not periodic.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> pc = read_particles(get_last_snapshot(sim), :dm, :pos);
+julia> s = get_last_snapshot(sim);
+
+julia> boxlengths(s)
+3-element Vector{Float64}:
+ 200.0
+ 200.0
+ 200.0
+
+julia> pc = read_particles(s, :dm, :pos);
 
 julia> pc.dm.pos
 3×6 Matrix{Float64}:
@@ -441,7 +449,15 @@ For the possible keyword arguments, see [`translate_periodic`](@ref).
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> pc = read_particles(get_last_snapshot(sim), :dm, :pos);
+julia> s = get_last_snapshot(sim);
+
+julia> boxlengths(s)
+3-element Vector{Float64}:
+ 200.0
+ 200.0
+ 200.0
+
+julia> pc = read_particles(s, :dm, :pos);
 
 julia> translate_periodic!(pc, [10.0, 100.0, 100.0]);
 
@@ -483,7 +499,15 @@ For the possible keyword arguments, see [`translate_periodic`](@ref).
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> pc = read_particles(get_last_snapshot(sim), :dm, :pos);
+julia> s = get_last_snapshot(sim);
+
+julia> boxlengths(s)
+3-element Vector{Float64}:
+ 200.0
+ 200.0
+ 200.0
+
+julia> pc = read_particles(s, :dm, :pos);
 
 julia> pc.dm.pos
 3×6 Matrix{Float64}:
@@ -526,7 +550,15 @@ For the possible keyword arguments, see [`translate_periodic`](@ref).
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> pc = read_particles(get_last_snapshot(sim), :dm, :pos);
+julia> s = get_last_snapshot(sim);
+
+julia> boxlengths(s)
+3-element Vector{Float64}:
+ 200.0
+ 200.0
+ 200.0
+
+julia> pc = read_particles(s, :dm, :pos);
 
 julia> translate_periodic_to_center!(pc, [10.0, 100.0, 100.0]);
 
