@@ -146,7 +146,7 @@ true
 
 julia> node = get_tree_node(Subhalo(get_snapshot(sim, 2), 1));
 
-julia> has_prop(node, :mass), has_prop(node, :rvir)
+julia> has_prop(node, :msub), has_prop(node, :rvir)
 (true, false)
 ```
 """
@@ -175,10 +175,10 @@ julia> cosmology(snapshot).h, redshift(snapshot)
 
 julia> node = get_tree_node(Subhalo(snapshot, 1));
 
-julia> read_prop(node, :mass)
+julia> read_prop(node, :msub)
 4.0
 
-julia> read_prop(node, :mass; unitful=true)
+julia> read_prop(node, :msub; unitful=true)
 4.0 M⊙
 ```
 """
@@ -201,7 +201,7 @@ true
 
 julia> node = get_tree_node(Subhalo(get_snapshot(sim, 2), 1));
 
-julia> CosmoReaderBase.read_prop_simunits(node, :mass)
+julia> CosmoReaderBase.read_prop_simunits(node, :msub)
 2.0
 ```
 """
@@ -229,7 +229,7 @@ julia> cosmology(snapshot).h, redshift(snapshot)
 
 julia> node = get_tree_node(Subhalo(snapshot, 1));
 
-julia> CosmoReaderBase.convert_halonode_prop(2.0, :mass, node; units=:physical, unitful=true)
+julia> CosmoReaderBase.convert_halonode_prop(2.0, :msub, node; units=:physical, unitful=true)
 4.0 M⊙
 ```
 """

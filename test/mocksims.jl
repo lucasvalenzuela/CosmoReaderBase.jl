@@ -28,6 +28,8 @@ const SIMUNITS = Dict{Symbol,Tuple}(
     :pos => (p -> 1 / p.h0, u"kpc"),
     :vel => (nothing, u"km/s"),
     :mass => (p -> 1 / p.h0, u"Msun"),
+    :mvir => (p -> 1 / p.h0, u"Msun"),
+    :msub => (p -> 1 / p.h0, u"Msun"),
     :rvir => (p -> 1 / p.h0, u"kpc"),
 )
 const PROPEXP = Dict(:pos => 1, :vel => 1, :rvir => 1)
@@ -58,12 +60,12 @@ const PARTICLES = Dict(
 const HALOS = Dict(
     :pos => [1.0 50.0 80.0; 50.0 51.0 20.0; 50.0 50.0 20.0],
     :rvir => [5.0, 4.0, 2.0],
-    :mass => [2.5, 1.5, 1.0],
+    :mvir => [2.5, 1.5, 1.0],
 )
 const HALO_PARTICLE_IDS = [[1, 2, 7], [5, 8], [6]]
 const HALO_SUBHALOS = [[1, 2], [3], Int[]]
 const HALO_MAIN_SUBHALO = [1, 3, nothing]
-const SUBHALOS = Dict(:pos => [1.0 99.0 50.0; 50.0 50.0 51.0; 50.0 50.0 50.0], :mass => [2.0, 0.5, 1.5])
+const SUBHALOS = Dict(:pos => [1.0 99.0 50.0; 50.0 50.0 51.0; 50.0 50.0 50.0], :msub => [2.0, 0.5, 1.5])
 const SUBHALO_HALO = [1, 1, 2]
 
 struct MockConfig <: CRB.AbstractCosmoReaderConfig
@@ -204,13 +206,13 @@ end
 CRB.read_halos(
     s::MockSnapshot,
     props::AbstractVector{Symbol},
-    ids::AbstractVector=eachindex(HALOS[:mass]);
+    ids::AbstractVector=eachindex(HALOS[:mvir]);
     kwargs...,
 ) = readhalos(Halos, HALOS, s, props, ids; kwargs...)
 CRB.read_subhalos(
     s::MockSnapshot,
     props::AbstractVector{Symbol},
-    ids::AbstractVector=eachindex(SUBHALOS[:mass]);
+    ids::AbstractVector=eachindex(SUBHALOS[:msub]);
     kwargs...,
 ) = readhalos(Subhalos, SUBHALOS, s, props, ids; kwargs...)
 

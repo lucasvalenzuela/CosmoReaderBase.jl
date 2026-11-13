@@ -18,12 +18,12 @@ julia> snapshot = get_snapshot(sim, 2);
 julia> cosmology(snapshot).h, redshift(snapshot)
 (0.5, 1.0)
 
-julia> halos = read_halos(snapshot, [:mass, :rvir])
+julia> halos = read_halos(snapshot, [:mvir, :rvir])
 Halos at z = 1.0 in Box
 3 Halos
- id mass rvir
+ id mvir rvir
 
-julia> halos.mass
+julia> halos.mvir
 3-element Vector{Float64}:
  5.0
  3.0
@@ -52,12 +52,12 @@ julia> snapshot = get_snapshot(sim, 2);
 julia> cosmology(snapshot).h, redshift(snapshot)
 (0.5, 1.0)
 
-julia> subhalos = read_subhalos(snapshot, [:mass])
+julia> subhalos = read_subhalos(snapshot, [:msub])
 Subhalos at z = 1.0 in Box
 3 Subhalos
- id mass
+ id msub
 
-julia> subhalos.mass
+julia> subhalos.msub
 3-element Vector{Float64}:
  4.0
  1.0
@@ -117,7 +117,7 @@ julia> snapshot = get_snapshot(sim, 2);
 julia> cosmology(snapshot).h, redshift(snapshot)
 (0.5, 1.0)
 
-julia> read_halos(snapshot, [:mass], [1, 3]).mass
+julia> read_halos(snapshot, [:mvir], [1, 3]).mvir
 2-element Vector{Float64}:
  5.0
  2.0
@@ -142,7 +142,7 @@ julia> snapshot = get_snapshot(sim, 2);
 julia> cosmology(snapshot).h, redshift(snapshot)
 (0.5, 1.0)
 
-julia> read_subhalos(snapshot, [:mass], [2, 3]).mass
+julia> read_subhalos(snapshot, [:msub], [2, 3]).msub
 2-element Vector{Float64}:
  1.0
  3.0

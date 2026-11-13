@@ -636,7 +636,7 @@ julia> cosmology(snapshot).h, redshift(snapshot)
 
 julia> halo = Halo(snapshot, 1);
 
-julia> read_prop(halo, :mass)
+julia> read_prop(halo, :mvir)
 5.0
 
 julia> read_prop(halo, :rvir; unitful=true)

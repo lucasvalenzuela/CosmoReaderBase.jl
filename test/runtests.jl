@@ -241,12 +241,12 @@ using .MockSims
         end
 
         for H in (Halos, Subhalos)
-            h = H(s, :id => [1, 2], :mass => [1.0, 2.0])
+            h = H(s, :id => [1, 2], :mvir => [1.0, 2.0])
             # the order of the properties is that of their Dict
             @test propertynames(h)[1] == :snapshot
-            @test issetequal(propertynames(h), [:snapshot, :id, :mass])
+            @test issetequal(propertynames(h), [:snapshot, :id, :mvir])
             @test propertynames(h, true)[1:2] == [:snapshot, :props]
-            @test issetequal(propertynames(h, true), [:snapshot, :props, :id, :mass])
+            @test issetequal(propertynames(h, true), [:snapshot, :props, :id, :mvir])
         end
     end
 
@@ -255,20 +255,20 @@ using .MockSims
 
         @testset "Construction" begin
             for H in (Halos, Subhalos)
-                h = H(s, :id => [1, 2], :mass => 2.0)
-                @test h.mass == [2.0, 2.0]
-                @test h.mass isa AbstractVector
-                @test_throws DimensionMismatch H(s, :id => [1, 2], :mass => [1.0, 2.0, 3.0])
+                h = H(s, :id => [1, 2], :mvir => 2.0)
+                @test h.mvir == [2.0, 2.0]
+                @test h.mvir isa AbstractVector
+                @test_throws DimensionMismatch H(s, :id => [1, 2], :mvir => [1.0, 2.0, 3.0])
                 @test isempty(H(s))
             end
         end
 
         @testset "copy" begin
             for H in (Halos, Subhalos)
-                h = H(s, :id => [1, 2], :mass => [1.0, 2.0])
+                h = H(s, :id => [1, 2], :mvir => [1.0, 2.0])
                 h2 = copy(h)
                 @test h2 == h
-                @test h2.mass === h.mass
+                @test h2.mvir === h.mvir
                 h2.rvir = [3.0, 4.0]
                 @test !haskey(h, :rvir)
 
@@ -276,13 +276,13 @@ using .MockSims
                 @test e isa H
                 @test e.snapshot === s
                 @test isempty(e)
-                @test h.mass == [1.0, 2.0]
+                @test h.mvir == [1.0, 2.0]
             end
         end
 
         @testset "Indexing and iteration" begin
             for (H, T) in ((Halos, Halo), (Subhalos, Subhalo))
-                h = H(s, :mass => [1.0, 2.0])
+                h = H(s, :mvir => [1.0, 2.0])
                 @test length(h) == 2
                 @test lastindex(h) == 2
                 @test length(H(s)) == 0
@@ -307,8 +307,8 @@ using .MockSims
             SimulationParticleCollection(s, dm, gas),
             Halo(s, 1, dm, gas),
             Subhalo(s, 1, dm, gas),
-            Halos(s, :id => [1, 2], :mass => [1.0, 2.0]),
-            Subhalos(s, :id => [1, 2], :mass => [1.0, 2.0]),
+            Halos(s, :id => [1, 2], :mvir => [1.0, 2.0]),
+            Subhalos(s, :id => [1, 2], :msub => [1.0, 2.0]),
         ]
         for x in objects
             @test copy(x) == x
@@ -380,20 +380,20 @@ using .MockSims
         @test_throws MethodError read_particles(s, [:dm => [:id]])
         @test_throws MethodError read_particles(s, [:dm => [:id]], [1])
         @test_throws MethodError CRB.read_particles_in_cuboid(s, [:dm => [:id]], zeros(3), ones(3))
-        @test_throws MethodError read_halos(s, [:mass])
-        @test_throws MethodError read_subhalos(s, [:mass], [1])
+        @test_throws MethodError read_halos(s, [:mvir])
+        @test_throws MethodError read_subhalos(s, [:msub], [1])
 
         @test_throws MethodError get_subhalos(h)
         @test_throws MethodError get_main_subhalo(h)
         @test_throws MethodError get_halo(sh)
         @test_throws MethodError read_particle_ids(h)
-        @test_throws "read_prop_simunits is not implemented for $(typeof(h))" read_prop(h, :mass)
+        @test_throws "read_prop_simunits is not implemented for $(typeof(h))" read_prop(h, :mvir)
 
         for f in (get_subhalo, first_progenitor, descendant, next_progenitor_sibling)
             @test_throws MethodError f(node)
         end
-        @test_throws MethodError has_prop(node, :mass)
-        @test_throws MethodError read_prop(node, :mass)
+        @test_throws MethodError has_prop(node, :msub)
+        @test_throws MethodError read_prop(node, :msub)
     end
 
     @testset "Invalid arguments" begin
@@ -619,7 +619,7 @@ using .MockSims
         @test hs[2] == Halo(s, 2)
         @test hs[end] == Halo(s, 3)
         @test collect(hs) == [Halo(s, 1), Halo(s, 2), Halo(s, 3)]
-        @test read_subhalos(s, [:mass], [2, 3]).id == [2, 3]
+        @test read_subhalos(s, [:msub], [2, 3]).id == [2, 3]
 
         # read_prop stores the value in simulation units in halo.props and returns a copy of it
         h = Halo(s, 1)
@@ -688,8 +688,8 @@ using .MockSims
         @test get_snapshot(node) == s3
         @test get_subhalo(node) == sub(s3, 1)
         @test get_halo(node) == Halo(s3, 1)
-        @test has_prop(node, :mass)
-        @test read_prop(node, :mass) == 4.0
+        @test has_prop(node, :msub)
+        @test read_prop(node, :msub) == 4.0
         @test get_tree(sub(s3, 1)) == get_tree(sim)
         @test get_simulation(get_tree(sim)) === sim
         @test get_tree(node) == get_tree(sim)

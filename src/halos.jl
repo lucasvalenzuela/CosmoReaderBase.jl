@@ -148,10 +148,10 @@ for H in [:Halos, :Subhalos]
 
         julia> snapshot = get_snapshot(sim, 2);
 
-        julia> h = $($(String(H)))(snapshot, :id => [1, 2], :mass => [5.0, 3.0])
+        julia> h = $($(String(H)))(snapshot, :id => [1, 2], :$($(H === :Halos ? "mvir" : "msub")) => [5.0, 3.0])
         $($(String(H))) at z = 1.0 in Box
         2 $($(String(H)))
-         id mass
+         id $($(H === :Halos ? "mvir" : "msub"))
         ```
         """
         $H(snapshot::AbstractSnapshot) = $H(snapshot, Dict{Symbol,Any}())
@@ -185,7 +185,7 @@ true
 
 julia> snapshot = get_snapshot(sim, 2);
 
-julia> halos = read_halos(snapshot, [:mass]);
+julia> halos = read_halos(snapshot, [:mvir]);
 
 julia> get_snapshot(halos) == snapshot
 true
@@ -203,7 +203,7 @@ Returns the redshift of the halos.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> halos = read_halos(get_snapshot(sim, 2), [:mass]);
+julia> halos = read_halos(get_snapshot(sim, 2), [:mvir]);
 
 julia> redshift(halos)
 1.0
