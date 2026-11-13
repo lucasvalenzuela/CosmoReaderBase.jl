@@ -505,7 +505,7 @@ true
 
 julia> subhalo = Subhalo(get_last_snapshot(sim), 1);
 
-julia> [redshift(progenitor) for progenitor in first_progenitors(subhalo)]
+julia> [redshift(prog) for prog in first_progenitors(subhalo)]
 2-element Vector{Float64}:
  1.0
  2.0
@@ -535,7 +535,7 @@ true
 
 julia> subhalo = Subhalo(get_last_snapshot(sim), 1);
 
-julia> [redshift(progenitor) for progenitor in first_progenitors_and_self(subhalo)]
+julia> [redshift(prog) for prog in first_progenitors_and_self(subhalo)]
 3-element Vector{Float64}:
  0.0
  1.0
@@ -645,7 +645,7 @@ true
 
 julia> subhalo = Subhalo(get_last_snapshot(sim), 1);
 
-julia> [progenitor.id for progenitor in direct_progenitors(subhalo)]
+julia> [prog.id for prog in direct_progenitors(subhalo)]
 2-element Vector{Int64}:
  1
  2
