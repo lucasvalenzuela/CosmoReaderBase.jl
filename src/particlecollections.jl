@@ -16,11 +16,11 @@ Returns the simulation snapshot that the particle collection is from.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> pc = read_particles(s, :dm);
+julia> pc = read_particles(snapshot, :dm);
 
-julia> get_snapshot(pc) == s
+julia> get_snapshot(pc) == snapshot
 true
 ```
 """
@@ -57,9 +57,9 @@ By default, the particle collection is created for the
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> SimulationParticleCollection(s)
+julia> SimulationParticleCollection(snapshot)
 ParticleCollection at z = 1.0 in Box
 ```
 """
@@ -176,9 +176,9 @@ Returns the halo's id.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> CosmoReaderBase.get_id(Halo(s, 2))
+julia> CosmoReaderBase.get_id(Halo(snapshot, 2))
 2
 ```
 """
@@ -254,9 +254,9 @@ for H in [:Halo, :Subhalo]
         julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
         true
 
-        julia> s = get_snapshot(sim, 2);
+        julia> snapshot = get_snapshot(sim, 2);
 
-        julia> $($(String(H)))(s, 1)
+        julia> $($(String(H)))(snapshot, 1)
         $($(String(H))) 1 at z = 1.0 in Box
         ```
         """
@@ -398,15 +398,15 @@ The particle positions are not shifted if the simulation box is not periodic.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_last_snapshot(sim);
+julia> snapshot = get_last_snapshot(sim);
 
-julia> boxlengths(s)
+julia> boxlengths(snapshot)
 3-element Vector{Float64}:
  200.0
  200.0
  200.0
 
-julia> pc = read_particles(s, :dm, :pos);
+julia> pc = read_particles(snapshot, :dm, :pos);
 
 julia> pc.dm.pos
 3×6 Matrix{Float64}:
@@ -449,15 +449,15 @@ For the possible keyword arguments, see [`translate_periodic`](@ref).
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_last_snapshot(sim);
+julia> snapshot = get_last_snapshot(sim);
 
-julia> boxlengths(s)
+julia> boxlengths(snapshot)
 3-element Vector{Float64}:
  200.0
  200.0
  200.0
 
-julia> pc = read_particles(s, :dm, :pos);
+julia> pc = read_particles(snapshot, :dm, :pos);
 
 julia> translate_periodic!(pc, [10.0, 100.0, 100.0]);
 
@@ -499,15 +499,15 @@ For the possible keyword arguments, see [`translate_periodic`](@ref).
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_last_snapshot(sim);
+julia> snapshot = get_last_snapshot(sim);
 
-julia> boxlengths(s)
+julia> boxlengths(snapshot)
 3-element Vector{Float64}:
  200.0
  200.0
  200.0
 
-julia> pc = read_particles(s, :dm, :pos);
+julia> pc = read_particles(snapshot, :dm, :pos);
 
 julia> pc.dm.pos
 3×6 Matrix{Float64}:
@@ -550,15 +550,15 @@ For the possible keyword arguments, see [`translate_periodic`](@ref).
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_last_snapshot(sim);
+julia> snapshot = get_last_snapshot(sim);
 
-julia> boxlengths(s)
+julia> boxlengths(snapshot)
 3-element Vector{Float64}:
  200.0
  200.0
  200.0
 
-julia> pc = read_particles(s, :dm, :pos);
+julia> pc = read_particles(snapshot, :dm, :pos);
 
 julia> translate_periodic_to_center!(pc, [10.0, 100.0, 100.0]);
 

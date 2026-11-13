@@ -10,9 +10,9 @@ Returns the subhalos of the halo.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> subhalos = get_subhalos(Halo(s, 1));
+julia> subhalos = get_subhalos(Halo(snapshot, 1));
 
 julia> CosmoReaderBase.get_id.(subhalos)
 2-element Vector{Int64}:
@@ -34,9 +34,9 @@ Returns the host halo of the subhalo.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> get_halo(Subhalo(s, 3))
+julia> get_halo(Subhalo(snapshot, 3))
 Halo 2 at z = 1.0 in Box
 ```
 """
@@ -52,9 +52,9 @@ Returns the parent subhalo of the subhalo, or `nothing` if it does not have a pa
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> isnothing(get_parent_subhalo(Subhalo(s, 2)))
+julia> isnothing(get_parent_subhalo(Subhalo(snapshot, 2)))
 true
 ```
 """
@@ -72,12 +72,12 @@ Returns the main subhalo of the halo, or `nothing` if the halo has no subhalos.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> get_main_subhalo(Halo(s, 2))
+julia> get_main_subhalo(Halo(snapshot, 2))
 Subhalo 3 at z = 1.0 in Box
 
-julia> isnothing(get_main_subhalo(Halo(s, 3)))
+julia> isnothing(get_main_subhalo(Halo(snapshot, 3)))
 true
 ```
 """
@@ -93,9 +93,9 @@ Returns true if the subhalo is the main subhalo in the host halo.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> is_main_subhalo(Subhalo(s, 1)), is_main_subhalo(Subhalo(s, 2))
+julia> is_main_subhalo(Subhalo(snapshot, 1)), is_main_subhalo(Subhalo(snapshot, 2))
 (true, false)
 ```
 """
@@ -146,9 +146,9 @@ for H in [:Halos, :Subhalos]
         julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
         true
 
-        julia> s = get_snapshot(sim, 2);
+        julia> snapshot = get_snapshot(sim, 2);
 
-        julia> h = $($(String(H)))(s, :id => [1, 2], :mass => [5.0, 3.0])
+        julia> h = $($(String(H)))(snapshot, :id => [1, 2], :mass => [5.0, 3.0])
         $($(String(H))) at z = 1.0 in Box
         2 $($(String(H)))
          id mass
@@ -183,11 +183,11 @@ Returns the snapshot of the halos.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> halos = read_halos(s, [:mass]);
+julia> halos = read_halos(snapshot, [:mass]);
 
-julia> get_snapshot(halos) == s
+julia> get_snapshot(halos) == snapshot
 true
 ```
 """

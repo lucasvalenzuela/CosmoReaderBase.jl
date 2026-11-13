@@ -24,9 +24,9 @@ The value of `typeprops` is a vector of tuples or pairs in the format of
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> pc = read_particles(s, :dm, [:id, :mass])
+julia> pc = read_particles(snapshot, :dm, [:id, :mass])
 ParticleCollection at z = 1.0 in Box
 dm: 6 Particles
  id mass
@@ -81,9 +81,9 @@ For the format of `typeprops` and further possible keywords, see [`read_particle
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> pc = read_particles(s, [:dm => [:mass], :gas => [:mass]], [1, 3, 8]);
+julia> pc = read_particles(snapshot, [:dm => [:mass], :gas => [:mass]], [1, 3, 8]);
 
 julia> pc.dm.id
 2-element Vector{Int64}:
@@ -139,9 +139,9 @@ For further possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> pc = read_particles(s, [:dm => [:pos]], CosmoSphere([50.0, 50.0, 50.0], 3.0));
+julia> pc = read_particles(snapshot, [:dm => [:pos]], CosmoSphere([50.0, 50.0, 50.0], 3.0));
 
 julia> pc.dm.pos
 3×2 Matrix{Float64}:
@@ -234,9 +234,9 @@ For further possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> halo = Halo(s, 2);
+julia> halo = Halo(snapshot, 2);
 
 julia> read_particles!(halo, [:dm => [:pos, :mass], :gas => [:pos, :mass]])
 Halo 2 at z = 1.0 in Box
@@ -559,9 +559,9 @@ For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref), and
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> pc = CosmoReaderBase.read_particles_in_cuboid(s, [:gas => [:pos]], [45.0, 45.0, 45.0], [55.0, 55.0, 55.0]);
+julia> pc = CosmoReaderBase.read_particles_in_cuboid(snapshot, [:gas => [:pos]], [45.0, 45.0, 45.0], [55.0, 55.0, 55.0]);
 
 julia> pc.gas.pos
 3×1 Matrix{Float64}:
@@ -589,9 +589,9 @@ Returns the particle IDs of the halo.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> read_particle_ids(Halo(s, 1))
+julia> read_particle_ids(Halo(snapshot, 1))
 3-element Vector{Int64}:
  1
  2
@@ -620,9 +620,9 @@ If `halo.props` contains the property, that value in simulation units is used. O
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> halo = Halo(s, 1);
+julia> halo = Halo(snapshot, 1);
 
 julia> read_prop(halo, :mass)
 5.0
@@ -654,9 +654,9 @@ Packages implement this method for their halo types. For other halo types, an `A
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_last_snapshot(sim);
+julia> snapshot = get_last_snapshot(sim);
 
-julia> CosmoReaderBase.read_prop_simunits(Halo(s, 1), :rvir)
+julia> CosmoReaderBase.read_prop_simunits(Halo(snapshot, 1), :rvir)
 5.0
 ```
 """
@@ -679,9 +679,9 @@ returned as a new array, also for `units=:sim`, since `val` can be the value sto
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_last_snapshot(sim);
+julia> snapshot = get_last_snapshot(sim);
 
-julia> CosmoReaderBase.convert_halo_prop(5.0, :rvir, Halo(s, 1); units=:physical, unitful=true)
+julia> CosmoReaderBase.convert_halo_prop(5.0, :rvir, Halo(snapshot, 1); units=:physical, unitful=true)
 10.0 kpc
 ```
 """

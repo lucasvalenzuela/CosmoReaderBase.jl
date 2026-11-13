@@ -120,11 +120,11 @@ By default returns `halonode.snapshot`.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> node = get_tree_node(Subhalo(s, 1));
+julia> node = get_tree_node(Subhalo(snapshot, 1));
 
-julia> get_snapshot(node) == s
+julia> get_snapshot(node) == snapshot
 true
 ```
 """
@@ -356,9 +356,9 @@ The progenitor is not necessarily from the immediate previous snapshot of the pa
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> first_progenitor(Subhalo(s, 1))
+julia> first_progenitor(Subhalo(snapshot, 1))
 Subhalo 1 at z = 2.0 in Box
 ```
 """
@@ -379,9 +379,9 @@ The descendant is not necessarily from the immediate next snapshot of the passed
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> descendant(Subhalo(s, 2))
+julia> descendant(Subhalo(snapshot, 2))
 Subhalo 1 at z = 0.0 in Box
 ```
 """
@@ -403,9 +403,9 @@ The sibling progenitor is not necessarily from the same snapshot as the passed h
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> next_progenitor_sibling(Subhalo(s, 1))
+julia> next_progenitor_sibling(Subhalo(snapshot, 1))
 Subhalo 2 at z = 1.0 in Box
 ```
 """
@@ -425,9 +425,9 @@ The sibling progenitor is not necessarily from the same snapshot as the passed h
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> prev_progenitor_sibling(Subhalo(s, 2))
+julia> prev_progenitor_sibling(Subhalo(snapshot, 2))
 Subhalo 1 at z = 1.0 in Box
 ```
 """
@@ -458,9 +458,9 @@ The sibling progenitor is not necessarily from the same snapshot as the passed h
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> first_progenitor_sibling(Subhalo(s, 2))
+julia> first_progenitor_sibling(Subhalo(snapshot, 2))
 Subhalo 1 at z = 1.0 in Box
 ```
 """

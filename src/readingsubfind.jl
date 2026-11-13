@@ -13,9 +13,9 @@ For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> halos = read_halos(s, [:mass, :rvir])
+julia> halos = read_halos(snapshot, [:mass, :rvir])
 Halos at z = 1.0 in Box
 3 Halos
  id mass rvir
@@ -44,9 +44,9 @@ For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> subhalos = read_subhalos(s, [:mass])
+julia> subhalos = read_subhalos(snapshot, [:mass])
 Subhalos at z = 1.0 in Box
 3 Subhalos
  id mass
@@ -106,9 +106,9 @@ For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> read_halos(s, [:mass], [1, 3]).mass
+julia> read_halos(snapshot, [:mass], [1, 3]).mass
 2-element Vector{Float64}:
  5.0
  2.0
@@ -128,9 +128,9 @@ For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> read_subhalos(s, [:mass], [2, 3]).mass
+julia> read_subhalos(snapshot, [:mass], [2, 3]).mass
 2-element Vector{Float64}:
  1.0
  3.0

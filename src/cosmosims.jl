@@ -160,9 +160,9 @@ Returns the simulation's snapshot of the given `snapid`.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> redshift(s)
+julia> redshift(snapshot)
 1.0
 ```
 """
@@ -182,9 +182,9 @@ if the simulation is non-cosmological.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_nearest_snapshot(sim, 0.8);
+julia> snapshot = get_nearest_snapshot(sim, 0.8);
 
-julia> get_snapshotid(s), redshift(s)
+julia> get_snapshotid(snapshot), redshift(snapshot)
 (2, 1.0)
 ```
 """
@@ -241,13 +241,13 @@ Returns an iterator over the snapshots from earliest to latest in time.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> [redshift(s) for s in snapshots(sim)]
+julia> [redshift(snapshot) for snapshot in snapshots(sim)]
 3-element Vector{Float64}:
  2.0
  1.0
  0.0
 
-julia> [get_snapshotid(s) for s in snapshots(sim; rev=true)]
+julia> [get_snapshotid(snapshot) for snapshot in snapshots(sim; rev=true)]
 3-element Vector{Int64}:
  3
  2
@@ -477,9 +477,9 @@ Returns the simulation to which the snapshot belongs.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> get_simulation(s) == sim
+julia> get_simulation(snapshot) == sim
 true
 ```
 """
@@ -495,9 +495,9 @@ Returns the id of the snapshot.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_last_snapshot(sim);
+julia> snapshot = get_last_snapshot(sim);
 
-julia> get_snapshotid(s)
+julia> get_snapshotid(snapshot)
 3
 ```
 """
@@ -513,9 +513,9 @@ Returns the configuration object associated with the snapshot.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> CosmoReaderBase.get_config(s) == CosmoReaderBase.get_config(sim)
+julia> CosmoReaderBase.get_config(snapshot) == CosmoReaderBase.get_config(sim)
 true
 ```
 """
@@ -533,9 +533,9 @@ Returns the previous existing snapshot.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> get_snapshotid(prev_snapshot(s))
+julia> get_snapshotid(prev_snapshot(snapshot))
 1
 ```
 """
@@ -553,9 +553,9 @@ Returns the next existing snapshot.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> get_snapshotid(next_snapshot(s))
+julia> get_snapshotid(next_snapshot(snapshot))
 3
 ```
 """
@@ -571,9 +571,9 @@ Returns the redshift of the snapshot.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> redshift(s)
+julia> redshift(snapshot)
 1.0
 ```
 """
@@ -597,12 +597,12 @@ See [Cosmology.jl](https://github.com/JuliaAstro/Cosmology.jl).
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> round(lookback_time(s); digits=2)
+julia> round(lookback_time(snapshot); digits=2)
 10.8
 
-julia> round(u"Gyr", lookback_time(s; unitful=true); digits=2)
+julia> round(u"Gyr", lookback_time(snapshot; unitful=true); digits=2)
 10.8 Gyr
 ```
 """
@@ -633,12 +633,12 @@ Returns the time of the snapshot.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_last_snapshot(sim);
+julia> snapshot = get_last_snapshot(sim);
 
-julia> round(simulation_time(s); digits=2)
+julia> round(simulation_time(snapshot); digits=2)
 18.84
 
-julia> round(u"Gyr", simulation_time(s; unitful=true); digits=2)
+julia> round(u"Gyr", simulation_time(snapshot; unitful=true); digits=2)
 18.84 Gyr
 ```
 """
@@ -675,9 +675,9 @@ true
 julia> is_cosmological(sim)
 false
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> CosmoReaderBase.simulation_time_isolated(s)
+julia> CosmoReaderBase.simulation_time_isolated(snapshot)
 2.0
 ```
 """
@@ -695,9 +695,9 @@ See [Cosmology.jl](https://github.com/JuliaAstro/Cosmology.jl).
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> cosmology(s) == cosmology(sim)
+julia> cosmology(snapshot) == cosmology(sim)
 true
 ```
 """
@@ -719,12 +719,12 @@ Returns a tuple of the lower left and upper right corners.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> boxcorners(s)
+julia> boxcorners(snapshot)
 ([0.0, 0.0, 0.0], [100.0, 100.0, 100.0])
 
-julia> boxcorners(s; units=:comoving)
+julia> boxcorners(snapshot; units=:comoving)
 ([0.0, 0.0, 0.0], [200.0, 200.0, 200.0])
 ```
 """
@@ -755,15 +755,15 @@ Returns a vector of the side lengths along the three axes.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> s = get_snapshot(sim, 2);
+julia> snapshot = get_snapshot(sim, 2);
 
-julia> boxlengths(s)
+julia> boxlengths(snapshot)
 3-element Vector{Float64}:
  100.0
  100.0
  100.0
 
-julia> boxlengths(s; units=:comoving)
+julia> boxlengths(snapshot; units=:comoving)
 3-element Vector{Float64}:
  200.0
  200.0
