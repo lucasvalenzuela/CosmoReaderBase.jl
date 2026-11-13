@@ -400,6 +400,9 @@ true
 
 julia> snapshot = get_last_snapshot(sim);
 
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 0.0)
+
 julia> boxlengths(snapshot)
 3-element Vector{Float64}:
  200.0
@@ -451,6 +454,9 @@ true
 
 julia> snapshot = get_last_snapshot(sim);
 
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 0.0)
+
 julia> boxlengths(snapshot)
 3-element Vector{Float64}:
  200.0
@@ -500,6 +506,9 @@ julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
 julia> snapshot = get_last_snapshot(sim);
+
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 0.0)
 
 julia> boxlengths(snapshot)
 3-element Vector{Float64}:
@@ -551,6 +560,9 @@ julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
 julia> snapshot = get_last_snapshot(sim);
+
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 0.0)
 
 julia> boxlengths(snapshot)
 3-element Vector{Float64}:

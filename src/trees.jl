@@ -168,7 +168,12 @@ Returns the property of the halo node.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> node = get_tree_node(Subhalo(get_snapshot(sim, 2), 1));
+julia> snapshot = get_snapshot(sim, 2);
+
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 1.0)
+
+julia> node = get_tree_node(Subhalo(snapshot, 1));
 
 julia> read_prop(node, :mass)
 4.0
@@ -217,7 +222,12 @@ The passed value can be a scalar value (`Number`) or an array of values (`Abstra
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> node = get_tree_node(Subhalo(get_snapshot(sim, 2), 1));
+julia> snapshot = get_snapshot(sim, 2);
+
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 1.0)
+
+julia> node = get_tree_node(Subhalo(snapshot, 1));
 
 julia> CosmoReaderBase.convert_halonode_prop(2.0, :mass, node; units=:physical, unitful=true)
 4.0 M⊙

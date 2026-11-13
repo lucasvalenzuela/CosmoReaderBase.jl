@@ -15,6 +15,9 @@ true
 
 julia> snapshot = get_snapshot(sim, 2);
 
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 1.0)
+
 julia> halos = read_halos(snapshot, [:mass, :rvir])
 Halos at z = 1.0 in Box
 3 Halos
@@ -45,6 +48,9 @@ julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
 julia> snapshot = get_snapshot(sim, 2);
+
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 1.0)
 
 julia> subhalos = read_subhalos(snapshot, [:mass])
 Subhalos at z = 1.0 in Box
@@ -108,6 +114,9 @@ true
 
 julia> snapshot = get_snapshot(sim, 2);
 
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 1.0)
+
 julia> read_halos(snapshot, [:mass], [1, 3]).mass
 2-element Vector{Float64}:
  5.0
@@ -129,6 +138,9 @@ julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
 julia> snapshot = get_snapshot(sim, 2);
+
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 1.0)
 
 julia> read_subhalos(snapshot, [:mass], [2, 3]).mass
 2-element Vector{Float64}:

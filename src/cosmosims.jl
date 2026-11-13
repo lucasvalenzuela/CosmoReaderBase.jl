@@ -312,6 +312,9 @@ Returns a tuple of the lower left and upper right corners.
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
+julia> cosmology(sim).h
+0.5
+
 julia> boxcorners(sim)
 ([0.0, 0.0, 0.0], [200.0, 200.0, 200.0])
 
@@ -336,6 +339,9 @@ Returns a vector of the side lengths along the three axes.
 ```jldoctest
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
+
+julia> cosmology(sim).h
+0.5
 
 julia> boxlengths(sim)
 3-element Vector{Float64}:
@@ -721,6 +727,9 @@ true
 
 julia> snapshot = get_snapshot(sim, 2);
 
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 1.0)
+
 julia> boxcorners(snapshot)
 ([0.0, 0.0, 0.0], [100.0, 100.0, 100.0])
 
@@ -756,6 +765,9 @@ julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
 julia> snapshot = get_snapshot(sim, 2);
+
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 1.0)
 
 julia> boxlengths(snapshot)
 3-element Vector{Float64}:

@@ -26,6 +26,9 @@ true
 
 julia> snapshot = get_snapshot(sim, 2);
 
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 1.0)
+
 julia> pc = read_particles(snapshot, :dm, [:id, :mass])
 ParticleCollection at z = 1.0 in Box
 dm: 6 Particles
@@ -140,6 +143,9 @@ julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
 julia> snapshot = get_snapshot(sim, 2);
+
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 1.0)
 
 julia> pc = read_particles(snapshot, [:dm => [:pos]], CosmoSphere([50.0, 50.0, 50.0], 3.0));
 
@@ -561,6 +567,9 @@ true
 
 julia> snapshot = get_snapshot(sim, 2);
 
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 1.0)
+
 julia> pc = CosmoReaderBase.read_particles_in_cuboid(snapshot, [:gas => [:pos]], [45.0, 45.0, 45.0], [55.0, 55.0, 55.0]);
 
 julia> pc.gas.pos
@@ -622,6 +631,9 @@ true
 
 julia> snapshot = get_snapshot(sim, 2);
 
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 1.0)
+
 julia> halo = Halo(snapshot, 1);
 
 julia> read_prop(halo, :mass)
@@ -680,6 +692,9 @@ julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
 julia> snapshot = get_last_snapshot(sim);
+
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 0.0)
 
 julia> CosmoReaderBase.convert_halo_prop(5.0, :rvir, Halo(snapshot, 1); units=:physical, unitful=true)
 10.0 kpc
