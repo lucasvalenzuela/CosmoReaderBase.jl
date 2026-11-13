@@ -18,7 +18,7 @@ SimulationParticleCollection(snapshot::AbstractSnapshot, p::Particles, ps::Parti
 ## Particle Data
 
 Any [`AbstractHalo`](@ref) contains the particles belonging to a halo and the corresponding snapshot.
-A Halo can be created if its ID is known or from reading [`AbstractHalos`](@ref) from the simulation.
+A `Halo` can be created if its ID is known or from reading [`AbstractHalos`](@ref) from the simulation.
 The particles of a [`Halo`](@ref) or [`Subhalo`](@ref) can be read in from a simulation with
 [`read_particles!`](@ref).
 

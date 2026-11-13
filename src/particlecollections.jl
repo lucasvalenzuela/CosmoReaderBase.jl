@@ -192,13 +192,13 @@ get_id(halo::AbstractHalo) = halo.id
         particles::OrderedDict{Symbol,AP}
     end
 
-A Halo's particle collection belonging to a snapshot of a cosmological simulation.
+A halo's particle collection belonging to a snapshot of a cosmological simulation.
 
-Individual properties of the Halo can be saved in `props`. The reading routines
+Individual properties of the halo can be saved in `props`. The reading routines
 will use `props` to save properties in simulation units. To get the values converted to units,
 [`read_prop`](@ref) should be used.
 
-Two Halos are equal (`==`) if they have the same snapshot, id and particles; `props` is not compared.
+Two `Halo`s are equal (`==`) if they have the same snapshot, id and particles; `props` is not compared.
 
 The following methods have to be implemented for `Halo{<:AbstractSnapshot}`:
 - [`get_subhalos`](@ref)
@@ -219,13 +219,13 @@ end
         particles::OrderedDict{Symbol,AP}
     end
 
-A Subhalo's particle collection belonging to a snapshot of a cosmological simulation.
+A subhalo's particle collection belonging to a snapshot of a cosmological simulation.
 
-Individual properties of the Subhalo can be saved in `props`. The reading routines
+Individual properties of the subhalo can be saved in `props`. The reading routines
 will use `props` to save properties in simulation units. To get the values converted to units,
 [`read_prop`](@ref) should be used.
 
-Two Subhalos are equal (`==`) if they have the same snapshot, id and particles; `props` is not compared.
+Two `Subhalo`s are equal (`==`) if they have the same snapshot, id and particles; `props` is not compared.
 
 The following methods have to be implemented for `Subhalo{<:AbstractSnapshot}`:
 - [`get_halo(::AbstractHalo)`](@ref)

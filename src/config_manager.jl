@@ -103,7 +103,7 @@ Adds the property `prop` with the given parameters to the configuration and retu
   comoving units (`props` has the fields `h0` and `z`), or `nothing` if no conversion is necessary
 - `unit::Union{Unitful.Units,Nothing}`: unitful unit corresponding to the quantity, e.g. `u"kpc"`, or `nothing`
   for dimensionless quantities
-- `units`: Tuple of the format `(f, unit)` as an alternative to passing `f` and `unit` individually
+- `units`: `Tuple` of the format `(f, unit)` as an alternative to passing `f` and `unit` individually
 - `dist_exponent::Union{Integer,Nothing}`: exponential dependence on distance, e.g. `1` for positional and
   velocity quantities, or `-3` for densities. This is necessary for the conversion between comoving and physical
   quantities.

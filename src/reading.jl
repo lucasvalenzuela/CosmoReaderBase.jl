@@ -7,7 +7,7 @@ function read_particles end
 Returns particles in a snapshot with all or the specified properties.
 
 If the particle type is given, only the particles of that type are read, and if one or more properties are passed
-through `props` (as a Symbol or AbstractVector of Symbols), only those properties are read.
+through `props` (as a `Symbol` or `AbstractVector` of `Symbol`s), only those properties are read.
 
 The value of `typeprops` is a vector of tuples or pairs in the format of
 `[(:dm, [:pos, :vel]), (:gas, [:pos, :mass])]` or `[:dm => [:pos, :vel], :gas => [:pos, :mass]]`.
@@ -221,8 +221,8 @@ that the positions are relative to, or `nothing` if they are coordinates of the 
 `halo.props[:shift_to_center]` is the value of the keyword argument `shift_to_center`.
 
 # Optional arguments
-- `minradius`: A Number or a radius property of the halo as a Symbol to indicate what cubic volume around the
-  halo's center should be read in. When a Number is passed, the units are assumed to be identical to the ones
+- `minradius`: A `Number` or a radius property of the halo as a `Symbol` to indicate what cubic volume around the
+  halo's center should be read in. When a `Number` is passed, the units are assumed to be identical to the ones
   requested of the particles to read in.
 
 # Keyword arguments

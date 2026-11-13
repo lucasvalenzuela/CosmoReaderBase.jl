@@ -213,14 +213,14 @@ Returns the (in-place) property array converted from simulation to other units g
 # Arguments
 - `prop::Symbol`: property name to be converted, this is used to look up conversion information from `simunits`
   and `propexp`
-- `simunits::Dict`: Dict of the format `prop => (func, unit)`, where `func` is a function that takes a
+- `simunits::Dict`: `Dict` of the format `prop => (func, unit)`, where `func` is a function that takes a
   `AbstractSnapParams` object as an argument and returns the conversion factor from simulation to comoving units
 - `params::AbstractSnapParams`: parameters of the snapshot typically containing little h and the redshift
 
 # Keyword arguments
 - `units::Symbol=:physical`: one of `:sim`, `:physical`, or `:comoving`
 - `unitful::Bool=false`: `true` if the returned scalar or array should be unitful objects
-- `propexp::Dict`: Dict of the format `prop => n`, where `n` is the positional dimension of the unit (e.g. 1 for
+- `propexp::Dict`: `Dict` of the format `prop => n`, where `n` is the positional dimension of the unit (e.g. 1 for
   positions or -3 for densities)
 
 # Examples
@@ -248,13 +248,13 @@ Returns the (in-place) property array converted from the units given by `units` 
 # Arguments
 - `prop::Symbol`: property name to be converted, this is used to look up conversion information from `simunits`
   and `propexp`
-- `simunits::Dict`: Dict of the format `prop => (func, unit)`, where `func` is a function that takes a
+- `simunits::Dict`: `Dict` of the format `prop => (func, unit)`, where `func` is a function that takes a
   `AbstractSnapParams` object as an argument and returns the conversion factor from simulation to comoving units
 - `params::AbstractSnapParams`: parameters of the snapshot typically containing little h and the redshift
 
 # Keyword arguments
 - `units::Symbol=:physical`: one of `:sim`, `:physical`, or `:comoving`
-- `propexp::Dict=Dict{Symbol,Float64}(:pos => 1, :vel => 1)`: Dict of the format `prop => n`, where `n` is the
+- `propexp::Dict=Dict{Symbol,Float64}(:pos => 1, :vel => 1)`: `Dict` of the format `prop => n`, where `n` is the
   positional dimension of the unit (e.g. 1 for positions or -3 for densities)
 
 # Examples
