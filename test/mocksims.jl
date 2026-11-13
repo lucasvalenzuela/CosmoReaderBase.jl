@@ -200,7 +200,8 @@ columns(a::AbstractMatrix, ids) = a[:, ids]
 columns(a::AbstractVector, ids) = a[ids]
 
 function readhalos(H, data, s::MockSnapshot, props, ids; kwargs...)
-    converted = (prop => convert_prop(columns(data[prop], ids), prop, s; kwargs...) for prop in props)
+    converted =
+        (prop => convert_prop(columns(data[prop], ids), prop, s; kwargs...) for prop in props if prop !== :id)
     return H(s, :id => collect(ids), converted...)
 end
 CRB.read_halos(

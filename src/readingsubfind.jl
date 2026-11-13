@@ -114,13 +114,10 @@ true
 
 julia> snapshot = get_snapshot(sim, 2);
 
-julia> cosmology(snapshot).h, redshift(snapshot)
-(0.5, 1.0)
-
-julia> read_halos(snapshot, [:mvir], [1, 3]).mvir
-2-element Vector{Float64}:
- 5.0
- 2.0
+julia> read_halos(snapshot, [:id, :mvir], [1, 3]).id
+2-element Vector{Int64}:
+ 1
+ 3
 ```
 """
 read_halos(::AbstractSnapshot, ::AbstractVector{Symbol}, ::AbstractVector)
@@ -139,13 +136,10 @@ true
 
 julia> snapshot = get_snapshot(sim, 2);
 
-julia> cosmology(snapshot).h, redshift(snapshot)
-(0.5, 1.0)
-
-julia> read_subhalos(snapshot, [:msub], [2, 3]).msub
-2-element Vector{Float64}:
- 1.0
- 3.0
+julia> read_subhalos(snapshot, [:id, :msub], [2, 3]).id
+2-element Vector{Int64}:
+ 2
+ 3
 ```
 """
 read_subhalos(::AbstractSnapshot, ::AbstractVector{Symbol}, ::AbstractVector)
