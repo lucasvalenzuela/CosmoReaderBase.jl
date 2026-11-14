@@ -50,7 +50,7 @@ end
 Create an empty particle collection of the passed type belonging to the passed `snapshot`.
 
 By default, the particle collection is created for the
-[`Particles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/#CosmoParticles.Particles) type.
+[`Particles`](@extref CosmoParticles.Particles) type.
 
 # Examples
 ```jldoctest
@@ -103,10 +103,10 @@ end
     SimulationParticleCollection(snapshot::AbstractSnapshot, p::Particles...)
 
 Create a particle collection for the given `snapshot` from multiple
-[`Particles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/#CosmoParticles.Particles).
+[`Particles`](@extref CosmoParticles.Particles).
 
 The dictionary keys are taken from the
-[`Particles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/#CosmoParticles.Particles) type.
+[`Particles`](@extref CosmoParticles.Particles) type.
 
 # Examples
 ```jldoctest
@@ -198,7 +198,7 @@ Individual properties of the halo can be saved in `props`. The reading routines
 will use `props` to save properties in simulation units. To get the values converted to units,
 [`read_prop`](@ref) should be used.
 
-Two `Halo`s are equal (`==`) if they have the same snapshot, id and particles; `props` is not compared.
+Two `Halo`s are equal ([`==`](@extref Base.:(==))) if they have the same snapshot, id and particles; `props` is not compared.
 
 The following methods have to be implemented for `Halo{<:AbstractSnapshot}`:
 - [`get_subhalos`](@ref)
@@ -225,7 +225,7 @@ Individual properties of the subhalo can be saved in `props`. The reading routin
 will use `props` to save properties in simulation units. To get the values converted to units,
 [`read_prop`](@ref) should be used.
 
-Two `Subhalo`s are equal (`==`) if they have the same snapshot, id and particles; `props` is not compared.
+Two `Subhalo`s are equal ([`==`](@extref Base.:(==))) if they have the same snapshot, id and particles; `props` is not compared.
 
 The following methods have to be implemented for `Subhalo{<:AbstractSnapshot}`:
 - [`get_halo(::AbstractHalo)`](@ref)
@@ -247,7 +247,7 @@ for H in [:Halo, :Subhalo]
         Create an empty $($(lowercase(String(H)))) particle collection of the passed type belonging to the passed `snapshot`.
 
         By default, the particle collection is created for the
-        [`Particles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/#CosmoParticles.Particles) type.
+        [`Particles`](@extref CosmoParticles.Particles) type.
 
         # Examples
         ```jldoctest
@@ -314,10 +314,10 @@ for H in [:Halo, :Subhalo]
             $($(String(H)))(snapshot::AbstractSnapshot, [props,] p::Particles...)
 
         Create a $($(lowercase(String(H)))) particle collection for the given `snapshot` from multiple
-        [`Particles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/#CosmoParticles.Particles).
+        [`Particles`](@extref CosmoParticles.Particles).
 
         The dictionary keys are taken from the
-        [`Particles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/#CosmoParticles.Particles)
+        [`Particles`](@extref CosmoParticles.Particles)
         type.
 
         # Examples

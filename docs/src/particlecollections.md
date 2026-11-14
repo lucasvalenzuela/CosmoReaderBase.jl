@@ -47,7 +47,7 @@ is_main_subhalo
 ## Halo/Subhalo Properties
 
 [`AbstractHalos`](@ref) are an
-[`AbstractParticles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/) subtype to provide a
+[`AbstractParticles`](@extref CosmoParticles.AbstractParticles) subtype to provide a
 simple interface for reading and working with halo properties.
 [`Halos`](@ref) and [`Subhalos`](@ref) can be obtained through [`read_halos`](@ref) and [`read_subhalos`](@ref).
 While the particles of an individual halo

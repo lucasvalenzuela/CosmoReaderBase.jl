@@ -466,7 +466,7 @@ Subtypes have to implement the following methods:
 - [`get_simulation`](@ref) if `sim` is not a field
 - [`get_snapshotid`](@ref) if `id` is not a field
 
-Subtypes that define `Base.:(==)` also have to define a matching `Base.hash`, since the equality and hashing of
+Subtypes that define [`Base.:(==)`](@extref) also have to define a matching [`Base.hash`](@extref), since the equality and hashing of
 particle collections, halos, and halo lists use those of their snapshots.
 """
 abstract type AbstractSnapshot{ACS<:AbstractCosmoSimulation} end

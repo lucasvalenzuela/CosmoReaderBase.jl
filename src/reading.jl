@@ -204,7 +204,7 @@ The first method reads out the particles including at least all the particles wi
 given `minradius` (times the scaling factor `rscale`, see the keyword arguments), depending on
 the most performant read-out method.
 The second method in contrast filters the particles to only include those located within
-the radius of the `CosmoSphere` (created by `CosmoSphere(radius)`). The sphere is placed at the center of the
+the radius of the [`CosmoSphere`](@extref CosmoParticles.CosmoSphere) (created by `CosmoSphere(radius)`). The sphere is placed at the center of the
 halo, so an `ArgumentError` is thrown if its center is not at the origin. This also applies to a `CosmoSphere`
 passed to the third method.
 

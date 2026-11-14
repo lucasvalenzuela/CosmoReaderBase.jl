@@ -126,7 +126,7 @@ for H in [:Halos, :Subhalos]
         Property list of $($(lowercase(String(H)))) at a given `snapshot`.
 
         See the documentation of 
-        [`AbstractParticles`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/particles/)
+        [`AbstractParticles`](@extref CosmoParticles.AbstractParticles)
         for how to access and set the properties.
         """
         struct $H{AS<:AbstractSnapshot} <: AbstractHalos

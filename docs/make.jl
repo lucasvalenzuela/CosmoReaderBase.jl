@@ -16,7 +16,11 @@ DocMeta.setdocmeta!(
     recursive=true,
 )
 
-links = InterLinks("Julia" => "https://docs.julialang.org/en/v1/")
+links = InterLinks(
+    "Julia" => "https://docs.julialang.org/en/v1/",
+    "CosmoParticles" => "https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/",
+    "NamedRowArrays" => "https://lucasvalenzuela.github.io/NamedRowArrays.jl/stable/",
+)
 
 makedocs(;
     plugins=[links],

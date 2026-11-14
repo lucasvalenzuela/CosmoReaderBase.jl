@@ -58,7 +58,7 @@ add the properties with [`add_property!`](@ref), as shown in the example below.
 - `dist_exponents`: `Dict` of the exponential dependence on distance, e.g. `:pos => 1`, `:vel => 1`,
   or `:rho => -3`. This is necessary for the conversion between comoving and physical quantities.
 - `rownames::Dict{Symbol,NTuple}`: `Dict` of the row names of the properties,
-  they can be used to create a `NamedRowArray`
+  they can be used to create a [`NamedRowArray`](@extref NamedRowArrays.NamedRowArray)
 
 # Examples
 ```jldoctest

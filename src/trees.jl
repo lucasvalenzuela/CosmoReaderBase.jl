@@ -42,7 +42,7 @@ Subtypes have to implement the following methods:
 - [`progenitor_siblings`](@ref): optional for performance
 - [`get_tree(::AbstractMergerTreeNode)`](@ref): if `tree` is not a field
 - [`get_snapshot(::AbstractMergerTreeNode)`](@ref): if `snapshot` is not a field
-- `Base.:(==)`: for some of the default traversal methods to work
+- [`Base.:(==)`](@extref): for some of the default traversal methods to work
 """
 abstract type AbstractMergerTreeNode end
 
