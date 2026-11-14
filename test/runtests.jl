@@ -609,6 +609,25 @@ using .MockSims
             @test read_particles!(Subhalo(s, 2), sh; shift_to_center=true).dm.pos_x == [0.0]
             @test read_particles!(Subhalo(s, 2), sh, nothing, 2.5; readall=true).dm.id == [2]
         end
+
+        @testset "Position property" begin
+            function renamepos(pc)
+                pc = deepcopy(pc)
+                for p in values(pc)
+                    p[:x] = p[:pos]
+                    delete!(p, :pos)
+                end
+                return pc
+            end
+            pcx = renamepos(pc)
+            h = read_particles!(Halo(s, 2), pcx, nothing, :rvir; posprop=:x, shift_to_center=true)
+            @test h.dm.id == [5]
+            @test h.dm.x == [0.0; 2.0; 0.0;;]
+            hx = renamepos(read_particles!(Halo(s, 1), typeprops, :rvir; readall=true))
+            sh = read_particles!(Subhalo(s, 2), hx, nothing, 2.5; posprop=:x, shift_to_center=true)
+            @test sh.dm.id == [2]
+            @test sh.dm.x == [0.0; 0.0; 0.0;;]
+        end
     end
 
     @testset "Halo properties and relations" begin

@@ -416,7 +416,7 @@ function read_particles!(
     centerpos = _center_in_frame(halo, pc; units, unitful)
     r = rscale * _get_val_or_halo_prop(radius, halo, units, unitful)
 
-    pc_halo = filter(pc, CosmoHypersphere(centerpos, r); affect=typeprops)
+    pc_halo = filter(pc, CosmoHypersphere(centerpos, r), posprop; affect=typeprops)
 
     if !readall
         ids = read_particle_ids(halo) |> sort!
@@ -483,7 +483,7 @@ function read_particles!(
         end
     end
 
-    pc_halo = filter(pc, CosmoHypersphere(centerpos, r); affect=typeprops)
+    pc_halo = filter(pc, CosmoHypersphere(centerpos, r), posprop; affect=typeprops)
 
     if !readall
         ids = read_particle_ids(halo) |> sort!
