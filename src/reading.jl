@@ -232,6 +232,8 @@ that the positions are relative to, or `nothing` if they are coordinates of the 
   becomes the origin. Particles are shifted across the box borders if the box is periodic.
 - `readall::Bool=false`: if `true`, all particles within a cube with the given `minradius` are returned instead
   of only the particles belonging to the halo.
+- `sortalg=Base.Sort.DEFAULT_UNSTABLE`: algorithm used to sort the particle IDs of the halo, passed as `alg` to
+  [`sort!`](@extref Base.sort!).
 
 For further possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
 
@@ -291,6 +293,7 @@ function read_particles!(
     unitful::Bool=false,
     readall::Bool=false,
     shift_to_center::Bool=false,
+    sortalg=Base.Sort.DEFAULT_UNSTABLE,
     kwargs...,
 )
     radius isa Number && assert_pos_of_unit_type(radius, units, unitful)
@@ -309,7 +312,7 @@ function read_particles!(
     )
 
     if !readall
-        ids = read_particle_ids(halo) |> sort!
+        ids = sort!(read_particle_ids(halo); alg=sortalg)
         filter!(pc; ids)
     end
 
@@ -357,8 +360,9 @@ function read_particles!(
     units::Symbol=:physical,
     unitful::Bool=false,
     posprop::Symbol=:pos,
+    sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
-    ids = read_particle_ids(halo) |> sort!
+    ids = sort!(read_particle_ids(halo); alg=sortalg)
     copy!(halo, filter(pc; ids, affect=typeprops))
 
     # shift according to halo center
@@ -410,6 +414,7 @@ function read_particles!(
     unitful::Bool=false,
     posprop::Symbol=:pos,
     readall::Bool=false,
+    sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
     radius isa Number && assert_pos_of_unit_type(radius, units, unitful)
 
@@ -419,7 +424,7 @@ function read_particles!(
     pc_halo = filter(pc, CosmoHypersphere(centerpos, r), posprop; affect=typeprops)
 
     if !readall
-        ids = read_particle_ids(halo) |> sort!
+        ids = sort!(read_particle_ids(halo); alg=sortalg)
         filter!(pc_halo; ids)
     end
 
@@ -441,8 +446,9 @@ function read_particles!(
     units::Symbol=:physical,
     unitful::Bool=false,
     posprop::Symbol=:pos,
+    sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
-    ids = read_particle_ids(halo) |> sort!
+    ids = sort!(read_particle_ids(halo); alg=sortalg)
     pc_halo = filter(pc; ids, affect=typeprops)
 
     if shift_to_center
@@ -467,6 +473,7 @@ function read_particles!(
     posprop::Symbol=:pos,
     forceshift::Bool=false,
     readall::Bool=false,
+    sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
     radius isa Number && assert_pos_of_unit_type(radius, units, unitful)
 
@@ -486,7 +493,7 @@ function read_particles!(
     pc_halo = filter(pc, CosmoHypersphere(centerpos, r), posprop; affect=typeprops)
 
     if !readall
-        ids = read_particle_ids(halo) |> sort!
+        ids = sort!(read_particle_ids(halo); alg=sortalg)
         filter!(pc_halo; ids)
     end
 

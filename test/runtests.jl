@@ -14,6 +14,16 @@ const CRB = CosmoReaderBase
 include("mocksims.jl")
 using .MockSims
 
+# sorting algorithm that counts how often it is used
+struct CountingSort <: Base.Sort.Algorithm
+    calls::Base.RefValue{Int}
+end
+function Base.sort!(v::AbstractVector, lo::Integer, hi::Integer, a::CountingSort, o::Base.Order.Ordering)
+    a.calls[] += 1
+    sort!(view(v, lo:hi); order=o)
+    return v
+end
+
 @testset "CosmoReaderBase.jl" begin
     @testset "Code quality" begin
         Aqua.test_all(CosmoReaderBase)
@@ -627,6 +637,18 @@ using .MockSims
             sh = read_particles!(Subhalo(s, 2), hx, nothing, 2.5; posprop=:x, shift_to_center=true)
             @test sh.dm.id == [2]
             @test sh.dm.x == [0.0; 0.0; 0.0;;]
+        end
+
+        @testset "Sorting algorithm" begin
+            h = read_particles!(Halo(s, 1), typeprops, :rvir; readall=true)
+            calls(f) = (alg=CountingSort(Ref(0)); f(alg); alg.calls[])
+            @test calls(alg -> read_particles!(Halo(s, 1), typeprops, :rvir; sortalg=alg)) > 0
+            @test calls(alg -> read_particles!(Halo(s, 1), typeprops, CosmoSphere(3.0); sortalg=alg)) > 0
+            @test calls(alg -> read_particles!(Halo(s, 1), pc; sortalg=alg)) > 0
+            @test calls(alg -> read_particles!(Halo(s, 1), pc, nothing, :rvir; sortalg=alg)) > 0
+            @test calls(alg -> read_particles!(Subhalo(s, 1), h; sortalg=alg)) > 0
+            @test calls(alg -> read_particles!(Subhalo(s, 1), h, nothing, 3.0; sortalg=alg)) > 0
+            @test read_particles!(Halo(s, 1), pc; sortalg=CountingSort(Ref(0))).dm.id == [1, 2]
         end
     end
 
