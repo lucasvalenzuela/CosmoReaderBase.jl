@@ -455,6 +455,12 @@ end
         @test lookback_time(iso) == 0
         @test simulation_time(iso) == 2.0
         @test simulation_time(iso; unitful=true) == 2.0u"Gyr"
+
+        msg = "Invalid units value `:foo` passed"
+        @test_throws msg lookback_time(s; units=:foo)
+        @test_throws msg simulation_time(s; units=:foo)
+        @test_throws msg lookback_time(iso; units=:foo)
+        @test_throws msg simulation_time(iso; units=:foo)
     end
 
     @testset "Periodic translations" begin

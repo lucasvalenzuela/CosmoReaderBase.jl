@@ -613,6 +613,7 @@ julia> round(u"Gyr", lookback_time(snapshot; unitful=true); digits=2)
 ```
 """
 function lookback_time(s::AbstractSnapshot; units=:physical, unitful=false)
+    assert_unit_type(units)
     sim = get_simulation(s)
     if is_cosmological(sim)
         lb = lookback_time(u"Gyr", cosmology(sim), redshift(s))
@@ -649,6 +650,7 @@ julia> round(u"Gyr", simulation_time(snapshot; unitful=true); digits=2)
 ```
 """
 function simulation_time(s::AbstractSnapshot; units=:physical, unitful=false)
+    assert_unit_type(units)
     sim = get_simulation(s)
     if is_cosmological(sim)
         age = Cosmology.age(u"Gyr", cosmology(sim), redshift(s))
