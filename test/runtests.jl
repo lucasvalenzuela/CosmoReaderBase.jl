@@ -104,6 +104,13 @@ end
 
         @test CRB.convert_sim_to(a, :a, simunits, params; units=:sim, unitful=true) == a
 
+        msg = "values in simulation units cannot be unitful"
+        for units in (:physical, :comoving, :sim)
+            @test_throws msg CRB.convert_sim_to(su, :c, simunits, params; units, unitful=true)
+            @test_throws msg CRB.convert_sim_to(au, :c, simunits, params; units)
+            @test_throws msg CRB.convert_sim_to!(copy(au), :c, simunits, params; units, unitful=true)
+        end
+
         ac = copy(a)
         CRB.convert_sim_to!(ac, :a, simunits, params; units=:sim, unitful=true)
         @test ac == a

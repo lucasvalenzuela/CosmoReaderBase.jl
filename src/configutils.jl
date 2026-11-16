@@ -273,6 +273,10 @@ julia> CosmoReaderBase.convert_to_sim(10.0u"kpc", :pos, simunits, params)
 """
 function convert_to_sim end
 
+_assert_not_unitful(_) = nothing
+_assert_not_unitful(::Union{Quantity,AbstractArray{<:Quantity}}) =
+    throw(ArgumentError("values in simulation units cannot be unitful, but a unitful value was passed"))
+
 _to_sim_unit(a::Real, u) = nothing
 _to_sim_unit(a::Quantity, u) = u
 _to_sim_unit(a::AbstractArray{<:Real}, u) = nothing
@@ -290,6 +294,7 @@ for (excl, sim_return) in zip(["", "!"], [:(copy(a)), :a])
             propexp=Dict{Symbol,Float64}(:pos => 1, :vel => 1),
         )
             assert_unit_type(units)
+            _assert_not_unitful(a)
 
             units === :sim && return $sim_return
 
