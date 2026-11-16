@@ -575,6 +575,15 @@ end
             s1 = get_snapshot(mocksim(), 1)
             sh = read_particles!(Subhalo(s1, 2), read_particles(s1), nothing, 2.5; readall=true)
             @test sort(sh.dm.id) == [1, 2]
+
+            msg = "the particle collection belongs to a different snapshot than the halo"
+            s2 = get_snapshot(mocksim(), 2)
+            @test_throws msg read_particles!(Halo(s2, 2), pc)
+            @test_throws msg read_particles!(Halo(s2, 2), pc, nothing, 5.0)
+            @test_throws msg read_particles!(Halo(s2, 2), pc, nothing, CosmoSphere(5.0))
+            h = read_particles!(Halo(s, 1), typeprops, :rvir)
+            @test_throws msg read_particles!(Subhalo(s2, 1), h)
+            @test_throws msg read_particles!(Subhalo(s2, 1), h, nothing, 3.0)
         end
 
         @testset "From a halo" begin

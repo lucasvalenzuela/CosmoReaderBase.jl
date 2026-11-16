@@ -351,6 +351,14 @@ function read_particles!(
     return halo
 end
 
+# Throws if `pc` belongs to a different snapshot than `halo`. A collection without a snapshot is not checked.
+_assert_same_snapshot(::AbstractHalo, ::AbstractParticleCollection) = nothing
+function _assert_same_snapshot(halo::AbstractHalo, pc::AbstractSimulationParticleCollection)
+    get_snapshot(pc) == get_snapshot(halo) ||
+        throw(ArgumentError("the particle collection belongs to a different snapshot than the halo"))
+    return nothing
+end
+
 # from particle collection
 function read_particles!(
     halo::AbstractHalo,
@@ -362,6 +370,7 @@ function read_particles!(
     posprop::Symbol=:pos,
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
+    _assert_same_snapshot(halo, pc)
     ids = sort!(read_particle_ids(halo); alg=sortalg)
     copy!(halo, filter(pc; ids, affect=typeprops))
 
@@ -416,6 +425,7 @@ function read_particles!(
     readall::Bool=false,
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
+    _assert_same_snapshot(halo, pc)
     radius isa Number && assert_pos_of_unit_type(radius, units, unitful)
 
     centerpos = _center_in_frame(halo, pc; units, unitful)
@@ -448,6 +458,7 @@ function read_particles!(
     posprop::Symbol=:pos,
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
+    _assert_same_snapshot(halo, pc)
     ids = sort!(read_particle_ids(halo); alg=sortalg)
     pc_halo = filter(pc; ids, affect=typeprops)
 
@@ -475,6 +486,7 @@ function read_particles!(
     readall::Bool=false,
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
+    _assert_same_snapshot(halo, pc)
     radius isa Number && assert_pos_of_unit_type(radius, units, unitful)
 
     centerpos = read_prop(halo, :pos; units, unitful)
