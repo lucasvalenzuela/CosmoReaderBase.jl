@@ -660,7 +660,11 @@ end
     progenitor_siblings(halo::AbstractHalo)
     progenitor_siblings(halonode::AbstractMergerTreeNode)
 
-Returns an iterator over all smaller halos that merge into the same descendant of the passed halo node.
+Returns an iterator over the progenitor siblings that follow the passed halo node, i.e., the halos reached by
+repeatedly calling [`next_progenitor_sibling`](@ref).
+
+For the first progenitor of a descendant, these are all smaller halos that merge into the same descendant. For any
+other progenitor, the siblings that come before it are not included, and neither is the halo itself.
 
 Note it is possible that not all progenitor siblings are from the same snapshot as the passed halo due to halos
 not always being identified in all snapshots.

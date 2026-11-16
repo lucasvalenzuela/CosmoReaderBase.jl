@@ -740,6 +740,10 @@ end
         @test collect(descendants_and_self(sub(s1, 1))) == [sub(s1, 1), sub(s2, 1), sub(s3, 1)]
         @test collect(direct_progenitors(sub(s3, 1))) == [sub(s2, 1), sub(s2, 2)]
         @test collect(progenitor_siblings(sub(s2, 1))) == [sub(s2, 2)]
+        @test collect(progenitor_siblings(sub(s1, 1))) == [sub(s1, 2), sub(s1, 3)]
+        @test collect(progenitor_siblings(sub(s1, 2))) == [sub(s1, 3)]
+        @test isempty(progenitor_siblings(sub(s1, 3)))
+        @test isempty(progenitor_siblings(sub(s3, 1)))
 
         @test first_progenitor(Halo(s3, 1)) == Halo(s2, 1)
         @test collect(descendants(Halo(s1, 1))) == [Halo(s2, 1), Halo(s3, 1)]
