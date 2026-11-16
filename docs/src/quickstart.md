@@ -165,11 +165,11 @@ read_prop(halo, :rvir; units=:physical, unitful=false)
 The halos and subhalos in the hierarchy of halos can be obtained in the following ways:
 
 Taking a halo as argument:
-- [`get_halo(::AbstractHalo)`](@ref)
+- [`get_subhalos`](@ref)
 - [`get_main_subhalo`](@ref)
 
 Taking a subhalo as argument:
-- [`get_subhalos`](@ref)
+- [`get_halo(::Subhalo)`](@ref)
 - [`get_parent_subhalo`](@ref)
 - [`is_main_subhalo`](@ref)
 

@@ -240,7 +240,7 @@ will use `props` to save properties in simulation units. To get the values conve
 Two `Subhalo`s are equal ([`==`](@extref Base.:(==))) if they have the same snapshot, id and particles; `props` is not compared.
 
 The following methods have to be implemented for `Subhalo{<:AbstractSnapshot}`:
-- [`get_halo(::AbstractHalo)`](@ref)
+- [`get_halo(::Subhalo)`](@ref)
 - [`is_main_subhalo`](@ref)
 - [`get_parent_subhalo`](@ref) if parent subhalos exist
 """
