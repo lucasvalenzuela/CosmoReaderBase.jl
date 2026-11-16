@@ -182,9 +182,9 @@ julia> read_prop(node, :msub; unitful=true)
 4.0 M⊙
 ```
 """
-function read_prop(halonode::AbstractMergerTreeNode, prop; kwargs...)
+function read_prop(halonode::AbstractMergerTreeNode, prop; units::Symbol=:physical, unitful::Bool=false)
     val = read_prop_simunits(halonode, prop)
-    return convert_halonode_prop(val, prop, halonode; kwargs...)
+    return convert_halonode_prop(val, prop, halonode; units, unitful)
 end
 
 """

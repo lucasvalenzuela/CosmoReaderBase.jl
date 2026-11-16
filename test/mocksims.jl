@@ -252,8 +252,8 @@ CRB.next_progenitor_sibling(n::MockNode) = node(n.tree, TREE[key(n)][2])
 CRB.descendant(n::MockNode) = node(n.tree, TREE[key(n)][3])
 CRB.has_prop(::MockNode, prop) = prop in keys(SUBHALOS)
 CRB.read_prop_simunits(n::MockNode, prop::Symbol) = CRB.read_prop_simunits(get_subhalo(n), prop)
-CRB.convert_halonode_prop(val, prop::Symbol, n::MockNode; kwargs...) =
-    convert_prop(val, prop, n.snapshot; kwargs...)
+CRB.convert_halonode_prop(val, prop::Symbol, n::MockNode; units::Symbol, unitful::Bool) =
+    convert_prop(val, prop, n.snapshot; units, unitful)
 
 # types that implement none of the interface functions
 struct BareConfig <: CRB.AbstractCosmoReaderConfig end

@@ -740,6 +740,8 @@ end
         @test get_halo(node) == Halo(s3, 1)
         @test has_prop(node, :msub)
         @test read_prop(node, :msub) == 4.0
+        @test read_prop(node, :msub; units=:sim) == 2.0
+        @test read_prop(node, :msub; unitful=true) == 4.0u"Msun"
         @test get_tree(sub(s3, 1)) == get_tree(sim)
         @test get_simulation(get_tree(sim)) === sim
         @test get_tree(node) == get_tree(sim)
