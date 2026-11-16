@@ -96,6 +96,8 @@ PropertyConfig() = PropertyConfig{String}()
 
 Adds the property `prop` with the given parameters to the configuration and returns `config`.
 
+If `prop` already exists in the configuration, it is replaced including all of its identifiers.
+
 # Arguments
 - `config::PropertyConfig{T}`: the configuration object to which to add the property
 - `prop::T`: property name saved in the simulation output, e.g. `"POS"`
@@ -139,6 +141,11 @@ function add_property!(
     identifiers::Symbol...,
 )
     isnothing(rownames) || eltype(rownames) === Symbol || throw(ArgumentError("row names must be Symbols"))
+    _check_identifier_free(c, prop, default_identifier)
+    foreach(identifier -> _check_identifier_free(c, prop, identifier), identifiers)
+
+    # an existing property is replaced with all of its identifiers and settings
+    haskey(c.props, prop) && delete!(c, prop)
 
     c.props[prop] = default_identifier
     c.identifiers[default_identifier] = prop
@@ -233,6 +240,18 @@ end
 _check_property(c::PropertyConfig, prop) =
     haskey(c.props, prop) || throw(ArgumentError(_undefined_property_message(prop)))
 
+# Throws if `identifier` belongs to a property other than `prop`.
+function _check_identifier_free(c::PropertyConfig, prop, identifier::Symbol)
+    owner = get(c.identifiers, identifier, prop)
+    isequal(owner, prop) || throw(
+        ArgumentError(
+            "the identifier $(repr(identifier)) already belongs to the property $(repr(owner)), " *
+            "delete that property first with `delete!`",
+        ),
+    )
+    return nothing
+end
+
 # Returns the property name for a property name or a Symbol identifier, checking the property names first.
 function _property_name(c::PropertyConfig, prop)
     haskey(c.props, prop) && return prop
@@ -261,6 +280,7 @@ julia> c[:positions], c.units[:positions][2], c.dist_exponents[:positions]
 """
 function add_identifier!(c::PropertyConfig, prop, identifier::Symbol)
     _check_property(c, prop)
+    _check_identifier_free(c, prop, identifier)
     default_identifier = c.props[prop]
     c.identifiers[identifier] = prop
     c.units[identifier] = c.units[default_identifier]

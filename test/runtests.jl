@@ -857,6 +857,19 @@ end
 
         @test repr("text/plain", PropertyConfig()) == "PropertyConfig: "
 
+        c5 = add_property!(PropertyConfig(), "POS", (nothing, u"kpc"), 1, :pos, :Coordinates)
+        msg = "the identifier :pos already belongs to the property \"POS\""
+        @test_throws msg add_property!(c5, "VEL", (nothing, u"km/s"), :pos)
+        @test_throws msg add_property!(c5, "VEL", (nothing, u"km/s"), :vel, :pos)
+        @test_throws msg add_identifier!(add_property!(c5, "ID", (nothing, nothing), :id), "ID", :pos)
+        @test !haskey(c5, "VEL") && !haskey(c5, :vel)
+        @test c5[:pos] == "POS" && c5.units[:pos] == (nothing, u"kpc")
+        # adding an existing property replaces it
+        add_property!(c5, "POS", (nothing, u"Mpc"), :pos)
+        @test c5.units[:pos] == (nothing, u"Mpc")
+        @test !haskey(c5.dist_exponents, :pos)
+        @test !haskey(c5, :Coordinates)
+
         @testset "Symbol property names" begin
             c = PropertyConfig{Symbol}()
             add_property!(c, :Zs, (nothing, nothing), (:H, :He), :zs)
