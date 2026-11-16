@@ -255,13 +255,22 @@ julia> add_property!(c, "POS", (p -> 1 / p.h0, u"kpc"), 1, :pos, :Coordinates);
 
 julia> add_identifier!(c, "POS", :positions);
 
-julia> c[:positions]
-"POS"
+julia> c[:positions], c.units[:positions][2], c.dist_exponents[:positions]
+("POS", kpc, 1)
 ```
 """
 function add_identifier!(c::PropertyConfig, prop, identifier::Symbol)
     _check_property(c, prop)
+    default_identifier = c.props[prop]
     c.identifiers[identifier] = prop
+    c.units[identifier] = c.units[default_identifier]
+    for d in (c.dist_exponents, c.rownames)
+        if haskey(d, default_identifier)
+            d[identifier] = d[default_identifier]
+        else
+            delete!(d, identifier)
+        end
+    end
     return c
 end
 

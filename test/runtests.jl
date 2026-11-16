@@ -814,6 +814,13 @@ end
 
         add_identifier!(c, "ID", :ParticleIDs)
         @test c[:ParticleIDs] == "ID"
+        @test c.units[:ParticleIDs] == c.units[:id]
+        add_identifier!(c, "POS", :positions)
+        @test c.units[:positions] == c.units[:pos]
+        @test c.dist_exponents[:positions] == 1
+        add_identifier!(c, "ZS", :metals)
+        @test c.rownames[:metals] == (:H, :He)
+        @test !haskey(c.dist_exponents, :metals)
         set_units!(c, :Coordinates, nothing, u"m")
         @test c.units[:pos] == (nothing, u"m")
         set_rownames!(c, "ZS", (:H, :He, :Fe))
