@@ -327,8 +327,10 @@ for (excl, sim_return) in zip(["", "!"], [:(copy(a)), :a])
             propexp=Dict{Symbol,Float64}(:pos => 1, :vel => 1),
         )
             assert_unit_type(units)
-
-            units === :sim && return $sim_return
+            if units === :sim
+                _assert_not_unitful(a)
+                return $sim_return
+            end
 
             f, u = get(simunits, prop, (nothing, nothing))
 

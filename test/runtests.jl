@@ -110,6 +110,9 @@ end
             @test_throws msg CRB.convert_sim_to(au, :c, simunits, params; units)
             @test_throws msg CRB.convert_sim_to!(copy(au), :c, simunits, params; units, unitful=true)
         end
+        @test_throws msg CRB.convert_to_sim(su, :c, simunits, params; units=:sim)
+        @test_throws msg CRB.convert_to_sim(au, :c, simunits, params; units=:sim)
+        @test_throws msg CRB.convert_to_sim!(copy(au), :c, simunits, params; units=:sim)
 
         ac = copy(a)
         CRB.convert_sim_to!(ac, :a, simunits, params; units=:sim, unitful=true)
