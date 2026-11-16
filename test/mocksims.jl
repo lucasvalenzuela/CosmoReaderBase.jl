@@ -123,7 +123,7 @@ end
 CRB.prev_snapshot(s::MockSnapshot) = s.id == firstindex(REDSHIFTS) ? nothing : MockSnapshot(s.sim, s.id - 1)
 CRB.next_snapshot(s::MockSnapshot) = s.id == lastindex(REDSHIFTS) ? nothing : MockSnapshot(s.sim, s.id + 1)
 CRB.simulation_time_isolated(s::MockSnapshot; units::Symbol=:physical, unitful::Bool=false) =
-    unitful && units !== :sim ? TIMES[s.id] * u"Gyr" : TIMES[s.id]
+    unitful && units !== :sim ? TIMES[s.id] * u"Myr" : TIMES[s.id]
 
 # particles
 function CRB.read_particles(s::MockSnapshot, typeprops::AbstractVector{<:Union{Tuple,Pair}}; kwargs...)

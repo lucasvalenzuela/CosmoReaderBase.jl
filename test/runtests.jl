@@ -466,7 +466,7 @@ end
         iso = get_snapshot(mocksim(; cosmological=false), 2)
         @test lookback_time(iso) == 0
         @test simulation_time(iso) == 2.0
-        @test simulation_time(iso; unitful=true) == 2.0u"Gyr"
+        @test simulation_time(iso; unitful=true) == 2.0u"Myr"
 
         msg = "Invalid units value `:foo` passed"
         @test_throws msg lookback_time(s; units=:foo)
@@ -953,8 +953,8 @@ end
 
         iso = get_snapshot(mocksim(; cosmological=false), 2)
         pc = SimulationParticleCollection(iso, Particles(:dm, :id => [1]))
-        @test startswith(repr("text/plain", pc), "ParticleCollection at t = 2.0 Gyr in Box")
-        @test startswith(repr("text/plain", Halo(iso, 3)), "Halo 3 at t = 2.0 Gyr in Box")
-        @test startswith(repr("text/plain", Halos(iso, :id => [1, 2])), "Halos at t = 2.0 Gyr in Box")
+        @test startswith(repr("text/plain", pc), "ParticleCollection at t = 2.0 Myr in Box")
+        @test startswith(repr("text/plain", Halo(iso, 3)), "Halo 3 at t = 2.0 Myr in Box")
+        @test startswith(repr("text/plain", Halos(iso, :id => [1, 2])), "Halos at t = 2.0 Myr in Box")
     end
 end

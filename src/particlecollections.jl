@@ -35,7 +35,8 @@ function _show_snapshot(io::IO, snapshot::AbstractSnapshot)
     if is_cosmological(sim)
         print(io, " at z = ", round(redshift(snapshot); sigdigits=4))
     else
-        print(io, " at t = ", round(u"Gyr", simulation_time(snapshot; unitful=true); sigdigits=4))
+        t = simulation_time(snapshot; unitful=true)
+        print(io, " at t = ", round(ustrip(t); sigdigits=4) * unit(t))
     end
     println(io, " in ", get_name(sim))
 end
