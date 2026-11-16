@@ -49,6 +49,7 @@ assert_pos_of_unit_type(_::T, units, unitful) where {T} = assert_pos_of_unit_typ
 assert_pos_of_unit_type(_::AbstractArray{T}, units, unitful) where {T} =
     assert_pos_of_unit_type(T, units, unitful)
 function assert_pos_of_unit_type(T::Type, units::Symbol, unitful::Bool)
+    assert_unit_type(units)
     if (units === :physical || units === :comoving) && unitful && !(T <: Unitful.Length)
         throw(
             ArgumentError(

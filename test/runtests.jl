@@ -411,6 +411,8 @@ end
         @test_throws ArgumentError CRB.assert_pos_of_unit_type([1.0, 2.0], :physical, true)
         @test_throws ArgumentError CRB.assert_pos_of_unit_type([1.0, 2.0]u"km", :physical, false)
         @test_throws ArgumentError CRB.assert_pos_of_unit_type(1.0u"km", :sim, true)
+        @test_throws "Invalid units value `:foo` passed" CRB.assert_pos_of_unit_type([1.0u"kpc"], :foo, true)
+        @test_throws "Invalid units value `:foo` passed" CRB.assert_pos_of_unit_type(1.0, :foo, false)
 
         c = PropertyConfig()
         add_property!(c, "POS", (nothing, u"km"), 1, :pos)
