@@ -479,6 +479,11 @@ end
         nonperiodic = get_snapshot(mocksim(; periodic=false), 3)
         x_box = read_particles(nonperiodic).dm.pos_x
         @test translate_periodic(read_particles(nonperiodic), center).dm.pos_x == x_box
+        pc = read_particles(nonperiodic)
+        pc_translated = translate_periodic(pc, center)
+        @test pc_translated !== pc
+        pc_translated.dm.pos[1] = -1.0
+        @test pc.dm.pos_x == x_box
         @test translate_periodic!(read_particles(nonperiodic), center).dm.pos_x == x_box
         @test translate_periodic_to_center!(read_particles(nonperiodic), center).dm.pos_x == x_box .- 2
         h = read_particles!(Halo(nonperiodic, 1), [:dm => [:id, :pos]])

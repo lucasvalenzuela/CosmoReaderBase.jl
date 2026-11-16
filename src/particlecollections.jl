@@ -396,7 +396,8 @@ end
 
 Translates the particles periodically along the simulation box borders to minimize the distances to `centerpos`.
 
-The particle positions are not shifted if the simulation box is not periodic.
+The particle positions are not shifted if the simulation box is not periodic. In both cases, the returned
+collection is a copy as returned by [`translate`](@extref CosmoParticles.translate).
 
 # Keyword arguments
 - `units::Symbol=:physical`: the units the particles were read in with, `:sim`, `:physical`, or `:comoving`
@@ -442,7 +443,7 @@ function CosmoParticles.translate_periodic(
 )
     snapshot = get_snapshot(pc)
     sim = get_simulation(snapshot)
-    isperiodic(sim) || return pc
+    isperiodic(sim) || return translate(pc, zero(centerpos), posprop)
 
     lengths = boxlengths(snapshot; units, unitful)
     return translate_periodic(pc, centerpos, lengths, posprop)
