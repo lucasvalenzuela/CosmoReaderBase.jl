@@ -281,7 +281,6 @@ get_subhalo(::AbstractMergerTreeNode)
 Returns the merger tree node corresponding to the halo object.
 
 The keyword arguments are passed on to [`get_tree`](@ref).
-Throws an `ArgumentError` if the simulation has no merger tree.
 For a `Halo`, see [`get_tree_node(::AbstractMergerTree, ::Halo)`](@ref).
 
 # Examples
@@ -328,8 +327,7 @@ get_tree_node(::AbstractMergerTree, ::Subhalo)
 
 Returns the node of the merger tree that corresponds to the main subhalo of the halo.
 
-Throws an `ArgumentError` if the halo has no subhalos. Merger trees of halos instead of subhalos can implement
-this method.
+Merger trees of halos instead of subhalos can implement this method.
 
 # Examples
 ```jldoctest

@@ -205,8 +205,7 @@ given `minradius` (times the scaling factor `rscale`, see the keyword arguments)
 the most performant read-out method.
 The second method in contrast filters the particles to only include those located within
 the radius of the [`CosmoSphere`](@extref CosmoParticles.CosmoSphere) (created by `CosmoSphere(radius)`). The sphere is placed at the center of the
-halo, so an `ArgumentError` is thrown if its center is not at the origin. This also applies to a `CosmoSphere`
-passed to the third method.
+halo, so its center has to be at the origin. This also applies to a `CosmoSphere` passed to the third method.
 
 For the third method, the particles are purely read from the particle collection `pc`. If `typeprops` are not
 given, all available particle types and properties are filtered. The units passed should be the same as the
@@ -678,7 +677,7 @@ function read_prop_simunits end
 Returns the halo property in simulation units.
 
 Contrary to [`read_prop`](@ref), this function always reads in the value from the simulation.
-Packages implement this method for their halo types. For other halo types, an `ArgumentError` is thrown.
+Packages implement this method for their halo types.
 
 # Examples
 ```jldoctest
