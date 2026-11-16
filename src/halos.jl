@@ -221,7 +221,7 @@ end
 
 function Base.show(io::IO, mime::MIME"text/plain", h::AbstractHalos)
     printstyled(io, String(CosmoParticles.particle_name(h)); bold=true)
-    println(io, " at z = $(round(redshift(h); sigdigits=4)) in $(h.snapshot |> get_simulation |> get_name)")
+    _show_snapshot(io, get_snapshot(h))
     CosmoParticles.show_properties(io, mime, h)
 end
 

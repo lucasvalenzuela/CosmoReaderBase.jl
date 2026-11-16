@@ -28,6 +28,18 @@ get_snapshot(pc::AbstractSimulationParticleCollection) = pc.snapshot::AbstractSn
 
 CosmoParticles.redshift(pc::AbstractSimulationParticleCollection) = redshift(get_snapshot(pc))
 
+# Snapshot description for `show`: the redshift for cosmological simulations or the simulation time otherwise, and
+# the simulation name.
+function _show_snapshot(io::IO, snapshot::AbstractSnapshot)
+    sim = get_simulation(snapshot)
+    if is_cosmological(sim)
+        print(io, " at z = ", round(redshift(snapshot); sigdigits=4))
+    else
+        print(io, " at t = ", round(u"Gyr", simulation_time(snapshot; unitful=true); sigdigits=4))
+    end
+    println(io, " in ", get_name(sim))
+end
+
 
 """
     struct SimulationParticleCollection{AS<:AbstractSnapshot,AP<:AbstractParticles} <: AbstractSimulationParticleCollection{AS,AP}
@@ -148,7 +160,7 @@ end
 
 function Base.show(io::IO, mime::MIME"text/plain", pc::SimulationParticleCollection)
     printstyled(io, "ParticleCollection"; bold=true)
-    println(io, " at z = $(round(redshift(pc); sigdigits=4)) in $(pc.snapshot |> get_simulation |> get_name)")
+    _show_snapshot(io, get_snapshot(pc))
     CosmoParticles.show_properties(io, mime, pc)
 end
 
@@ -372,10 +384,7 @@ for H in [:Halo, :Subhalo]
         function Base.show(io::IO, mime::MIME"text/plain", halo::$H)
             printstyled(io, $(String(H)); bold=true)
             print(io, " ", halo.id)
-            println(
-                io,
-                " at z = $(round(redshift(halo); sigdigits=4)) in $(halo.snapshot |> get_simulation |> get_name)",
-            )
+            _show_snapshot(io, get_snapshot(halo))
             CosmoParticles.show_properties(io, mime, halo)
         end
     end |> eval
