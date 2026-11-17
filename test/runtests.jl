@@ -510,6 +510,14 @@ end
         @test_throws msg simulation_time(s; units=:foo)
         @test_throws msg lookback_time(iso; units=:foo)
         @test_throws msg simulation_time(iso; units=:foo)
+
+        # times of cosmological simulations are computed from the redshift
+        @test lookback_time(s; units=:sim) == lookback_time(s)
+        @test simulation_time(s; units=:sim) == simulation_time(s)
+        @test simulation_time(s; units=:sim, unitful=true) == simulation_time(s)
+        @test lookback_time(iso; units=:sim) == 0
+        @test simulation_time(iso; units=:sim) == 2.0
+        @test simulation_time(iso; units=:sim, unitful=true) == 2.0
     end
 
     @testset "Periodic translations" begin

@@ -585,13 +585,14 @@ CosmoParticles.redshift(::AbstractSnapshot)
 """
     Cosmology.lookback_time(snapshot::AbstractSnapshot)
 
-Returns the lookback time of the snapshot, or 0 if the simulation is not cosmological.
+Returns the lookback time of the snapshot in Gyr, or 0 if the simulation is not cosmological.
 
 See [Cosmology.jl](https://github.com/JuliaAstro/Cosmology.jl).
 
 # Keyword Arguments
 - `units::Symbol=:physical`: has to be `:sim`, `:physical`, or `:comoving` for simulation, physical, or comoving
-  units, respectively (note that physical and comoving will be the same for times)
+  units, respectively (physical and comoving are the same for times). The lookback time is computed from the
+  redshift, so `units=:sim` returns the same value as `units=:physical`.
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`.
 
@@ -626,9 +627,15 @@ end
 
 Returns the time of the snapshot.
 
+For cosmological simulations, this is the age of the universe in Gyr computed from the redshift. For
+non-cosmological simulations, this is the time saved in the simulation output, as returned by
+[`simulation_time_isolated`](@ref).
+
 # Keyword Arguments
 - `units::Symbol=:physical`: has to be `:sim`, `:physical`, or `:comoving` for simulation, physical, or comoving
-  units, respectively (note that physical and comoving will be the same for times)
+  units, respectively (physical and comoving are the same for times). For non-cosmological simulations,
+  `units=:sim` returns the time as saved in the simulation output. For cosmological simulations, the time is
+  computed from the redshift, so `units=:sim` returns the same value as `units=:physical`.
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`.
 
@@ -666,7 +673,8 @@ Returns the time of the snapshot for an isolated simulation.
 
 # Keyword Arguments
 - `units::Symbol=:physical`: has to be `:sim`, `:physical`, or `:comoving` for simulation, physical, or comoving
-  units, respectively (note that physical and comoving will be the same for times)
+  units, respectively (physical and comoving are the same for times). With `units=:sim`, the time is returned
+  as saved in the simulation output.
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`.
 
