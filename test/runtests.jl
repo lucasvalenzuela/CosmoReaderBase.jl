@@ -14,6 +14,22 @@ const CRB = CosmoReaderBase
 include("mocksims.jl")
 using .MockSims
 
+# test set that collects the results of nested test sets without reporting failures
+struct CollectingTestSet <: Test.AbstractTestSet
+    description::String
+    results::Vector{Any}
+end
+CollectingTestSet(description; kwargs...) = CollectingTestSet(description, [])
+Test.record(ts::CollectingTestSet, result) = (push!(ts.results, result); result)
+function Test.finish(ts::CollectingTestSet)
+    Test.get_testset_depth() > 0 &&
+        Test.get_testset() isa CollectingTestSet &&
+        Test.record(Test.get_testset(), ts)
+    return ts
+end
+results(ts::CollectingTestSet) = reduce(vcat, (results(r) for r in ts.results); init=[])
+results(result) = [result]
+
 # sorting algorithm that counts how often it is used
 struct CountingSort <: Base.Sort.Algorithm
     calls::Base.RefValue{Int}
@@ -1089,6 +1105,39 @@ end
             @test_throws "halo 3 has no subhalos and so no node in the merger tree" get_tree_node(Halo(s3, 3))
             @test_throws "halo 3 has no subhalos" first_progenitor(Halo(s3, 3))
         end
+    end
+
+    @testset "test_interface" begin
+        CRB.test_interface(
+            mocksim();
+            snapid=2,
+            typeprops=[:dm => [:mass], :gas => [:mass]],
+            haloid=1,
+            subhaloid=1,
+        )
+        CRB.test_interface(
+            mocksim();
+            snapid=3,
+            typeprops=[:gas => [:mass]],
+            haloid=2,
+            subhaloid=1,
+            haloprops=[:mvir, :rvir],
+            subhaloprops=[:msub],
+        )
+        CRB.test_interface(mocksim(; cosmological=false, periodic=false); snapid=1, typeprops=[:dm => [:id]])
+
+        # failures are reported by the test set
+        ts = @testset CollectingTestSet "bare" begin
+            CRB.test_interface(baresim(); snapid=1, typeprops=[:dm => [:mass]])
+        end
+        @test any(r -> r isa Test.Error, results(ts))
+
+        # the method is defined by the extension for Test
+        @test hasmethod(CRB.test_interface, Tuple{CRB.AbstractCosmoSimulation})
+        @test contains(
+            sprint(showerror, MethodError(CRB.test_interface, (1,))),
+            "test_interface is defined when Test is loaded",
+        )
     end
 
     @testset "PropertyConfig" begin

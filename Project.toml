@@ -9,10 +9,17 @@ Cosmology = "76746363-e552-5dba-9a5a-cef6fa9cc5ab"
 OrderedCollections = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
 Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 
+[weakdeps]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[extensions]
+CosmoReaderBaseTestExt = "Test"
+
 [compat]
 CosmoParticles = "0.4"
 Cosmology = "1"
 OrderedCollections = "1.6, 2"
+Test = "1"
 Unitful = "1.29"
 julia = "1.12"
 

@@ -14,6 +14,14 @@ include("readinghalos.jl")
 include("trees.jl")
 include("configutils.jl")
 include("config_manager.jl")
+include("testinterface.jl")
+
+function __init__()
+    Base.Experimental.register_error_hint(MethodError) do io, exc, _, _
+        exc.f === test_interface &&
+            print(io, "\ntest_interface is defined when Test is loaded, e.g., with `using Test`.")
+    end
+end
 
 export
     # Abstract simulation
@@ -119,6 +127,9 @@ public AbstractCosmoReaderConfig,
     convert_by_factor,
     convert_by_factor!,
     assert_unit_type,
-    assert_pos_of_unit_type
+    assert_pos_of_unit_type,
+
+    # testing readers
+    test_interface
 
 end

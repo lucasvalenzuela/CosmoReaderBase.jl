@@ -39,6 +39,7 @@ makedocs(;
         "Particle Collections" => "particlecollections.md",
         "Reading" => "reading.md",
         "Merger Trees" => "trees.md",
+        "Implementing a Reader" => "implementing.md",
         "Utils" => "configutils.md",
     ],
 )

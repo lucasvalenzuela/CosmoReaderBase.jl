@@ -1,0 +1,207 @@
+module CosmoReaderBaseTestExt
+
+using CosmoParticles: redshift
+using CosmoReaderBase
+using CosmoReaderBase:
+    AbstractCosmoSimulation,
+    AbstractMergerTree,
+    AbstractMergerTreeNode,
+    _add_prop,
+    get_id,
+    get_name,
+    get_units,
+    read_particles_in_cuboid,
+    simulation_time_isolated
+using Cosmology: Cosmology
+using Test: @test, @test_throws, @testset
+using Unitful: Quantity, Unitful
+
+function CosmoReaderBase.test_interface(
+    sim::AbstractCosmoSimulation;
+    snapid,
+    typeprops::AbstractVector{<:Union{Tuple,Pair}},
+    haloid=nothing,
+    subhaloid=nothing,
+    haloprops::AbstractVector{Symbol}=[:pos],
+    subhaloprops::AbstractVector{Symbol}=[:pos],
+)
+    @testset "CosmoReaderBase interface" begin
+        snapshot = get_snapshot(sim, snapid)
+        _test_simulation(sim, snapshot)
+        _test_snapshot(sim, snapshot)
+        _test_particles(snapshot, _add_prop(_add_prop(typeprops, :id), :pos))
+        isnothing(haloid) || _test_halo(Halo(snapshot, haloid), haloprops, typeprops)
+        if !isnothing(subhaloid)
+            subhalo = Subhalo(snapshot, subhaloid)
+            _test_subhalo(subhalo, subhaloprops)
+            has_tree(sim) && _test_tree(sim, subhalo)
+        end
+    end
+end
+
+function _test_simulation(sim::AbstractCosmoSimulation, snapshot::AbstractSnapshot)
+    @testset "Simulation" begin
+        @test get_name(sim) isa AbstractString
+        @test is_cosmological(sim) isa Bool
+        @test isperiodic(sim) isa Bool
+        @test has_tree(sim) isa Bool
+        has_tree(sim) || @test_throws ArgumentError get_tree(sim)
+        is_cosmological(sim) && @test cosmology(sim) isa Cosmology.AbstractCosmology
+        for units in (:sim, :comoving)
+            lowerleft, upperright = boxcorners(sim; units)
+            @test all(lowerleft .< upperright)
+        end
+        @test boxlengths(snapshot; unitful=true) isa AbstractVector{<:Quantity}
+    end
+end
+
+function _test_snapshot(sim::AbstractCosmoSimulation, snapshot::AbstractSnapshot)
+    @testset "Snapshots" begin
+        @test get_simulation(snapshot) == sim
+        @test get_snapshot(sim, get_snapshotid(snapshot)) == snapshot
+        firstsnap, lastsnap = get_first_snapshot(sim), get_last_snapshot(sim)
+        @test first(snapshots(sim)) == firstsnap
+        @test first(snapshots(sim; rev=true)) == lastsnap
+        @test isnothing(prev_snapshot(firstsnap))
+        @test isnothing(next_snapshot(lastsnap))
+        prev, next = prev_snapshot(snapshot), next_snapshot(snapshot)
+        isnothing(prev) || @test next_snapshot(prev) == snapshot
+        isnothing(next) || @test prev_snapshot(next) == snapshot
+
+        if is_cosmological(sim)
+            @test redshift(snapshot) isa Real
+            @test get_nearest_snapshot(sim, redshift(snapshot)) == snapshot
+        else
+            @test simulation_time_isolated(snapshot) isa Real
+            @test simulation_time_isolated(snapshot; unitful=true) isa Unitful.Time
+            @test simulation_time_isolated(snapshot; units=:sim) isa Real
+        end
+        @test get_nearest_snapshot(sim; time=simulation_time(snapshot)) == snapshot
+    end
+end
+
+function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
+    @testset "Particles" begin
+        @test hasmethod(read_particles, Tuple{typeof(snapshot)})
+        @test hasmethod(read_particles, Tuple{typeof(snapshot),Symbol})
+
+        pc = read_particles(snapshot, typeprops)
+        @test pc isa AbstractSimulationParticleCollection
+        @test get_snapshot(pc) == snapshot
+        @test get_units(pc) == (; units=:physical, unitful=false)
+        for (type, props) in typeprops
+            @test haskey(pc, type)
+            @test all(prop -> haskey(pc[type], prop), props)
+        end
+        for (units, unitful) in ((:sim, false), (:physical, true), (:comoving, false), (:comoving, true))
+            @test get_units(read_particles(snapshot, typeprops; units, unitful)) == (; units, unitful)
+        end
+
+        type = first(first(typeprops))
+        p = pc[type]
+        @test !isempty(p)
+        ids = p.id[begin:min(begin + 2, end)]
+        pcids = read_particles(snapshot, typeprops, ids)
+        @test issetequal(pcids[type].id, ids)
+        @test get_units(pcids) == (; units=:physical, unitful=false)
+
+        # cuboid around the first particle of the first particle type
+        i = firstindex(p.id)
+        pos = p.pos[:, i]
+        Δ = minimum(boxlengths(snapshot)) / 100
+        pccuboid = read_particles_in_cuboid(snapshot, typeprops, pos .- Δ, pos .+ Δ)
+        @test p.id[i] in pccuboid[type].id
+        @test get_units(pccuboid) == (; units=:physical, unitful=false)
+        pccuboid = read_particles_in_cuboid(snapshot, typeprops, pos .- Δ, pos .+ Δ; shift_to_center=true)
+        j = findfirst(==(p.id[i]), pccuboid[type].id)
+        @test !isnothing(j)
+        isnothing(j) || @test isapprox(pccuboid[type].pos[:, j], zero(pos); atol=Δ / 1000)
+    end
+end
+
+_flatten(a::AbstractArray) = vec(a)
+_flatten(a) = [a]
+
+function _test_halo(halo::Halo, haloprops, typeprops)
+    snapshot = get_snapshot(halo)
+    @testset "Halo" begin
+        ids = read_particle_ids(halo)
+        @test ids isa AbstractVector
+        @test !isempty(ids)
+        @test has_prop(halo, :pos)
+        @test length(read_prop(halo, :pos)) == 3
+        @test read_prop(Halo(snapshot, get_id(halo)), :pos; unitful=true) isa AbstractVector{<:Quantity}
+
+        halos = read_halos(snapshot, haloprops)
+        @test halos isa Halos
+        @test get_snapshot(halos) == snapshot
+        @test get_id(halo) in halos.id
+        halos = read_halos(snapshot, haloprops, [get_id(halo)])
+        @test halos.id == [get_id(halo)]
+        for prop in haloprops
+            @test has_prop(halo, prop)
+            @test _flatten(halos[prop]) ≈ _flatten(read_prop(halo, prop))
+        end
+
+        subhalos = get_subhalos(halo)
+        @test subhalos isa AbstractVector{<:Subhalo}
+        main = get_main_subhalo(halo)
+        @test isempty(subhalos) == isnothing(main)
+        if !isnothing(main)
+            @test main in subhalos
+            @test is_main_subhalo(main)
+            @test get_halo(main) == halo
+        end
+
+        h = read_particles!(Halo(snapshot, get_id(halo)), _add_prop(typeprops, :id))
+        @test get_units(h) == (; units=:physical, unitful=false)
+        for p in values(h)
+            @test issubset(p.id, ids)
+        end
+    end
+end
+
+function _test_subhalo(subhalo::Subhalo, subhaloprops)
+    snapshot = get_snapshot(subhalo)
+    @testset "Subhalo" begin
+        @test !isempty(read_particle_ids(subhalo))
+        @test has_prop(subhalo, :pos)
+        @test length(read_prop(subhalo, :pos)) == 3
+
+        subhalos = read_subhalos(snapshot, subhaloprops, [get_id(subhalo)])
+        @test subhalos isa Subhalos
+        @test subhalos.id == [get_id(subhalo)]
+        for prop in subhaloprops
+            @test has_prop(subhalo, prop)
+            @test _flatten(subhalos[prop]) ≈ _flatten(read_prop(subhalo, prop))
+        end
+
+        halo = get_halo(subhalo)
+        @test halo isa Halo
+        @test subhalo in get_subhalos(halo)
+        @test get_parent_subhalo(subhalo) isa Union{Nothing,Subhalo}
+    end
+end
+
+function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo)
+    @testset "Merger tree" begin
+        tree = get_tree(sim)
+        @test tree isa AbstractMergerTree
+        @test get_simulation(tree) == sim
+        node = get_tree_node(tree, subhalo)
+        @test node isa AbstractMergerTreeNode
+        @test get_subhalo(node) == subhalo
+        @test get_snapshot(node) == get_snapshot(subhalo)
+        @test get_tree(node) == tree
+
+        progenitor = first_progenitor(node)
+        isnothing(progenitor) || @test descendant(progenitor) == node
+        desc = descendant(node)
+        isnothing(desc) || @test node in direct_progenitors(desc)
+        sibling = next_progenitor_sibling(node)
+        isnothing(sibling) || @test descendant(sibling) == desc
+        @test has_prop(node, :pos) isa Bool
+    end
+end
+
+end
