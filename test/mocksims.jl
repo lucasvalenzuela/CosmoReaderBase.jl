@@ -186,6 +186,7 @@ function CRB.read_prop_simunits(h::AbstractHalo{<:MockSnapshot}, prop::Symbol)
     val = halodata(h)[prop]
     return val isa AbstractMatrix ? val[:, h.id] : val[h.id]
 end
+CRB.has_prop(h::AbstractHalo{<:MockSnapshot}, prop::Symbol) = haskey(halodata(h), prop)
 CRB.convert_halo_prop(val, prop::Symbol, h::AbstractHalo{<:MockSnapshot}; kwargs...) =
     convert_prop(val, prop, get_snapshot(h); kwargs...)
 

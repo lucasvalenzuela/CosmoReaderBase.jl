@@ -440,6 +440,7 @@ end
         @test_throws MethodError get_main_subhalo(h)
         @test_throws MethodError get_halo(sh)
         @test_throws MethodError read_particle_ids(h)
+        @test_throws MethodError has_prop(h, :mvir)
         @test_throws "read_prop_simunits is not implemented for $(typeof(h))" read_prop(h, :mvir)
 
         for f in (get_subhalo, first_progenitor, descendant, next_progenitor_sibling)
@@ -793,6 +794,10 @@ end
         @test is_main_subhalo(Subhalo(s, 1))
         @test !is_main_subhalo(Subhalo(s, 2))
         @test get_parent_subhalo(Subhalo(s, 2)) === nothing
+
+        @test has_prop(Halo(s, 1), :mvir)
+        @test !has_prop(Halo(s, 1), :msub)
+        @test has_prop(Subhalo(s, 1), :msub)
     end
 
     @testset "Merger trees" begin

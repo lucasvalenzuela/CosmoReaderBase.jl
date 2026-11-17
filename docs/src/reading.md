@@ -16,6 +16,7 @@ read_particle_ids
 
 ```@docs
 read_prop(::AbstractHalo, ::Symbol)
+has_prop(::AbstractHalo, ::Symbol)
 read_halos
 read_subhalos
 ```

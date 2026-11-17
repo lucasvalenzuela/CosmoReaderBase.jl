@@ -750,6 +750,28 @@ function read_prop(halo::AbstractHalo, prop::Symbol; units::Symbol=:physical, un
     return convert_halo_prop(val, prop, halo; units, unitful)
 end
 
+function has_prop end
+
+"""
+    has_prop(halo::AbstractHalo, prop::Symbol) -> Bool
+
+Returns `true` if the halo or subhalo has the passed property, which can then be read with [`read_prop`](@ref).
+
+Packages implement this method for their halo types.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> snapshot = get_snapshot(sim, 2);
+
+julia> has_prop(Halo(snapshot, 1), :mvir), has_prop(Halo(snapshot, 1), :msub)
+(true, false)
+```
+"""
+has_prop(::AbstractHalo, ::Symbol)
+
 function read_prop_simunits end
 
 """

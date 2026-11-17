@@ -130,8 +130,6 @@ true
 """
 get_snapshot(h::AbstractMergerTreeNode) = h.snapshot
 
-function has_prop end
-
 """
     has_prop(halonode::AbstractMergerTreeNode, prop) -> Bool
 
