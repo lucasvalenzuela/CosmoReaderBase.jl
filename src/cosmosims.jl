@@ -127,10 +127,10 @@ has_tree(::AbstractCosmoSimulation) = false
 """
     get_tree(sim::AbstractCosmoSimulation) -> AbstractMergerTree
 
-Returns the merger tree, or `nothing` if it does not exist for the simulation.
+Returns the merger tree of the simulation.
 
-Implementations can take keyword arguments, e.g., to select one of several merger trees. The default method
-returns `nothing` and ignores all keyword arguments.
+Packages implement this method for simulations that have a merger tree (see [`has_tree`](@ref)).
+Implementations can take keyword arguments, e.g., to select one of several merger trees.
 
 # Examples
 ```jldoctest
@@ -143,7 +143,8 @@ julia> get_simulation(tree) == sim
 true
 ```
 """
-get_tree(::AbstractCosmoSimulation; kwargs...) = nothing
+get_tree(sim::AbstractCosmoSimulation; kwargs...) =
+    throw(ArgumentError("the simulation has no merger tree: get_tree is not implemented for $(typeof(sim))"))
 
 function get_snapshot end
 

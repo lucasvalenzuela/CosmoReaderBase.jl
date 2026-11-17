@@ -407,7 +407,9 @@ end
         node = BareNode()
 
         @test has_tree(sim) == false
-        @test get_tree(sim) === nothing
+        @test_throws "the simulation has no merger tree: get_tree is not implemented for $(typeof(sim))" get_tree(
+            sim,
+        )
         @test get_parent_subhalo(sh) === nothing
 
         for f in (particle_properties, halo_properties, subhalo_properties)
@@ -925,10 +927,8 @@ end
 
         @testset "Without merger tree or subhalos" begin
             bare = baresim()
-            @test get_tree(bare; verbose=true) === nothing
-            @test_throws "the simulation of the halo has no merger tree" get_tree_node(
-                Subhalo(BareSnapshot(bare, 1), 1),
-            )
+            @test_throws "the simulation has no merger tree" get_tree(bare; verbose=true)
+            @test_throws "the simulation has no merger tree" get_tree_node(Subhalo(BareSnapshot(bare, 1), 1))
             @test_throws "halo 3 has no subhalos and so no node in the merger tree" get_tree_node(Halo(s3, 3))
             @test_throws "halo 3 has no subhalos" first_progenitor(Halo(s3, 3))
         end

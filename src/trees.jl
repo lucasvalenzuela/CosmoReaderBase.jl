@@ -294,11 +294,7 @@ julia> get_subhalo(node) == subhalo
 true
 ```
 """
-function get_tree_node(h::AbstractHalo; kwargs...)
-    tree = get_tree(h; kwargs...)
-    isnothing(tree) && throw(ArgumentError("the simulation of the halo has no merger tree"))
-    return get_tree_node(tree, h)
-end
+get_tree_node(h::AbstractHalo; kwargs...) = get_tree_node(get_tree(h; kwargs...), h)
 
 """
     get_tree_node(tree::AbstractMergerTree, subhalo::Subhalo) -> AbstractMergerTreeNode
