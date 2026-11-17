@@ -533,7 +533,6 @@ function read_particles!(
     units::Symbol=:physical,
     unitful::Bool=false,
     posprop::Symbol=:pos,
-    forceshift::Bool=false,
     readall::Bool=false,
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
@@ -549,7 +548,7 @@ function read_particles!(
     # for periodic boxes, wrap the particles around the halo center if the sphere reaches across the box border
     if isperiodic(get_simulation(snapshot))
         lowerleft, upperright = boxcorners(snapshot; units, unitful)
-        if any(centerpos .- r .≤ lowerleft) || any(centerpos .+ r .≥ upperright) || forceshift
+        if any(centerpos .- r .≤ lowerleft) || any(centerpos .+ r .≥ upperright)
             pc = translate_periodic(pc, centerpos, posprop; units, unitful)
         end
     end
