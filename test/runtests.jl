@@ -227,6 +227,26 @@ end
             @test collect(keys(Subhalo(s, 1, Dict{Symbol,Any}(), (types .=> ps)...))) == types
         end
 
+        @testset "Halo properties" begin
+            dm = Particles(:dm, :id => [1])
+            for H in (Halo, Subhalo), props in (Dict(:mvir => 1.0), Base.ImmutableDict(:mvir => 1.0))
+                @test H(s, 1, props).props == Dict{Symbol,Any}(:mvir => 1.0)
+                @test H(Particles, s, 1, props).props == Dict{Symbol,Any}(:mvir => 1.0)
+                @test H(s, 1, props, :dm => dm).props == Dict{Symbol,Any}(:mvir => 1.0)
+                h = H(s, 1, props, dm)
+                @test h.props == Dict{Symbol,Any}(:mvir => 1.0)
+                @test h.dm === dm
+            end
+            # the constructors copy the properties
+            props = Dict{Symbol,Any}(:mvir => 1.0)
+            for H in (Halo, Subhalo)
+                @test H(s, 1, props).props !== props
+                @test H(Particles, s, 1, props).props !== props
+                @test H(s, 1, props, :dm => dm).props !== props
+                @test H(s, 1, props, dm).props !== props
+            end
+        end
+
         @testset "Repeated particle types" begin
             dm1, dm2 = Particles(:dm, :id => [1]), Particles(:dm, :id => [2])
             msg = "the particle type :dm is given more than once"

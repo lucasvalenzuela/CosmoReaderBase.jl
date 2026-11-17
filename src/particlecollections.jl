@@ -286,7 +286,7 @@ for H in [:Halo, :Subhalo]
             id::T,
             props=Dict{Symbol,Any}(),
         ) where {AP<:AbstractParticles,AS<:AbstractSnapshot,T}
-            return $H{AS,AP,T}(snapshot, id, props, OrderedDict{Symbol,AP}())
+            return $H{AS,AP,T}(snapshot, id, Dict{Symbol,Any}(props), OrderedDict{Symbol,AP}())
         end
         function $H(s::AS, id, props=Dict{Symbol,Any}()) where {AS<:AbstractSnapshot}
             return $H(Particles, s, id, props)
@@ -315,11 +315,11 @@ for H in [:Halo, :Subhalo]
         function $H(
             snapshot::AS,
             id::T,
-            props::Dict,
+            props::AbstractDict,
             pair::Pair{Symbol,AP},
             pairs::Pair{Symbol,AP}...,
         ) where {AP<:AbstractParticles,AS<:AbstractSnapshot,T}
-            $H{AS,AP,T}(snapshot, id, props, _particles_dict(AP, (pair, pairs...)))
+            $H{AS,AP,T}(snapshot, id, Dict{Symbol,Any}(props), _particles_dict(AP, (pair, pairs...)))
         end
         function $H(
             snapshot::AS,
@@ -355,9 +355,9 @@ for H in [:Halo, :Subhalo]
         (true, true)
         ```
         """
-        function $H(snapshot::AbstractSnapshot, id, props::Dict, p::Particles, ps::Particles...)
+        function $H(snapshot::AbstractSnapshot, id, props::AbstractDict, p::Particles, ps::Particles...)
             particles = _particles_dict(Particles, (q.type => q for q in (p, ps...)))
-            return $H(snapshot, id, props, particles)
+            return $H(snapshot, id, Dict{Symbol,Any}(props), particles)
         end
         function $H(snapshot::AbstractSnapshot, id, p::Particles, ps::Particles...)
             return $H(snapshot, id, Dict{Symbol,Any}(), p, ps...)
