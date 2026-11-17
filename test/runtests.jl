@@ -1148,11 +1148,13 @@ end
         add_property!(c, "VEL", nothing, u"km/s", :vel, :Velocities)
         add_property!(c, "ZG", nothing, nothing, (:H, :He), :zg, :GasMetals)
 
-        @test c["POS"] == :pos
+        @test propertyidentifier(c, "POS") == :pos
+        @test_throws "The property config object \"MASS\" is not defined" propertyidentifier(c, "MASS")
         @test c[:Coordinates] == "POS"
-        @test haskey(c, :pos) && haskey(c, "ID") && !haskey(c, "MASS")
+        @test_throws MethodError c["POS"]
+        @test haskey(c, :pos) && hasname(c, "ID") && !hasname(c, "MASS")
+        @test_throws MethodError haskey(c, "POS")
         @test get(c, :mass, nothing) === nothing
-        @test get(c, "POS", nothing) == :pos
         @test c.dist_exponents[:Coordinates] == 1
         @test c.rownames[:zs] == (:H, :He)
         @test c.units[:Velocities] == (nothing, u"km/s")
@@ -1179,8 +1181,8 @@ end
 
         c2 = copy(c)
         delete!(c2, :Coordinates)
-        @test !haskey(c2, "POS") && !haskey(c2, :pos)
-        @test haskey(c, "POS")
+        @test !hasname(c2, "POS") && !haskey(c2, :pos)
+        @test hasname(c, "POS")
 
         table = CosmoReaderBase.ConfigManager.properties(c, ["ID"])
         @test Set(row.prop for row in table) == Set(["POS", "ID", "ZS"])
@@ -1211,7 +1213,7 @@ end
         @test_throws msg add_property!(c5, "VEL", (nothing, u"km/s"), :pos)
         @test_throws msg add_property!(c5, "VEL", (nothing, u"km/s"), :vel, :pos)
         @test_throws msg add_identifier!(add_property!(c5, "ID", (nothing, nothing), :id), "ID", :pos)
-        @test !haskey(c5, "VEL") && !haskey(c5, :vel)
+        @test !hasname(c5, "VEL") && !haskey(c5, :vel)
         @test c5[:pos] == "POS" && c5.units[:pos] == (nothing, u"kpc")
         # adding an existing property replaces it
         add_property!(c5, "POS", (nothing, u"Mpc"), :pos)
@@ -1233,9 +1235,13 @@ end
             @test_throws "The property config object :mass is not defined" set_rownames!(c, :mass, nothing)
             add_property!(c, :_hidden, (nothing, nothing), :hidden)
             @test [row.prop for row in CosmoReaderBase.ConfigManager.properties(c)] == [:Zs]
-            @test haskey(c, :Zs) && haskey(c, :zs)
+            # indexing and haskey with a Symbol refer to the identifiers
+            @test hasname(c, :Zs) && haskey(c, :zs) && !haskey(c, :Zs)
+            @test c[:zs] == :Zs
+            @test_throws KeyError c[:Zs]
+            @test propertyidentifier(c, :Zs) == :zs
             delete!(c, :Zs)
-            @test !haskey(c, :Zs) && !haskey(c, :zs)
+            @test !hasname(c, :Zs) && !haskey(c, :zs)
         end
     end
 
@@ -1252,7 +1258,8 @@ end
         @test particlearrayview(c, :dm, [1 2; 3 4; 5 6]) == [3, 4]
         @test particlearrayview(c, :dm, [1 2; 3 4; 5 6]) isa SubArray
         @test haskey(c, :dm)
-        @test haskey(c, 0) && !haskey(c, 4)
+        @test hasname(c, 0) && !hasname(c, 4)
+        @test_throws MethodError haskey(c, 0)
         @test get(c, :stars, nothing) === nothing
 
         c2 = copy(c)
@@ -1265,10 +1272,10 @@ end
         c = ParticleTypeConfig{Symbol}()
         add_particle_type!(c, :PartType0, :gas, 1)
         add_particle_type!(c, :PartType1, :dm, 2)
-        @test haskey(c, :PartType0) && haskey(c, :gas)
+        @test hasname(c, :PartType0) && haskey(c, :gas) && !haskey(c, :PartType0)
         @test repr("text/plain", c) == "ParticleTypeConfig: " * join(keys(c.identifiers), ", ")
         delete!(c, :PartType0)
-        @test !haskey(c, :gas) && !haskey(c, :PartType0)
+        @test !haskey(c, :gas) && !hasname(c, :PartType0)
         @test haskey(c, :dm)
         @test repr("text/plain", c) == "ParticleTypeConfig: dm"
     end

@@ -23,11 +23,10 @@ ConfigManager.set_units!
 ConfigManager.set_rownames!
 ConfigManager.delete!(::ConfigManager.PropertyConfig, ::Symbol)
 ConfigManager.getindex(::ConfigManager.PropertyConfig, ::Symbol)
-ConfigManager.getindex(::ConfigManager.PropertyConfig, _)
 ConfigManager.get(::ConfigManager.PropertyConfig, ::Symbol, _)
-ConfigManager.get(::ConfigManager.PropertyConfig, _, _)
 ConfigManager.haskey(::ConfigManager.PropertyConfig, ::Symbol)
-ConfigManager.haskey(::ConfigManager.PropertyConfig, _)
+ConfigManager.propertyidentifier
+ConfigManager.hasname(::ConfigManager.PropertyConfig, _)
 ConfigManager.properties
 ```
 
@@ -47,7 +46,7 @@ ConfigManager.delete!(::ConfigManager.ParticleTypeConfig, ::Symbol)
 ConfigManager.getindex(::ConfigManager.ParticleTypeConfig, ::Symbol)
 ConfigManager.get(::ConfigManager.ParticleTypeConfig, ::Symbol, _)
 ConfigManager.haskey(::ConfigManager.ParticleTypeConfig, ::Symbol)
-ConfigManager.haskey(::ConfigManager.ParticleTypeConfig, _)
+ConfigManager.hasname(::ConfigManager.ParticleTypeConfig, _)
 ```
 
 
