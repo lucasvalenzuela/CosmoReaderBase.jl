@@ -9,6 +9,21 @@ abstract types of CosmoReaderBase and implements the methods listed on this page
 CosmoReaderBase, such as [`read_particles!`](@ref), [`simulation_time`](@ref), and the traversal of merger trees,
 are defined in terms of these methods.
 
+Users of a reader work with the types and functions of both CosmoReaderBase and
+[CosmoParticles](https://github.com/lucasvalenzuela/CosmoParticles.jl), e.g., `redshift` and the geometries such as
+`CosmoSphere`. A reader should therefore re-export both packages, e.g., with
+[Reexport.jl](https://github.com/JuliaLang/Reexport.jl):
+
+```julia
+module MyReader
+
+using Reexport
+@reexport using CosmoReaderBase
+@reexport using CosmoParticles
+
+end
+```
+
 ## Types
 
 A reader defines subtypes of the following types:
