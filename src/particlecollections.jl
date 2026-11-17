@@ -73,7 +73,7 @@ true
 julia> snapshot = get_snapshot(sim, 2);
 
 julia> SimulationParticleCollection(snapshot)
-ParticleCollection at z = 1.0 in Box
+SimulationParticleCollection at z = 1.0 in Box
 ```
 """
 function SimulationParticleCollection(
@@ -167,7 +167,7 @@ function Base.propertynames(pc::SimulationParticleCollection, private::Bool=fals
 end
 
 function Base.show(io::IO, mime::MIME"text/plain", pc::SimulationParticleCollection)
-    printstyled(io, "ParticleCollection"; bold=true)
+    printstyled(io, "SimulationParticleCollection"; bold=true)
     _show_snapshot(io, get_snapshot(pc))
     CosmoParticles.show_properties(io, mime, pc)
 end

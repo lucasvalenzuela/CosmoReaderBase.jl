@@ -30,7 +30,7 @@ julia> cosmology(snapshot).h, redshift(snapshot)
 (0.5, 1.0)
 
 julia> pc = read_particles(snapshot, :dm, [:id, :mass])
-ParticleCollection at z = 1.0 in Box
+SimulationParticleCollection at z = 1.0 in Box
 dm: 6 Particles
  id mass
 

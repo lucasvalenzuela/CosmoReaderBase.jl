@@ -1037,14 +1037,14 @@ end
     @testset "show" begin
         s = get_snapshot(mocksim(), 2)
         pc = SimulationParticleCollection(s, Particles(:dm, :id => [1]))
-        @test startswith(repr("text/plain", pc), "ParticleCollection at z = 1.0 in Box")
+        @test startswith(repr("text/plain", pc), "SimulationParticleCollection at z = 1.0 in Box")
         @test startswith(repr("text/plain", Halo(s, 3)), "Halo 3 at z = 1.0 in Box")
         @test repr(Subhalo(s, 3)) == "Subhalo 3"
         @test startswith(repr("text/plain", Halos(s, :id => [1, 2])), "Halos at z = 1.0 in Box")
 
         iso = get_snapshot(mocksim(; cosmological=false), 2)
         pc = SimulationParticleCollection(iso, Particles(:dm, :id => [1]))
-        @test startswith(repr("text/plain", pc), "ParticleCollection at t = 2.0 Myr in Box")
+        @test startswith(repr("text/plain", pc), "SimulationParticleCollection at t = 2.0 Myr in Box")
         @test startswith(repr("text/plain", Halo(iso, 3)), "Halo 3 at t = 2.0 Myr in Box")
         @test startswith(repr("text/plain", Halos(iso, :id => [1, 2])), "Halos at t = 2.0 Myr in Box")
     end
