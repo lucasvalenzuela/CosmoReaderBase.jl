@@ -218,7 +218,8 @@ end
 """
     read_particles!(halo::AbstractHalo, typeprops::AbstractVector{<:Union{Tuple,Pair}}[, minradius])
     read_particles!(halo::AbstractHalo, typeprops::AbstractVector{<:Union{Tuple,Pair}}, sphere::CosmoSphere)
-    read_particles!(halo::AbstractHalo, pc::AbstractSimulationParticleCollection[, typeprops::AbstractVector{<:Union{Tuple,Pair}}][, minradius])
+    read_particles!(halo::AbstractHalo, pc::AbstractSimulationParticleCollection[, typeprops][, minradius])
+    read_particles!(halo::AbstractHalo, pc::AbstractSimulationParticleCollection, typeprops, sphere::CosmoSphere)
 
 Returns the particles within the given halo with the specified properties.
 
@@ -227,11 +228,11 @@ given `minradius` (times the scaling factor `rscale`, see the keyword arguments)
 the most performant read-out method.
 The second method in contrast filters the particles to only include those located within
 the radius of the [`CosmoSphere`](@extref CosmoParticles.CosmoSphere) (created by `CosmoSphere(radius)`). The sphere is placed at the center of the
-halo, so its center has to be at the origin. This also applies to a `CosmoSphere` passed to the third method.
+halo, so its center has to be at the origin. This also applies to a `CosmoSphere` passed to the fourth method.
 
-For the third method, the particles are purely read from the particle collection `pc`. If `typeprops` are not
-given, all available particle types and properties are filtered. The units passed should be the same as the
-particle collection was read in with.
+For the third and fourth methods, the particles are purely read from the particle collection `pc`. If `typeprops`
+are not given or `nothing`, all available particle types and properties are filtered. The units passed should be
+the same as the particle collection was read in with.
 
 Particles are shifted across the box borders if the halo reaches across the borders and the box is periodic.
 If `pc` is a halo, the positions are kept as they are in `pc` unless `shift_to_center=true`, which shifts them
@@ -247,16 +248,35 @@ that the positions are relative to, or `nothing` if they are coordinates of the 
   requested of the particles to read in.
 
 # Keyword arguments
-- `rscale::Real=1`: If `minradius` is given, it is multiplied by rscale to determine the cubic volume to read
-  in. This is especially relevant for when `minradius` is a halo property.
-- `shift_to_center=false`: if `true`, the particle positions are shifted such that the center of the halo
+- `units::Symbol=:physical` and `unitful::Bool=false`: units of the particles, see
+  [`read_particles(::AbstractSnapshot)`](@ref).
+- `shift_to_center::Bool=false`: if `true`, the particle positions are shifted such that the center of the halo
   becomes the origin. Particles are shifted across the box borders if the box is periodic.
-- `readall::Bool=false`: if `true`, all particles within a cube with the given `minradius` are returned instead
-  of only the particles belonging to the halo.
+- `posprop::Symbol=:pos`: name of the position property used to wrap, shift, and select the particles.
+- `rscale::Real=1`: factor by which `minradius` is multiplied to determine the volume to read in. This is
+  especially relevant for when `minradius` is a halo property.
+- `readall::Bool=false`: if `true`, all particles within the volume are returned instead of only the particles
+  belonging to the halo. The volume is the cube read from the snapshot for `(halo, typeprops, minradius)`, and
+  otherwise the sphere given by `minradius` (times `rscale`) or `sphere`.
 - `sortalg=Base.Sort.DEFAULT_UNSTABLE`: algorithm used to sort the particle IDs of the halo, passed as `alg` to
   [`sort!`](@extref Base.sort!).
 
-For further possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
+Each method accepts the following keyword arguments:
+
+| Method                               | Keyword arguments                                                                       |
+|:-------------------------------------|:----------------------------------------------------------------------------------------|
+| `(halo, typeprops)`                  | `units`, `unitful`, `shift_to_center`, `posprop`, reader keywords                       |
+| `(halo, typeprops, minradius)`       | `units`, `unitful`, `shift_to_center`, `rscale`, `readall`, `sortalg`, reader keywords  |
+| `(halo, typeprops, sphere)`          | `units`, `unitful`, `shift_to_center`, `posprop`, `readall`, `sortalg`, reader keywords |
+| `(halo, pc[, typeprops])`            | `units`, `unitful`, `shift_to_center`, `posprop`, `sortalg`                             |
+| `(halo, pc[, typeprops], minradius)` | `units`, `unitful`, `shift_to_center`, `posprop`, `rscale`, `readall`, `sortalg`        |
+| `(halo, pc, typeprops, sphere)`      | `units`, `unitful`, `shift_to_center`, `posprop`, `readall`, `sortalg`                  |
+
+The reader keywords, such as `verbose` (see [`read_particles(::AbstractSnapshot)`](@ref)), are passed on to the
+reader's method for reading the particles from the snapshot: to
+[`read_particles(snapshot, typeprops, ids)`](@ref read_particles(::AbstractSnapshot, ::AbstractVector{<:Union{Tuple,Pair}}, ::AbstractVector))
+for `(halo, typeprops)`, and to [`read_particles_in_cuboid`](@ref CosmoReaderBase.read_particles_in_cuboid) otherwise.
+The reader also receives `units` and `unitful`, and for `minradius` and `sphere` also `shift_to_center`.
 
 # Examples
 ```jldoctest
