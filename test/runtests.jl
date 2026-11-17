@@ -989,6 +989,7 @@ end
             @test_throws "The property config object :mass is not defined" set_rownames!(c, :mass, nothing)
             add_property!(c, :_hidden, (nothing, nothing), :hidden)
             @test [row.prop for row in CosmoReaderBase.ConfigManager.properties(c)] == [:Zs]
+            @test haskey(c, :Zs) && haskey(c, :zs)
             delete!(c, :Zs)
             @test !haskey(c, :Zs) && !haskey(c, :zs)
         end
@@ -1020,6 +1021,7 @@ end
         c = ParticleTypeConfig{Symbol}()
         add_particle_type!(c, :PartType0, :gas, 1)
         add_particle_type!(c, :PartType1, :dm, 2)
+        @test haskey(c, :PartType0) && haskey(c, :gas)
         @test repr("text/plain", c) == "ParticleTypeConfig: " * join(keys(c.identifiers), ", ")
         delete!(c, :PartType0)
         @test !haskey(c, :gas) && !haskey(c, :PartType0)

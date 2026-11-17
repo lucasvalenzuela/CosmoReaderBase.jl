@@ -531,7 +531,8 @@ Base.get(c::PropertyConfig, prop, default) = get(c.props, prop, default)
 """
     Base.haskey(config::PropertyConfig, identifier::Symbol)
 
-Returns if the identifier exists in the configuration.
+Returns if the identifier exists in the configuration. For a `PropertyConfig{Symbol}`, `identifier` can also be
+a property, as for `delete!`.
 
 # Examples
 ```jldoctest
@@ -543,9 +544,16 @@ julia> add_property!(c, "POS", (p -> 1 / p.h0, u"kpc"), 1, :pos, :Coordinates);
 
 julia> haskey(c, :Coordinates), haskey(c, :Velocities)
 (true, false)
+
+julia> cs = PropertyConfig{Symbol}();
+
+julia> add_property!(cs, :POS, (nothing, u"kpc"), :pos);
+
+julia> haskey(cs, :POS), haskey(cs, :pos)
+(true, true)
 ```
 """
-Base.haskey(c::PropertyConfig, prop::Symbol) = haskey(c.identifiers, prop)
+Base.haskey(c::PropertyConfig, prop::Symbol) = haskey(c.props, prop) || haskey(c.identifiers, prop)
 
 """
     Base.haskey(config::PropertyConfig, prop)
@@ -836,7 +844,8 @@ Base.get(c::ParticleTypeConfig, identifier::Symbol, default) = get(c.identifiers
 """
     Base.haskey(config::ParticleTypeConfig, identifier::Symbol)
 
-Returns if the identifier exists in the configuration.
+Returns if the identifier exists in the configuration. For a `ParticleTypeConfig{Symbol}`, `identifier` can also
+be a particle type name of the simulation output, as for `delete!`.
 
 # Examples
 ```jldoctest
@@ -852,7 +861,8 @@ julia> haskey(c, :dm), haskey(c, :stars)
 (true, false)
 ```
 """
-Base.haskey(c::ParticleTypeConfig, identifier::Symbol) = haskey(c.identifiers, identifier)
+Base.haskey(c::ParticleTypeConfig, identifier::Symbol) =
+    haskey(c.props, identifier) || haskey(c.identifiers, identifier)
 
 """
     Base.haskey(config::ParticleTypeConfig, prop)
