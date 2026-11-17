@@ -58,6 +58,7 @@ indexing into an `AbstractHalos`, provided the property `id` is available:
 halos::Halos
 halo = halos[1]   # first Halo, into which particles can be read with read_particles!
 halo isa Halo     # true
+halos[begin] == halos[1] && halos[end] == halos[length(halos)]  # true
 ```
 
 Additionally, iterating over `AbstractHalos` returns individual `AbstractHalo` objects, i.e., [`Halo`](@ref) or [`Subhalo`](@ref):
@@ -68,6 +69,8 @@ for halo in halos
     halo isa Halo  # true
 end
 ```
+
+As for particles, `keys(halos)` and `eachindex(halos)` return the property names, not the indices of the halos.
 
 ```@docs
 AbstractHalos

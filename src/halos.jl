@@ -125,9 +125,13 @@ for H in [:Halos, :Subhalos]
 
         Property list of $($(lowercase(String(H)))) at a given `snapshot`.
 
-        See the documentation of 
+        See the documentation of
         [`AbstractParticles`](@extref CosmoParticles.AbstractParticles)
         for how to access and set the properties.
+
+        Indexing with an integer from `1` to `length(h)` returns a [`$($(String(H)[1:end-1]))`](@ref), and iterating
+        returns all of them in order. As for particles, [`keys`](@extref Base.keys) and
+        [`eachindex`](@extref Base.eachindex) return the property names.
         """
         struct $H{AS<:AbstractSnapshot} <: AbstractHalos
             snapshot::AS
@@ -238,6 +242,7 @@ for (H, T) in [(:Halos, :Halo), (:Subhalos, :Subhalo)]
 end
 
 Base.length(h::AbstractHalos) = CosmoParticles.particle_number(h)
+Base.firstindex(::AbstractHalos) = 1
 Base.lastindex(h::AbstractHalos) = length(h)
 
 Base.iterate(h::AbstractHalos, state=1) = state > length(h) ? nothing : (h[state], state + 1)

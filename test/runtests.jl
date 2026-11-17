@@ -344,7 +344,10 @@ end
                 @test_throws "creating a $T requires the property :id" collect(h)
 
                 h.id = [3, 4]
+                @test firstindex(h) == 1
+                @test h[begin] == T(s, 3)
                 @test h[end] == T(s, 4)
+                @test sort(collect(eachindex(h))) == [:id, :mvir]
                 @test_throws BoundsError h[3]
                 @test collect(h) isa Vector{<:T}
                 @test eltype(H(s)) == T
