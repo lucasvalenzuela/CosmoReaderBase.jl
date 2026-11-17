@@ -769,6 +769,10 @@ end
         @test hs[end] == Halo(s, 3)
         @test collect(hs) == [Halo(s, 1), Halo(s, 2), Halo(s, 3)]
         @test read_subhalos(s, [:msub], [2, 3]).id == [2, 3]
+        @test read_halos(s, :rvir) == read_halos(s, [:rvir])
+        @test read_halos(s, :rvir, [2]; units=:sim).rvir == [4.0]
+        @test read_subhalos(s, :msub) == read_subhalos(s, [:msub])
+        @test read_subhalos(s, :msub, [1, 3]).msub == [4.0, 3.0]
 
         # read_prop stores the value in simulation units in halo.props and returns a copy of it
         h = Halo(s, 1)

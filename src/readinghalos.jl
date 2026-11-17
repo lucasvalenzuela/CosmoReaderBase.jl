@@ -2,6 +2,7 @@ function read_halos end
 
 """
     read_halos(snapshot::AbstractSnapshot, props::AbstractVector{Symbol}) -> Halos
+    read_halos(snapshot::AbstractSnapshot, prop::Symbol) -> Halos
 
 Returns the halos in a snapshot with the specified properties.
 
@@ -32,10 +33,14 @@ julia> halos.mvir
 """
 read_halos(::AbstractSnapshot, ::AbstractVector{Symbol})
 
+read_halos(snapshot::AbstractSnapshot, prop::Symbol, args...; kwargs...) =
+    read_halos(snapshot, [prop], args...; kwargs...)
+
 function read_subhalos end
 
 """
     read_subhalos(snapshot::AbstractSnapshot, props::AbstractVector{Symbol}) -> Subhalos
+    read_subhalos(snapshot::AbstractSnapshot, prop::Symbol) -> Subhalos
 
 Returns the subhalos in a snapshot with the specified properties.
 
@@ -65,6 +70,9 @@ julia> subhalos.msub
 ```
 """
 read_subhalos(::AbstractSnapshot, ::AbstractVector{Symbol})
+
+read_subhalos(snapshot::AbstractSnapshot, prop::Symbol, args...; kwargs...) =
+    read_subhalos(snapshot, [prop], args...; kwargs...)
 
 # """
 # read_halos_in_cuboid(snapshot::AbstractSnapshot, props::AbstractVector{<:Symbol}, lowerleft::AbstractArray, upperright::AbstractArray) -> Halos
@@ -102,6 +110,7 @@ read_subhalos(::AbstractSnapshot, ::AbstractVector{Symbol})
 
 """
     read_halos(snapshot::AbstractSnapshot, props::AbstractVector{<:Symbol}, ids::AbstractVector) -> Halos
+    read_halos(snapshot::AbstractSnapshot, prop::Symbol, ids::AbstractVector) -> Halos
 
 Returns the halos with the given ids in a snapshot with the specified properties.
 
@@ -124,6 +133,7 @@ read_halos(::AbstractSnapshot, ::AbstractVector{Symbol}, ::AbstractVector)
 
 """
     read_subhalos(snapshot::AbstractSnapshot, props::AbstractVector{<:Symbol}, ids::AbstractVector) -> Subhalos
+    read_subhalos(snapshot::AbstractSnapshot, prop::Symbol, ids::AbstractVector) -> Subhalos
 
 Returns the subhalos with the given ids in a snapshot with the specified properties.
 
