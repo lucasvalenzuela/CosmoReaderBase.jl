@@ -796,7 +796,8 @@ first_progenitor_at(halo::AbstractHalo, z::Real; kwargs...) =
     first_progenitor_at(halonode::AbstractMergerTreeNode; id)
     first_progenitor_at(halonode::AbstractMergerTreeNode, snapshot::AbstractSnapshot)
 
-Returns the first progenitor at the snapshot (of the given ID) or `nothing` if there is no progenitor at the snapshot.
+Returns the first progenitor at the snapshot (of the given ID), which can be the passed halo itself, or `nothing`
+if there is no progenitor at the snapshot.
 
 The keyword arguments are passed on to [`get_tree`](@ref).
 See [`first_progenitors`](@ref).
@@ -813,7 +814,7 @@ Subhalo 1 at z = 2.0 in Box
 ```
 """
 first_progenitor_at(halonode::AbstractMergerTreeNode; id) =
-    _node_at(halonode, first_progenitors(halonode), id)
+    _node_at(halonode, first_progenitors_and_self(halonode), id)
 first_progenitor_at(halo::AbstractHalo; id, kwargs...) =
     _halo_of_node(halo, first_progenitor_at(get_tree_node(halo; kwargs...); id))
 first_progenitor_at(halonode::AbstractMergerTreeNode, snapshot::AbstractSnapshot) =
@@ -854,7 +855,8 @@ descendant_at(halo::AbstractHalo, z::Real; kwargs...) =
     descendant_at(halonode::AbstractMergerTreeNode; id)
     descendant_at(halonode::AbstractMergerTreeNode, snapshot::AbstractSnapshot)
 
-Returns the descendant at the snapshot (of the given ID) or `nothing` if there is no descendant at the snapshot.
+Returns the descendant at the snapshot (of the given ID), which can be the passed halo itself, or `nothing` if
+there is no descendant at the snapshot.
 
 The keyword arguments are passed on to [`get_tree`](@ref).
 See [`descendants`](@ref).
@@ -870,7 +872,7 @@ julia> descendant_at(subhalo, get_snapshot(sim, 2))
 Subhalo 1 at z = 1.0 in Box
 ```
 """
-descendant_at(halonode::AbstractMergerTreeNode; id) = _node_at(halonode, descendants(halonode), id)
+descendant_at(halonode::AbstractMergerTreeNode; id) = _node_at(halonode, descendants_and_self(halonode), id)
 descendant_at(halo::AbstractHalo; id, kwargs...) =
     _halo_of_node(halo, descendant_at(get_tree_node(halo; kwargs...); id))
 descendant_at(halonode::AbstractMergerTreeNode, snapshot::AbstractSnapshot) =

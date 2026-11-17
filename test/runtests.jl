@@ -793,6 +793,15 @@ end
         @test descendant_at(sub(s1, 1), 0.1) == sub(s3, 1)
         @test descendant_at(sub(s1, 1); id=2) == sub(s2, 1)
         @test descendant_at(Halo(s1, 1), s3) == Halo(s3, 1)
+        # the halo itself is at its own snapshot
+        @test first_progenitor_at(sub(s2, 1), 1.0) == sub(s2, 1)
+        @test first_progenitor_at(sub(s2, 1), s2) == sub(s2, 1)
+        @test first_progenitor_at(sub(s2, 1); id=2) == sub(s2, 1)
+        @test descendant_at(sub(s2, 1), 1.0) == sub(s2, 1)
+        @test descendant_at(sub(s2, 1), s2) == sub(s2, 1)
+        @test descendant_at(sub(s2, 1); id=2) == sub(s2, 1)
+        @test first_progenitor_at(get_tree_node(sub(s2, 1)), s2) == get_tree_node(sub(s2, 1))
+        @test descendant_at(Halo(s2, 1), s2) == Halo(s2, 1)
 
         node = get_tree_node(sub(s3, 1))
         @test node isa MockNode
