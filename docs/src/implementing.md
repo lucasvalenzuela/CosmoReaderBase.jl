@@ -47,6 +47,10 @@ unless the notes say that they have none. Methods can accept further keyword arg
 
 ### Methods for simulations
 
+The methods that return snapshots can take reader-specific keyword arguments, e.g., to select which files of the
+simulation output to read. The default methods of `get_nearest_snapshot` pass their keyword arguments on to
+`snapshots`.
+
 | Method                                                    | Keyword arguments                         | Notes                               |
 |:----------------------------------------------------------|:------------------------------------------|:------------------------------------|
 | [`get_name(sim)`](@ref get_name)                          |                                           |                                     |
@@ -54,11 +58,12 @@ unless the notes say that they have none. Methods can accept further keyword arg
 | [`isperiodic(sim)`](@ref isperiodic)                      |                                           |                                     |
 | [`cosmology(sim)`](@ref cosmology(::AbstractCosmoSimulation)) |                                       | for cosmological simulations        |
 | [`boxcorners(sim)`](@ref boxcorners(::AbstractCosmoSimulation)) | `units=:comoving`, `unitful=false`  |                                     |
-| [`get_snapshot(sim, snapid)`](@ref get_snapshot(::AbstractCosmoSimulation, snapid)) |       |                                     |
-| [`get_nearest_snapshot(sim, z)`](@ref get_nearest_snapshot(::AbstractCosmoSimulation, ::Number)) | | for cosmological simulations |
-| [`get_first_snapshot(sim)`](@ref get_first_snapshot)      |                                           |                                     |
-| [`get_last_snapshot(sim)`](@ref get_last_snapshot)        |                                           |                                     |
-| [`snapshots(sim)`](@ref snapshots)                        | `rev=false`                               |                                     |
+| [`get_snapshot(sim, snapid)`](@ref get_snapshot(::AbstractCosmoSimulation, snapid)) | reader-specific |                         |
+| [`get_nearest_snapshot(sim, z)`](@ref get_nearest_snapshot(::AbstractCosmoSimulation, ::Real)) | reader-specific | optional for performance |
+| [`get_nearest_snapshot(sim; time)`](@ref get_nearest_snapshot(::AbstractCosmoSimulation)) | `units`, reader-specific | optional for performance |
+| [`get_first_snapshot(sim)`](@ref get_first_snapshot)      | reader-specific                           |                                     |
+| [`get_last_snapshot(sim)`](@ref get_last_snapshot)        | reader-specific                           |                                     |
+| [`snapshots(sim)`](@ref snapshots)                        | `rev=false`, reader-specific              |                                     |
 | [`has_tree(sim)`](@ref has_tree)                          |                                           | defaults to `false`                 |
 | [`get_tree(sim)`](@ref get_tree(::AbstractCosmoSimulation)) | reader-specific                         | if the simulation has a merger tree |
 | [`particle_properties(config)`](@ref particle_properties) |                                           | for [`CosmoSimulation`](@ref)s      |

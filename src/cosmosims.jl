@@ -91,7 +91,7 @@ Subtypes have to implement the following methods:
 - [`has_tree`](@ref)
 - [`get_tree`](@ref)
 - [`get_snapshot`](@ref)
-- [`get_nearest_snapshot`](@ref)
+- [`get_nearest_snapshot`](@ref): optional for performance
 - [`get_first_snapshot`](@ref)
 - [`get_last_snapshot`](@ref)
 - [`snapshots`](@ref)
@@ -169,12 +169,16 @@ get_snapshot(::AbstractCosmoSimulation, snapid)
 function get_nearest_snapshot end
 
 """
-    get_nearest_snapshot(sim::AbstractCosmoSimulation, z::Real) -> AbstractSnapshot
+    get_nearest_snapshot(sim::AbstractCosmoSimulation, z::Real; kwargs...) -> AbstractSnapshot
 
 Returns the nearest snapshot of the simulation to the redshift `z`.
 
+The default method returns the snapshot whose scale factor is nearest to that of `z`, and passes the keyword
+arguments on to [`snapshots`](@ref). Packages can implement this method for their simulation types, e.g., to
+avoid reading the redshifts of all snapshots.
+
 For the snapshot nearest to a simulation time, see
-[`get_nearest_snapshot(::AbstractCosmoSimulation; time)`](@ref).
+[`get_nearest_snapshot(::AbstractCosmoSimulation; time)`](@ref get_nearest_snapshot(::AbstractCosmoSimulation)).
 
 # Examples
 ```jldoctest
@@ -187,7 +191,15 @@ julia> get_snapshotid(snapshot), redshift(snapshot)
 (2, 1.0)
 ```
 """
-get_nearest_snapshot(::AbstractCosmoSimulation, ::Number)
+function get_nearest_snapshot(sim::AbstractCosmoSimulation, z::Real; kwargs...)
+    is_cosmological(sim) || throw(
+        ArgumentError(
+            "a non-cosmological simulation has no redshifts; use get_nearest_snapshot(sim; time) for the simulation time",
+        ),
+    )
+    a = 1 / (1 + z)
+    return argmin(s -> abs(1 / (1 + redshift(s)) - a), snapshots(sim; kwargs...))
+end
 
 """
     get_nearest_snapshot(sim::AbstractCosmoSimulation; time::Number, units::Symbol=:physical, kwargs...) -> AbstractSnapshot

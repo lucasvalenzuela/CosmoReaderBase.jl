@@ -104,8 +104,6 @@ CRB.get_first_snapshot(sim::MockSimulation) = MockSnapshot(sim, firstindex(REDSH
 CRB.get_last_snapshot(sim::MockSimulation) = MockSnapshot(sim, lastindex(REDSHIFTS))
 CRB.snapshots(sim::MockSimulation; rev::Bool=false) =
     (MockSnapshot(sim, id) for id in (rev ? reverse(eachindex(REDSHIFTS)) : eachindex(REDSHIFTS)))
-CRB.get_nearest_snapshot(sim::MockSimulation, z::Real) =
-    MockSnapshot(sim, argmin(abs.(1 ./ (1 .+ REDSHIFTS) .- 1 / (1 + z))))
 
 function CRB.boxcorners(sim::MockSimulation; units::Symbol=:comoving, unitful::Bool=false)
     units in (:sim, :comoving) || throw(ArgumentError("units must be :sim or :comoving"))

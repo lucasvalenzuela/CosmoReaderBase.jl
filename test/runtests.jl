@@ -567,6 +567,7 @@ end
 
         isosim = get_simulation(iso)
         @test get_snapshotid(get_nearest_snapshot(isosim; time=2.4)) == 2
+        @test_throws "a non-cosmological simulation has no redshifts" get_nearest_snapshot(isosim, 0.5)
         @test get_snapshotid(get_nearest_snapshot(isosim; time=2.6)) == 3
         @test get_snapshotid(get_nearest_snapshot(isosim; time=-1.0)) == 1
         @test get_snapshotid(get_nearest_snapshot(isosim; time=1.4u"Myr")) == 1
@@ -580,6 +581,15 @@ end
         cosmosim = get_simulation(s)
         ages = [simulation_time(t) for t in snapshots(cosmosim)]
         @test get_snapshotid(get_nearest_snapshot(cosmosim; time=ages[2] + 0.1)) == 2
+        # redshifts 2, 1, 0 have the scale factors 1/3, 1/2, 1
+        @test get_snapshotid(get_nearest_snapshot(cosmosim, 0.8)) == 2
+        @test get_snapshotid(get_nearest_snapshot(cosmosim, 0.3)) == 3
+        # nearer to z = 0 in redshift, but nearer to z = 1 in scale factor
+        @test get_snapshotid(get_nearest_snapshot(cosmosim, 0.4)) == 2
+        @test get_snapshotid(get_nearest_snapshot(cosmosim, 1.8)) == 1
+        @test get_snapshotid(get_nearest_snapshot(cosmosim, 10.0)) == 1
+        @test get_snapshotid(get_nearest_snapshot(cosmosim, 0.8; rev=true)) == 2
+        @test_throws MethodError get_nearest_snapshot(cosmosim, 0.8; foo=1)
         @test get_snapshotid(get_nearest_snapshot(cosmosim; time=ages[3] * u"Gyr")) == 3
         @test get_snapshotid(get_nearest_snapshot(cosmosim; time=ages[2] + 0.1, units=:sim)) == 2
     end
