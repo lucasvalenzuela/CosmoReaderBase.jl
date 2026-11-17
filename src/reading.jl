@@ -368,6 +368,12 @@ _assert_centered_at_origin(sphere::CosmoSphere) =
         ),
     )
 
+# The radius of a sphere is the exact radius of the selection.
+_assert_no_rscale(kwargs) =
+    haskey(kwargs, :rscale) && throw(
+        ArgumentError("the keyword argument rscale cannot be used with a CosmoSphere, whose radius is exact"),
+    )
+
 # from simulation within sphere
 function read_particles!(
     halo::AbstractHalo,
@@ -380,6 +386,7 @@ function read_particles!(
     kwargs...,
 )
     _assert_centered_at_origin(sphere)
+    _assert_no_rscale(kwargs)
     readprops = _add_prop(typeprops, posprop)
     read_particles!(halo, readprops, sphere.radius; units, unitful, shift_to_center, kwargs...)
     if !shift_to_center
@@ -582,6 +589,7 @@ function read_particles!(
     kwargs...,
 )
     _assert_centered_at_origin(sphere)
+    _assert_no_rscale(kwargs)
     read_particles!(halo, pc, typeprops, sphere.radius; units, unitful, shift_to_center, posprop, kwargs...)
     if !shift_to_center
         centerpos = read_prop(halo, :pos; units, unitful)
@@ -601,6 +609,7 @@ function read_particles!(
     kwargs...,
 )
     _assert_centered_at_origin(sphere)
+    _assert_no_rscale(kwargs)
     read_particles!(halo, pc, typeprops, sphere.radius; kwargs...)
 end
 

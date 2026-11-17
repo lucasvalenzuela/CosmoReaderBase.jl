@@ -663,6 +663,10 @@ end
             @test_throws msg read_particles!(Halo(s, 1), typeprops, sphere)
             @test_throws msg read_particles!(Halo(s, 1), pc, nothing, sphere)
             @test_throws msg read_particles!(Subhalo(s, 1), h, nothing, sphere)
+            msg = "the keyword argument rscale cannot be used with a CosmoSphere, whose radius is exact"
+            @test_throws msg read_particles!(Halo(s, 1), typeprops, CosmoSphere(3.0); rscale=2)
+            @test_throws msg read_particles!(Halo(s, 1), pc, nothing, CosmoSphere(3.0); rscale=2)
+            @test_throws msg read_particles!(Subhalo(s, 1), h, nothing, CosmoSphere(3.0); rscale=2)
 
             # subhalo 2 lies at x = 198, the periodic image of x = -2 next to halo 1
             @test read_particles!(Subhalo(s, 2), h; shift_to_center=true).dm.pos_x == [0.0]
