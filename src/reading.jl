@@ -264,16 +264,35 @@ function read_particles!(
 )
     pc = read_particles(get_snapshot(halo), typeprops, read_particle_ids(halo); units, unitful, kwargs...)
     copy!(halo, pc)
+    _translate_periodic_to_halo!(halo, posprop, shift_to_center; units, unitful)
+    _set_origin!(halo, shift_to_center)
 
-    # shift according to halo center
+    return halo
+end
+
+# Wraps the positions around the halo center for periodic boxes, and shifts them to the center if
+# `shift_to_center=true`. Collections without positions are left as they are.
+function _translate_periodic_to_halo!(
+    halo::AbstractHalo,
+    posprop::Symbol,
+    shift_to_center::Bool;
+    units,
+    unitful,
+)
+    if !any(p -> haskey(p, posprop), values(halo))
+        shift_to_center && throw(
+            ArgumentError(
+                "shift_to_center=true requires the position property :$posprop, but no particle type has it",
+            ),
+        )
+        return halo
+    end
     centerpos = read_prop(halo, :pos; units, unitful)
     if shift_to_center
         translate_periodic_to_center!(halo, centerpos, posprop; units, unitful)
     else
         translate_periodic!(halo, centerpos, posprop; units, unitful)
     end
-    _set_origin!(halo, shift_to_center)
-
     return halo
 end
 
@@ -372,14 +391,7 @@ function read_particles!(
     _assert_same_snapshot(halo, pc)
     ids = sort!(read_particle_ids(halo); alg=sortalg)
     copy!(halo, filter(pc; ids, affect=typeprops))
-
-    # shift according to halo center
-    centerpos = read_prop(halo, :pos; units, unitful)
-    if shift_to_center
-        translate_periodic_to_center!(halo, centerpos, posprop; units, unitful)
-    else
-        translate_periodic!(halo, centerpos, posprop; units, unitful)
-    end
+    _translate_periodic_to_halo!(halo, posprop, shift_to_center; units, unitful)
     _set_origin!(halo, shift_to_center)
     return halo
 end

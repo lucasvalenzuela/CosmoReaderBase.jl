@@ -552,6 +552,13 @@ end
             h = read_particles!(Halo(s, 1), typeprops; shift_to_center=true)
             @test h.dm.pos_x == [2.0, -4.0]
             @test h.props[:origin] == [1.0, 50.0, 50.0]
+
+            # without positions
+            h = read_particles!(Halo(s, 1), [:dm => [:mass]])
+            @test h.dm.id == [1, 2]
+            @test h.dm.mass == [2.0, 2.0]
+            msg = "shift_to_center=true requires the position property :pos, but no particle type has it"
+            @test_throws msg read_particles!(Halo(s, 1), [:dm => [:mass]]; shift_to_center=true)
         end
 
         @testset "From a particle collection" begin
@@ -560,6 +567,16 @@ end
             @test h.dm.pos_x == [4.0, -2.0]
             h = read_particles!(Halo(s, 1), pc; shift_to_center=true)
             @test h.dm.pos_x == [2.0, -4.0]
+            h = read_particles!(Halo(s, 1), pc, [:dm => [:id, :mass]])
+            @test h.dm.mass == [2.0, 2.0]
+            h = read_particles!(Halo(s, 1), read_particles(s, [:dm => [:id, :mass]]))
+            @test h.dm.mass == [2.0, 2.0]
+            msg = "shift_to_center=true requires the position property :pos, but no particle type has it"
+            @test_throws msg read_particles!(
+                Halo(s, 1),
+                read_particles(s, [:dm => [:id, :mass]]);
+                shift_to_center=true,
+            )
             h = read_particles!(Halo(s, 1), pc, nothing, :rvir)
             @test h.dm.id == [1, 2]
             h = read_particles!(Halo(s, 1), pc, :rvir; readall=true)
