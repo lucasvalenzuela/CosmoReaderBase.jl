@@ -518,6 +518,24 @@ end
         @test lookback_time(iso; units=:sim) == 0
         @test simulation_time(iso; units=:sim) == 2.0
         @test simulation_time(iso; units=:sim, unitful=true) == 2.0
+
+        isosim = get_simulation(iso)
+        @test get_snapshotid(get_nearest_snapshot(isosim; time=2.4)) == 2
+        @test get_snapshotid(get_nearest_snapshot(isosim; time=2.6)) == 3
+        @test get_snapshotid(get_nearest_snapshot(isosim; time=-1.0)) == 1
+        @test get_snapshotid(get_nearest_snapshot(isosim; time=1.4u"Myr")) == 1
+        @test get_snapshotid(get_nearest_snapshot(isosim; time=0.0018u"Gyr")) == 2
+        @test get_snapshotid(get_nearest_snapshot(isosim; time=2.6, units=:sim)) == 3
+        # further keyword arguments are passed on to snapshots
+        @test get_snapshotid(get_nearest_snapshot(isosim; time=2.6, rev=true)) == 3
+        @test_throws MethodError get_nearest_snapshot(isosim; time=2.6, foo=1)
+        @test_throws ArgumentError get_nearest_snapshot(isosim; time=2.6u"Myr", units=:sim)
+        @test_throws "Invalid units value `:foo` passed" get_nearest_snapshot(isosim; time=2.0, units=:foo)
+        cosmosim = get_simulation(s)
+        ages = [simulation_time(t) for t in snapshots(cosmosim)]
+        @test get_snapshotid(get_nearest_snapshot(cosmosim; time=ages[2] + 0.1)) == 2
+        @test get_snapshotid(get_nearest_snapshot(cosmosim; time=ages[3] * u"Gyr")) == 3
+        @test get_snapshotid(get_nearest_snapshot(cosmosim; time=ages[2] + 0.1, units=:sim)) == 2
     end
 
     @testset "Periodic translations" begin

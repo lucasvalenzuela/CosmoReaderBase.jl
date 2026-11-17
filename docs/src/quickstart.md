@@ -23,6 +23,7 @@ and [Snapshots](@ref) for more details):
 - `get_first_snapshot(sim)`: the first available snapshot
 - `get_last_snapshot(sim)`: the last available snapshot
 - `get_nearest_snapshot(sim, z)`: the nearest snapshot to the given redshift in terms of the scale factor
+- `get_nearest_snapshot(sim; time)`: the nearest snapshot to the given simulation time
 - `get_snapshot(sim, id)`: obtaining the snapshot of the given ID (this depends on the simulation, typically
   this is an integer)
 - `snapshots(sim)`: an iterator over all available snapshots

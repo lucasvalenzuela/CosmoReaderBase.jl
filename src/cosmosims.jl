@@ -169,10 +169,11 @@ function get_nearest_snapshot end
 
 """
     get_nearest_snapshot(sim::AbstractCosmoSimulation, z::Real) -> AbstractSnapshot
-    get_nearest_snapshot(sim::AbstractCosmoSimulation, time::Number) -> AbstractSnapshot
 
-Returns the nearest snapshot of the simulation to the redshift `z` or to the simulation time
-if the simulation is non-cosmological.
+Returns the nearest snapshot of the simulation to the redshift `z`.
+
+For the snapshot nearest to a simulation time, see
+[`get_nearest_snapshot(::AbstractCosmoSimulation; time)`](@ref).
 
 # Examples
 ```jldoctest
@@ -186,6 +187,40 @@ julia> get_snapshotid(snapshot), redshift(snapshot)
 ```
 """
 get_nearest_snapshot(::AbstractCosmoSimulation, ::Number)
+
+"""
+    get_nearest_snapshot(sim::AbstractCosmoSimulation; time::Number, units::Symbol=:physical, kwargs...) -> AbstractSnapshot
+
+Returns the snapshot of the simulation whose [`simulation_time`](@ref) is nearest to `time`.
+
+A unitful `time` is compared to the unitful simulation times, and a `time` without units is compared to the
+simulation times in `units`. Further keyword arguments are passed on to [`snapshots`](@ref). Packages can
+implement this method for their simulation types, e.g., to avoid reading the times of all snapshots.
+
+# Examples
+```jldoctest; setup = :(sim = mocksim(; cosmological=false))
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> simulation_time.(snapshots(sim); unitful=true)
+3-element Vector{Quantity{Float64, 𝐓, Unitful.FreeUnits{(Myr,), 𝐓, nothing}}}:
+ 1.0 Myr
+ 2.0 Myr
+ 3.0 Myr
+
+julia> get_snapshotid(get_nearest_snapshot(sim; time=2.2))
+2
+
+julia> get_snapshotid(get_nearest_snapshot(sim; time=0.0028u"Gyr"))
+3
+```
+"""
+function get_nearest_snapshot(sim::AbstractCosmoSimulation; time::Number, units::Symbol=:physical, kwargs...)
+    assert_unit_type(units)
+    units === :sim && _assert_not_unitful(time)
+    unitful = time isa Quantity
+    return argmin(s -> abs(simulation_time(s; units, unitful) - time), snapshots(sim; kwargs...))
+end
 
 function get_first_snapshot end
 
