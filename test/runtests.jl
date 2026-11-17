@@ -1007,6 +1007,7 @@ end
         @test particlearrayview(c, :dm, [1 2; 3 4; 5 6]) == [3, 4]
         @test particlearrayview(c, :dm, [1 2; 3 4; 5 6]) isa SubArray
         @test haskey(c, :dm)
+        @test haskey(c, 0) && !haskey(c, 4)
         @test get(c, :stars, nothing) === nothing
 
         c2 = copy(c)

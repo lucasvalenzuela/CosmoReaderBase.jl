@@ -854,6 +854,25 @@ julia> haskey(c, :dm), haskey(c, :stars)
 """
 Base.haskey(c::ParticleTypeConfig, identifier::Symbol) = haskey(c.identifiers, identifier)
 
+"""
+    Base.haskey(config::ParticleTypeConfig, prop)
+
+Returns if the particle type exists in the configuration.
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = ParticleTypeConfig{Int}();
+
+julia> add_particle_type!(c, 0, :gas, 1);
+
+julia> haskey(c, 0), haskey(c, 1)
+(true, false)
+```
+"""
+Base.haskey(c::ParticleTypeConfig, prop) = haskey(c.props, prop)
+
 Base.copy(c::ParticleTypeConfig) = ParticleTypeConfig(copy(c.props), copy(c.identifiers), copy(c.indices))
 
 """

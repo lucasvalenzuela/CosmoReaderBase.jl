@@ -47,6 +47,7 @@ ConfigManager.delete!(::ConfigManager.ParticleTypeConfig, ::Symbol)
 ConfigManager.getindex(::ConfigManager.ParticleTypeConfig, ::Symbol)
 ConfigManager.get(::ConfigManager.ParticleTypeConfig, ::Symbol, _)
 ConfigManager.haskey(::ConfigManager.ParticleTypeConfig, ::Symbol)
+ConfigManager.haskey(::ConfigManager.ParticleTypeConfig, _)
 ```
 
 
