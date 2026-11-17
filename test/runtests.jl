@@ -524,6 +524,15 @@ end
         @test pc.dm.id == [1]
         @test pc.dm.pos == [1.5; 0.0; 0.0;;]
 
+        # positions are read for the selection, but returned only if requested
+        pc = read_particles(s, [:dm => [:mass], :gas => [:pos]], CosmoSphere(center, 5.0))
+        @test collect(keys(pc.dm)) == [:mass]
+        @test pc.dm.mass == [2.0, 2.0, 2.0]
+        @test pc.gas.pos_x == [1.0]
+        pc = read_particles(s, [:dm => [:id]], cuboid; exact=true)
+        @test collect(keys(pc.dm)) == [:id]
+        @test pc.dm.id == [1]
+
         pc = read_particles(s, [:dm => [:pos]], [2, 4], center, 5.0)
         @test pc.dm.id == [2]
         @test pc.dm.pos_x == [-2.0]
@@ -549,6 +558,9 @@ end
             h = read_particles!(Halo(s, 1), typeprops, CosmoSphere(3.0))
             @test h.dm.id == [1]
             @test h.gas.id == [7]
+            h = read_particles!(Halo(s, 1), [:dm => [:mass]], CosmoSphere(3.0))
+            @test h.dm.id == [1]
+            @test !haskey(h.dm, :pos)
             h = read_particles!(Halo(s, 1), typeprops; shift_to_center=true)
             @test h.dm.pos_x == [2.0, -4.0]
             @test h.props[:origin] == [1.0, 50.0, 50.0]
@@ -615,6 +627,12 @@ end
             s1 = get_snapshot(mocksim(), 1)
             sh = read_particles!(Subhalo(s1, 2), read_particles(s1), nothing, 2.5; readall=true)
             @test sort(sh.dm.id) == [1, 2]
+
+            pcmass = read_particles(s, [:dm => [:id, :mass]])
+            msg = "selecting particles within a radius requires the position property :pos, but particle type :dm does not have it"
+            @test_throws msg read_particles!(Halo(s, 1), pcmass, nothing, 5.0)
+            @test_throws msg read_particles!(Halo(s, 2), pcmass, nothing, CosmoSphere(3.0))
+            @test_throws msg read_particles!(Subhalo(s, 1), read_particles!(Halo(s, 1), pcmass), nothing, 3.0)
 
             msg = "the particle collection belongs to a different snapshot than the halo"
             s2 = get_snapshot(mocksim(), 2)

@@ -110,12 +110,22 @@ function read_particles(
 )
     pc = read_particles_in_cuboid(
         snapshot,
-        _add_id_prop(typeprops),
+        _add_prop(typeprops, :id),
         centerpos .- radius,
         centerpos .+ radius;
         kwargs...,
     )
     filter!(pc; ids)
+    return pc
+end
+
+_add_prop(typeprops, prop) = [type => union(props, [prop]) for (type, props) in typeprops]
+
+# Deletes `prop` from the particle types of `pc` for which `typeprops` does not request it.
+function _delete_unrequested_prop!(pc::AbstractParticleCollection, typeprops, prop::Symbol)
+    for (type, props) in typeprops
+        prop in props || !haskey(pc, type) || delete!(pc[type], prop)
+    end
     return pc
 end
 
@@ -165,12 +175,20 @@ function read_particles(
     kwargs...,
 )
     lowerleft, upperright = CosmoParticles.geometry_enclosing_corners(geo)
-    pc = read_particles_in_cuboid(snapshot, typeprops, lowerleft, upperright; shift_to_center, kwargs...)
+    pc = read_particles_in_cuboid(
+        snapshot,
+        _add_prop(typeprops, posprop),
+        lowerleft,
+        upperright;
+        shift_to_center,
+        kwargs...,
+    )
     if shift_to_center
         negative_center = @. -1 // 2 * (lowerleft + upperright)
         geo = translate(geo, negative_center)
     end
     filter!(pc, geo, posprop)
+    _delete_unrequested_prop!(pc, typeprops, posprop)
     return pc
 end
 
@@ -184,12 +202,16 @@ function read_particles(
     kwargs...,
 )
     lowerleft, upperright = CosmoParticles.geometry_enclosing_corners(geo)
-    pc = read_particles_in_cuboid(snapshot, typeprops, lowerleft, upperright; shift_to_center, kwargs...)
-    if shift_to_center
-        negative_center = @. -1 // 2 * (lowerleft + upperright)
-        geo = translate(geo, negative_center)
+    readprops = exact ? _add_prop(typeprops, posprop) : typeprops
+    pc = read_particles_in_cuboid(snapshot, readprops, lowerleft, upperright; shift_to_center, kwargs...)
+    if exact
+        if shift_to_center
+            negative_center = @. -1 // 2 * (lowerleft + upperright)
+            geo = translate(geo, negative_center)
+        end
+        filter!(pc, geo, posprop)
+        _delete_unrequested_prop!(pc, typeprops, posprop)
     end
-    exact && filter!(pc, geo, posprop)
     return pc
 end
 
@@ -299,7 +321,6 @@ end
 _get_val_or_halo_prop(val::Number, _, _, _) = val
 _get_val_or_halo_prop(prop::Symbol, halo, units, unitful) = read_prop(halo, prop; units, unitful)
 
-_add_id_prop(typeprops) = [type => union(props, [:id]) for (type, props) in typeprops]
 
 # from simulation within radius
 function read_particles!(
@@ -320,7 +341,7 @@ function read_particles!(
     r = rscale * _get_val_or_halo_prop(radius, halo, units, unitful)
     pc = read_particles_in_cuboid(
         get_snapshot(halo),
-        _add_id_prop(typeprops),
+        _add_prop(typeprops, :id),
         centerpos .- r,
         centerpos .+ r;
         units,
@@ -359,14 +380,32 @@ function read_particles!(
     kwargs...,
 )
     _assert_centered_at_origin(sphere)
-    read_particles!(halo, typeprops, sphere.radius; units, unitful, shift_to_center, kwargs...)
+    readprops = _add_prop(typeprops, posprop)
+    read_particles!(halo, readprops, sphere.radius; units, unitful, shift_to_center, kwargs...)
     if !shift_to_center
         centerpos = read_prop(halo, :pos; units, unitful)
         sphere = translate(sphere, centerpos)
     end
     filter!(halo, sphere, posprop)
+    _delete_unrequested_prop!(halo, typeprops, posprop)
 
     return halo
+end
+
+# Throws if a particle type of `pc` selected by `typeprops` (all types if `nothing`) has no positions.
+function _assert_has_positions(pc::AbstractParticleCollection, typeprops, posprop::Symbol)
+    types = isnothing(typeprops) ? keys(pc) : (type for (type, _) in typeprops)
+    for type in types
+        haskey(pc, type) &&
+            !haskey(pc[type], posprop) &&
+            throw(
+                ArgumentError(
+                    "selecting particles within a radius requires the position property :$posprop, " *
+                    "but particle type :$type does not have it",
+                ),
+            )
+    end
+    return nothing
 end
 
 # Throws if `pc` belongs to a different snapshot than `halo`. A collection without a snapshot is not checked.
@@ -437,6 +476,7 @@ function read_particles!(
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
     _assert_same_snapshot(halo, pc)
+    _assert_has_positions(pc, typeprops, posprop)
     radius isa Number && assert_pos_of_unit_type(radius, units, unitful)
 
     centerpos = _center_in_frame(halo, pc; units, unitful)
@@ -498,6 +538,7 @@ function read_particles!(
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
     _assert_same_snapshot(halo, pc)
+    _assert_has_positions(pc, typeprops, posprop)
     radius isa Number && assert_pos_of_unit_type(radius, units, unitful)
 
     centerpos = read_prop(halo, :pos; units, unitful)
