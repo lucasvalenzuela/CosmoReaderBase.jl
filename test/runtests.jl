@@ -227,8 +227,36 @@ end
             @test collect(keys(Subhalo(s, 1, Dict{Symbol,Any}(), (types .=> ps)...))) == types
         end
 
-        @testset "Halo properties" begin
+        @testset "Properties" begin
             dm = Particles(:dm, :id => [1])
+            for props in (Dict(:a => 1), Base.ImmutableDict(:a => 1))
+                @test SimulationParticleCollection(s, props).props == Dict{Symbol,Any}(:a => 1)
+                @test SimulationParticleCollection(Particles, s, props).props == Dict{Symbol,Any}(:a => 1)
+                @test SimulationParticleCollection(s, props, :dm => dm).props == Dict{Symbol,Any}(:a => 1)
+                pc = SimulationParticleCollection(s, props, dm)
+                @test pc.props == Dict{Symbol,Any}(:a => 1)
+                @test pc.dm === dm
+            end
+            @test SimulationParticleCollection(s).props == Dict{Symbol,Any}()
+            # the constructors copy the properties
+            props = Dict{Symbol,Any}(:a => 1)
+            @test SimulationParticleCollection(s, props).props !== props
+            @test SimulationParticleCollection(s, props, :dm => dm).props !== props
+            @test SimulationParticleCollection(s, props, dm).props !== props
+
+            # copies, empty collections and filtered collections keep the properties
+            pc = SimulationParticleCollection(s, Dict(:a => 1), dm)
+            for pc2 in (copy(pc), empty(pc), filter(pc; ids=[1]))
+                @test pc2.props == pc.props
+                @test pc2.props !== pc.props
+            end
+            @test pc == SimulationParticleCollection(s, dm)
+            h = Halo(s, 1, Dict(:mvir => 1.0), dm)
+            for h2 in (copy(h), empty(h), filter(h; ids=[1]))
+                @test h2.props == h.props
+                @test h2.props !== h.props
+            end
+
             for H in (Halo, Subhalo), props in (Dict(:mvir => 1.0), Base.ImmutableDict(:mvir => 1.0))
                 @test H(s, 1, props).props == Dict{Symbol,Any}(:mvir => 1.0)
                 @test H(Particles, s, 1, props).props == Dict{Symbol,Any}(:mvir => 1.0)
@@ -284,8 +312,8 @@ end
         dm, gas = Particles(:dm, :id => [1]), Particles(:gas, :id => [2])
 
         pc = SimulationParticleCollection(s, dm, gas)
-        @test propertynames(pc) == [:snapshot, :all, :dm, :gas]
-        @test propertynames(pc, true) == [:snapshot, :particles, :all, :dm, :gas]
+        @test propertynames(pc) == [:snapshot, :props, :all, :dm, :gas]
+        @test propertynames(pc, true) == [:snapshot, :props, :particles, :all, :dm, :gas]
 
         for H in (Halo, Subhalo)
             h = H(s, 1, dm, gas)
@@ -628,7 +656,7 @@ end
             @test !haskey(h.dm, :pos)
             h = read_particles!(Halo(s, 1), typeprops; shift_to_center=true)
             @test h.dm.pos_x == [2.0, -4.0]
-            @test h.props[:origin] == [1.0, 50.0, 50.0]
+            @test h.props[:_origin] == [2.0, 100.0, 100.0]
 
             # without positions
             h = read_particles!(Halo(s, 1), [:dm => [:mass]])
@@ -748,10 +776,10 @@ end
             @test read_particles!(Subhalo(s, 2), hshift, nothing, 2.5; shift_to_center=true).dm.pos_x == [0.0]
 
             # positions relative to the center of halo 1, read without shifting
-            @test isnothing(h.props[:origin])
-            @test hshift.props[:origin] == [1.0, 50.0, 50.0]
+            @test isnothing(h.props[:_origin])
+            @test hshift.props[:_origin] == [2.0, 100.0, 100.0]
             sh = read_particles!(Subhalo(s, 2), hshift)
-            @test sh.props[:origin] == [1.0, 50.0, 50.0]
+            @test sh.props[:_origin] == [2.0, 100.0, 100.0]
             @test read_particles!(Subhalo(s, 2), sh; shift_to_center=true).dm.pos_x == [0.0]
             @test read_particles!(Subhalo(s, 2), sh, nothing, 2.5; readall=true).dm.id == [2]
         end
@@ -769,10 +797,139 @@ end
             h = read_particles!(Halo(s, 2), pcx, nothing, :rvir; posprop=:x, shift_to_center=true)
             @test h.dm.id == [5]
             @test h.dm.x == [0.0; 2.0; 0.0;;]
+            @test h.props[:_posprop] === :x
+            @test h.props[:_origin] == [100.0, 102.0, 100.0]
+            @test read_particles!(Subhalo(s, 3), h; posprop=:x, shift_to_center=true).dm.x ==
+                  [0.0; 2.0; 0.0;;]
             hx = renamepos(read_particles!(Halo(s, 1), typeprops, :rvir; readall=true))
             sh = read_particles!(Subhalo(s, 2), hx, nothing, 2.5; posprop=:x, shift_to_center=true)
             @test sh.dm.id == [2]
             @test sh.dm.x == [0.0; 0.0; 0.0;;]
+        end
+
+        @testset "Recorded units" begin
+            @test CRB.get_units(pc) == (units=:physical, unitful=false)
+            @test CRB.get_units(read_particles(s; units=:sim, unitful=true)) == (units=:sim, unitful=false)
+            @test isnothing(CRB.get_units(SimulationParticleCollection(s)))
+            @test_throws "Invalid units value `:foo` passed" CRB.record_units!(
+                SimulationParticleCollection(s),
+                :foo,
+                false,
+            )
+            h = read_particles!(Halo(s, 1), typeprops; units=:comoving, unitful=true)
+            @test CRB.get_units(h) == (units=:comoving, unitful=true)
+            @test CRB.get_units(read_particles!(Halo(s, 1), typeprops, 10.0; units=:sim)) ==
+                  (units=:sim, unitful=false)
+
+            # at z = 1, physical and comoving units differ
+            s2 = get_snapshot(mocksim(), 2)
+            pccomoving = read_particles(s2; units=:comoving)
+            h = read_particles!(Halo(s2, 2), pccomoving, nothing, :rvir; shift_to_center=true)
+            @test CRB.get_units(h) == (units=:comoving, unitful=false)
+            @test h.dm.pos == [0.0; 2.0; 0.0;;]
+            @test h.props[:_origin] == [100.0, 102.0, 100.0]
+            sh = read_particles!(Subhalo(s2, 3), h)
+            @test CRB.get_units(sh) == (units=:comoving, unitful=false)
+            @test sh.dm.pos == [0.0; 2.0; 0.0;;]
+            @test read_particles!(Halo(s2, 2), pccomoving; units=:comoving).dm.id == [5]
+
+            msg = "the particles were read with units=:comoving, but units=:physical was passed"
+            @test_throws msg read_particles!(Halo(s2, 2), pccomoving; units=:physical)
+            @test_throws msg read_particles!(Halo(s2, 2), pccomoving, nothing, :rvir; units=:physical)
+            @test_throws msg read_particles!(Subhalo(s2, 3), h; units=:physical)
+            @test_throws msg translate_periodic(pccomoving, zeros(3); units=:physical)
+            msg = "the particles were read with unitful=false, but unitful=true was passed"
+            @test_throws msg read_particles!(Halo(s2, 2), pccomoving; unitful=true)
+            @test_throws msg translate_periodic_to_center!(copy(pccomoving), zeros(3); unitful=true)
+            # unitful is ignored for units=:sim
+            pcsim = read_particles(s2; units=:sim)
+            @test read_particles!(Halo(s2, 2), pcsim; unitful=true).dm.id == [5]
+
+            # the box length in simulation units is 100
+            pcsim = read_particles(s, :dm, :pos; units=:sim)
+            @test translate_periodic(pcsim, [10.0, 50.0, 50.0]).dm.pos_x ==
+                  [2.0, -1.0, 3.0, 50.0, 50.0, -20.0]
+            @test translate_periodic!(copy(pcsim), [10.0, 50.0, 50.0]).dm.pos_x ==
+                  [2.0, -1.0, 3.0, 50.0, 50.0, -20.0]
+
+            # collections without recorded units use the keyword arguments
+            pcplain = SimulationParticleCollection(s, values(read_particles(s; units=:sim))...)
+            @test translate_periodic(pcplain, [10.0, 50.0, 50.0]).dm.pos_x ==
+                  [2.0, 99.0, 3.0, 50.0, 50.0, 80.0]
+            @test translate_periodic(pcplain, [10.0, 50.0, 50.0]; units=:sim).dm.pos_x ==
+                  [2.0, -1.0, 3.0, 50.0, 50.0, -20.0]
+            h = read_particles!(Halo(s, 2), pcplain; units=:sim)
+            @test CRB.get_units(h) == (units=:sim, unitful=false)
+        end
+
+        @testset "Recorded frames" begin
+            # positions relative to the center of the sphere
+            center = [100.0, 100.0, 100.0]
+            pcshift = read_particles(s, typeprops, CosmoSphere(center, 10.0); shift_to_center=true)
+            @test pcshift.props[:_origin] == center
+            @test isnothing(read_particles(s, typeprops, CosmoSphere(center, 10.0)).props[:_origin])
+            @test read_particles(s, typeprops, CosmoCube(center, 10.0); shift_to_center=true).props[:_origin] ==
+                  center
+            pcids = read_particles(s, typeprops, [5, 8], center, 10.0; shift_to_center=true)
+            @test pcids.props[:_origin] == center
+            @test pcids.dm.pos == [0.0; 4.0; 0.0;;]
+
+            h = read_particles!(Halo(s, 2), pcshift)
+            @test h.dm.pos == [0.0; 4.0; 0.0;;]
+            @test h.props[:_origin] == center
+            h = read_particles!(Halo(s, 2), pcshift; shift_to_center=true)
+            @test h.dm.pos == [0.0; 2.0; 0.0;;]
+            @test h.props[:_origin] == [100.0, 102.0, 100.0]
+            h = read_particles!(Halo(s, 2), pcshift, nothing, :rvir; shift_to_center=true)
+            @test h.dm.pos == [0.0; 2.0; 0.0;;]
+            @test h.gas.pos == [0.0; 0.0; 0.0;;]
+            @test h.props[:_origin] == [100.0, 102.0, 100.0]
+            h = read_particles!(Halo(s, 2), pcshift, nothing, CosmoSphere(1.0))
+            @test h.gas.id == [8]
+            @test h.gas.pos == [0.0; 2.0; 0.0;;]
+
+            # the translations to a center move the origin of the frame
+            pc2 = translate_periodic_to_center(pc, center)
+            @test pc2.props[:_origin] == center
+            @test !haskey(pc.props, :_origin)
+            translate_periodic_to_center!(pc2, [0.0, 2.0, 0.0])
+            @test pc2.props[:_origin] == [100.0, 102.0, 100.0]
+            h = read_particles!(Halo(s, 2), pc2)
+            @test h.dm.pos == [0.0; 2.0; 0.0;;]
+            nonperiodic = get_snapshot(mocksim(; periodic=false), 3)
+            pc3 = translate_periodic_to_center(read_particles(nonperiodic), center)
+            @test pc3.props[:_origin] == center
+            @test read_particles!(Halo(nonperiodic, 2), pc3; shift_to_center=true).dm.pos == [0.0; 2.0; 0.0;;]
+
+            # translations of the position property move the origin
+            pct = translate(pc, [-100.0, -102.0, -100.0])
+            @test pct.props[:_origin] == [100.0, 102.0, 100.0]
+            @test !haskey(pc.props, :_origin)
+            @test read_particles!(Halo(s, 2), pct).dm.pos == [0.0; 2.0; 0.0;;]
+            translate!(pct, [0.0, 2.0, 0.0], :pos)
+            @test pct.props[:_origin] == [100.0, 100.0, 100.0]
+            @test translate!(deepcopy(pct), [1.0, 0.0, 0.0]).props[:_origin] == [99.0, 100.0, 100.0]
+            @test translate(pct, [1.0, 0.0, 0.0], :pos).props[:_origin] == [99.0, 100.0, 100.0]
+            @test read_particles!(Halo(s, 2), pct; shift_to_center=true).dm.pos == [0.0; 2.0; 0.0;;]
+            # translations of other properties do not
+            pcv = SimulationParticleCollection(
+                s,
+                Particles(:dm, :id => [1], :pos => zeros(3, 1), :x => zeros(3, 1)),
+            )
+            @test !haskey(translate(pcv, ones(3), :x).props, :_origin)
+            @test !haskey(translate!(pcv, ones(3), :x).props, :_origin)
+            @test !haskey(translate(pcv, zeros(3)).props, :_origin)
+
+            # the origin refers to one position property
+            pcx = read_particles(s, typeprops, CosmoSphere(center, 10.0); shift_to_center=true)
+            for p in values(pcx)
+                p.x = p.pos
+            end
+            msg = "the origin of the positions of the particle collection refers to the position property :pos, not to :x"
+            @test_throws msg read_particles!(Halo(s, 2), pcx; posprop=:x)
+            @test_throws msg read_particles!(Halo(s, 2), pcx, nothing, :rvir; posprop=:x)
+            h = read_particles!(Halo(s, 2), typeprops, CosmoSphere(8.0); shift_to_center=true)
+            @test h.props[:_posprop] === :pos
         end
 
         @testset "Sorting algorithm" begin

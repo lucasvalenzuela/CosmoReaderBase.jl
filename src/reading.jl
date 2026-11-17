@@ -106,6 +106,7 @@ function read_particles(
     ids::AbstractVector,
     centerpos::AbstractVector,
     radius::Number;
+    shift_to_center::Bool=false,
     kwargs...,
 )
     pc = read_particles_in_cuboid(
@@ -113,9 +114,11 @@ function read_particles(
         _add_prop(typeprops, :id),
         centerpos .- radius,
         centerpos .+ radius;
+        shift_to_center,
         kwargs...,
     )
     filter!(pc; ids)
+    _set_frame!(pc, shift_to_center ? collect(centerpos) : nothing, :pos)
     return pc
 end
 
@@ -183,14 +186,17 @@ function read_particles(
         shift_to_center,
         kwargs...,
     )
+    center = _cuboid_center(lowerleft, upperright)
     if shift_to_center
-        negative_center = @. -1 // 2 * (lowerleft + upperright)
-        geo = translate(geo, negative_center)
+        geo = translate(geo, -center)
     end
     filter!(pc, geo, posprop)
     _delete_unrequested_prop!(pc, typeprops, posprop)
+    _set_frame!(pc, shift_to_center ? center : nothing, posprop)
     return pc
 end
+
+_cuboid_center(lowerleft, upperright) = @. 1 // 2 * (lowerleft + upperright)
 
 function read_particles(
     snapshot::AbstractSnapshot,
@@ -204,14 +210,15 @@ function read_particles(
     lowerleft, upperright = CosmoParticles.geometry_enclosing_corners(geo)
     readprops = exact ? _add_prop(typeprops, posprop) : typeprops
     pc = read_particles_in_cuboid(snapshot, readprops, lowerleft, upperright; shift_to_center, kwargs...)
+    center = _cuboid_center(lowerleft, upperright)
     if exact
         if shift_to_center
-            negative_center = @. -1 // 2 * (lowerleft + upperright)
-            geo = translate(geo, negative_center)
+            geo = translate(geo, -center)
         end
         filter!(pc, geo, posprop)
         _delete_unrequested_prop!(pc, typeprops, posprop)
     end
+    _set_frame!(pc, shift_to_center ? center : nothing, posprop)
     return pc
 end
 
@@ -231,16 +238,20 @@ the radius of the [`CosmoSphere`](@extref CosmoParticles.CosmoSphere) (created b
 halo, so its center has to be at the origin. This also applies to a `CosmoSphere` passed to the fourth method.
 
 For the third and fourth methods, the particles are purely read from the particle collection `pc`. If `typeprops`
-are not given or `nothing`, all available particle types and properties are filtered. The units passed should be
-the same as the particle collection was read in with.
+are not given or `nothing`, all available particle types and properties are filtered. The particles keep the
+units of `pc`, which are the units recorded in `pc` (see [`get_units`](@ref CosmoReaderBase.get_units)), and
+otherwise the units given by the keyword arguments.
 
 Particles are shifted across the box borders if the halo reaches across the borders and the box is periodic.
-If `pc` is a halo, the positions are kept as they are in `pc` unless `shift_to_center=true`, which shifts them
-to the center of `halo`, also if `pc` is shifted to its own center.
+If `pc` is a halo or its positions are relative to an origin, e.g., if it was read with `shift_to_center=true`, the
+positions are kept in the frame of `pc` unless `shift_to_center=true`, which shifts them to the center of `halo`.
 
-The frame of the positions is stored in `halo.props`: `halo.props[:origin]` is the position in simulation units
-that the positions are relative to, or `nothing` if they are coordinates of the simulation box, and
-`halo.props[:shift_to_center]` is the value of the keyword argument `shift_to_center`.
+The units and the frame of the positions are recorded in `halo.props`, see
+[`AbstractSimulationParticleCollection`](@ref). Translating the positions of `pc` with
+[`translate`](@extref CosmoParticles.translate), [`translate!`](@extref CosmoParticles.translate!),
+[`translate_periodic_to_center`](@ref CosmoParticles.translate_periodic_to_center), or
+[`translate_periodic_to_center!`](@ref CosmoParticles.translate_periodic_to_center!) updates the recorded origin, so
+the particles of `halo` are still selected correctly from the translated `pc`.
 
 # Optional arguments
 - `minradius`: A `Number` or a radius property of the halo as a `Symbol` to indicate what cubic volume around the
@@ -249,7 +260,8 @@ that the positions are relative to, or `nothing` if they are coordinates of the 
 
 # Keyword arguments
 - `units::Symbol=:physical` and `unitful::Bool=false`: units of the particles, see
-  [`read_particles(::AbstractSnapshot)`](@ref).
+  [`read_particles(::AbstractSnapshot)`](@ref). When reading from `pc`, they default to the units recorded in
+  `pc` and have to match them.
 - `shift_to_center::Bool=false`: if `true`, the particle positions are shifted such that the center of the halo
   becomes the origin. Particles are shifted across the box borders if the box is periodic.
 - `posprop::Symbol=:pos`: name of the position property used to wrap, shift, and select the particles.
@@ -305,22 +317,28 @@ function read_particles!(
     kwargs...,
 )
     pc = read_particles(get_snapshot(halo), typeprops, read_particle_ids(halo); units, unitful, kwargs...)
-    copy!(halo, pc)
-    _translate_periodic_to_halo!(halo, posprop, shift_to_center; units, unitful)
-    _set_origin!(halo, shift_to_center)
-
+    _copy_particles!(halo, pc, (; units, unitful), nothing, posprop)
+    _translate_periodic_to_halo!(halo, posprop, shift_to_center)
     return halo
 end
 
-# Wraps the positions around the halo center for periodic boxes, and shifts them to the center if
-# `shift_to_center=true`. Collections without positions are left as they are.
-function _translate_periodic_to_halo!(
+# Replaces the particles of `halo` by those of `pc`, and records their units and the frame of their positions.
+function _copy_particles!(
     halo::AbstractHalo,
+    pc::AbstractParticleCollection,
+    u::NamedTuple,
+    origin,
     posprop::Symbol,
-    shift_to_center::Bool;
-    units,
-    unitful,
 )
+    copy!(halo, pc)
+    record_units!(halo, u.units, u.unitful)
+    _set_frame!(halo, origin, posprop)
+    return halo
+end
+
+# Wraps the positions in the box frame around the halo center for periodic boxes, and shifts them to the center
+# if `shift_to_center=true`. Collections without positions are left as they are.
+function _translate_periodic_to_halo!(halo::AbstractHalo, posprop::Symbol, shift_to_center::Bool)
     if !any(p -> haskey(p, posprop), values(halo))
         shift_to_center && throw(
             ArgumentError(
@@ -329,11 +347,11 @@ function _translate_periodic_to_halo!(
         )
         return halo
     end
-    centerpos = read_prop(halo, :pos; units, unitful)
+    centerpos = read_prop(halo, :pos; get_units(halo)...)
     if shift_to_center
-        translate_periodic_to_center!(halo, centerpos, posprop; units, unitful)
+        translate_periodic_to_center!(halo, centerpos, posprop)
     else
-        translate_periodic!(halo, centerpos, posprop; units, unitful)
+        translate_periodic!(halo, centerpos, posprop)
     end
     return halo
 end
@@ -375,8 +393,7 @@ function read_particles!(
         filter!(pc; ids)
     end
 
-    copy!(halo, pc)
-    _set_origin!(halo, shift_to_center)
+    _copy_particles!(halo, pc, (; units, unitful), shift_to_center ? centerpos : nothing, :pos)
     return halo
 end
 
@@ -443,109 +460,60 @@ function _assert_same_snapshot(halo::AbstractHalo, pc::AbstractSimulationParticl
     return nothing
 end
 
+# Whether the positions of `pc` are coordinates of the box that are not wrapped around a center. The positions of
+# a halo in the box frame are wrapped around the halo center.
+_in_unwrapped_box_frame(pc::AbstractParticleCollection) = !(pc isa AbstractHalo) && isnothing(_origin(pc))
+
+# Returns the center of `halo` in the frame of the particle positions of `pc`, which is either a halo or has an
+# origin. For periodic boxes, this is the periodic image closest to the origin of the frame, or to the center of
+# `pc` for coordinates of the box.
+function _center_in_frame(halo::AbstractHalo, pc::AbstractSimulationParticleCollection, u::NamedTuple)
+    origin = _origin(pc)
+    reference = isnothing(origin) ? read_prop(pc, :pos; u...) : origin
+    Δ = read_prop(halo, :pos; u...) .- reference
+    snapshot = get_snapshot(pc)
+    if isperiodic(get_simulation(snapshot))
+        lengths = boxlengths(snapshot; u...)
+        Δ = Δ .- lengths .* round.(Δ ./ lengths)
+    end
+    return isnothing(origin) ? reference .+ Δ : Δ
+end
+
+# Throws if the positions of `pc` are relative to an origin that refers to a position property other than `posprop`.
+function _assert_frame_posprop(pc::AbstractParticleCollection, posprop::Symbol)
+    (isnothing(_origin(pc)) || _posprop(pc) === posprop) || throw(
+        ArgumentError(
+            "the origin of the positions of the particle collection refers to the position property " *
+            ":$(_posprop(pc)), not to :$posprop",
+        ),
+    )
+    return nothing
+end
+
 # from particle collection
 function read_particles!(
     halo::AbstractHalo,
     pc::AbstractParticleCollection,
     typeprops::Union{AbstractVector{<:Union{Tuple,Pair}},Nothing}=nothing;
     shift_to_center::Bool=false,
-    units::Symbol=:physical,
-    unitful::Bool=false,
+    units::Union{Symbol,Nothing}=nothing,
+    unitful::Union{Bool,Nothing}=nothing,
     posprop::Symbol=:pos,
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
     _assert_same_snapshot(halo, pc)
-    ids = sort!(read_particle_ids(halo); alg=sortalg)
-    copy!(halo, filter(pc; ids, affect=typeprops))
-    _translate_periodic_to_halo!(halo, posprop, shift_to_center; units, unitful)
-    _set_origin!(halo, shift_to_center)
-    return halo
-end
-
-# Records the frame of the particle positions of `halo`: `halo.props[:origin]` is the position in simulation units
-# that the positions are relative to, or `nothing` if they are coordinates of the simulation box.
-function _set_origin!(halo::AbstractHalo, shift_to_center::Bool, origin=nothing)
-    halo.props[:shift_to_center] = shift_to_center
-    halo.props[:origin] = shift_to_center ? read_prop(halo, :pos; units=:sim) : origin
-    return halo
-end
-
-# Returns the center of `halo` in the frame of the particle positions of `pc`. For periodic boxes, this is the
-# periodic image closest to the origin of the frame, or to the center of `pc` for coordinates of the box.
-function _center_in_frame(halo::AbstractHalo, pc::AbstractHalo; units::Symbol, unitful::Bool)
-    origin = get(pc.props, :origin, nothing)
-    reference = if isnothing(origin)
-        read_prop(pc, :pos; units, unitful)
-    else
-        convert_halo_prop(origin, :pos, pc; units, unitful)
-    end
-    Δ = read_prop(halo, :pos; units, unitful) .- reference
-    snapshot = get_snapshot(pc)
-    if isperiodic(get_simulation(snapshot))
-        lengths = boxlengths(snapshot; units, unitful)
-        Δ = Δ .- lengths .* round.(Δ ./ lengths)
-    end
-    return isnothing(origin) ? reference .+ Δ : Δ
-end
-
-# from already read-out halo within radius
-function read_particles!(
-    halo::AbstractHalo,
-    pc::AbstractHalo,
-    typeprops::Union{AbstractVector{<:Union{Tuple,Pair}},Nothing},
-    radius::Union{Number,Symbol};
-    rscale::Real=1,
-    shift_to_center::Bool=false,
-    units::Symbol=:physical,
-    unitful::Bool=false,
-    posprop::Symbol=:pos,
-    readall::Bool=false,
-    sortalg=Base.Sort.DEFAULT_UNSTABLE,
-)
-    _assert_same_snapshot(halo, pc)
-    _assert_has_positions(pc, typeprops, posprop)
-    radius isa Number && assert_pos_of_unit_type(radius, units, unitful)
-
-    centerpos = _center_in_frame(halo, pc; units, unitful)
-    r = rscale * _get_val_or_halo_prop(radius, halo, units, unitful)
-
-    pc_halo = filter(pc, CosmoHypersphere(centerpos, r), posprop; affect=typeprops)
-
-    if !readall
-        ids = sort!(read_particle_ids(halo); alg=sortalg)
-        filter!(pc_halo; ids)
-    end
-
-    if shift_to_center
-        pc_halo = translate(pc_halo, -centerpos, posprop)
-    end
-
-    copy!(halo, pc_halo)
-    _set_origin!(halo, shift_to_center, get(pc.props, :origin, nothing))
-    return halo
-end
-
-# from already read-out halo
-function read_particles!(
-    halo::AbstractHalo,
-    pc::AbstractHalo,
-    typeprops::Union{AbstractVector{<:Union{Tuple,Pair}},Nothing}=nothing;
-    shift_to_center::Bool=false,
-    units::Symbol=:physical,
-    unitful::Bool=false,
-    posprop::Symbol=:pos,
-    sortalg=Base.Sort.DEFAULT_UNSTABLE,
-)
-    _assert_same_snapshot(halo, pc)
+    u = _resolve_units(pc, units, unitful)
     ids = sort!(read_particle_ids(halo); alg=sortalg)
     pc_halo = filter(pc; ids, affect=typeprops)
 
-    if shift_to_center
-        pc_halo = translate(pc_halo, -_center_in_frame(halo, pc; units, unitful), posprop)
+    if _in_unwrapped_box_frame(pc)
+        _copy_particles!(halo, pc_halo, u, nothing, posprop)
+        _translate_periodic_to_halo!(halo, posprop, shift_to_center)
+    else
+        _assert_frame_posprop(pc, posprop)
+        _copy_particles!(halo, pc_halo, u, _origin(pc), posprop)
+        shift_to_center && translate!(halo, -_center_in_frame(halo, pc, u), posprop)
     end
-
-    copy!(halo, pc_halo)
-    _set_origin!(halo, shift_to_center, get(pc.props, :origin, nothing))
     return halo
 end
 
@@ -557,27 +525,31 @@ function read_particles!(
     radius::Union{Number,Symbol};
     rscale::Real=1,
     shift_to_center::Bool=false,
-    units::Symbol=:physical,
-    unitful::Bool=false,
+    units::Union{Symbol,Nothing}=nothing,
+    unitful::Union{Bool,Nothing}=nothing,
     posprop::Symbol=:pos,
     readall::Bool=false,
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
     _assert_same_snapshot(halo, pc)
     _assert_has_positions(pc, typeprops, posprop)
-    radius isa Number && assert_pos_of_unit_type(radius, units, unitful)
+    u = _resolve_units(pc, units, unitful)
+    radius isa Number && assert_pos_of_unit_type(radius, u.units, u.unitful)
+    r = rscale * _get_val_or_halo_prop(radius, halo, u.units, u.unitful)
 
-    centerpos = read_prop(halo, :pos; units, unitful)
-    r = rscale * _get_val_or_halo_prop(radius, halo, units, unitful)
-
-    snapshot = get_snapshot(pc)
-
-    # for periodic boxes, wrap the particles around the halo center if the sphere reaches across the box border
-    if isperiodic(get_simulation(snapshot))
-        lowerleft, upperright = boxcorners(snapshot; units, unitful)
-        if any(centerpos .- r .≤ lowerleft) || any(centerpos .+ r .≥ upperright)
-            pc = translate_periodic(pc, centerpos, posprop; units, unitful)
+    if _in_unwrapped_box_frame(pc)
+        centerpos = read_prop(halo, :pos; u...)
+        snapshot = get_snapshot(pc)
+        # for periodic boxes, wrap the particles around the halo center if the sphere reaches across the box border
+        if isperiodic(get_simulation(snapshot))
+            lowerleft, upperright = boxcorners(snapshot; u...)
+            if any(centerpos .- r .≤ lowerleft) || any(centerpos .+ r .≥ upperright)
+                pc = translate_periodic(pc, centerpos, posprop; u...)
+            end
         end
+    else
+        _assert_frame_posprop(pc, posprop)
+        centerpos = _center_in_frame(halo, pc, u)
     end
 
     pc_halo = filter(pc, CosmoHypersphere(centerpos, r), posprop; affect=typeprops)
@@ -587,50 +559,22 @@ function read_particles!(
         filter!(pc_halo; ids)
     end
 
-    if shift_to_center
-        pc_halo = translate(pc_halo, -centerpos, posprop)
-    end
-
-    copy!(halo, pc_halo)
-    _set_origin!(halo, shift_to_center)
+    _copy_particles!(halo, pc_halo, u, _origin(pc), posprop)
+    shift_to_center && translate!(halo, -centerpos, posprop)
     return halo
 end
 
-# from particle collection within sphere
+# from particle collection within sphere; the selection within the radius is already exact
 function read_particles!(
     halo::AbstractHalo,
     pc::AbstractParticleCollection,
     typeprops::Union{AbstractVector{<:Union{Tuple,Pair}},Nothing},
     sphere::CosmoSphere;
-    units::Symbol=:physical,
-    unitful::Bool=false,
-    shift_to_center::Bool=false,
-    posprop::Symbol=:pos,
     kwargs...,
 )
     _assert_centered_at_origin(sphere)
     _assert_no_rscale(kwargs)
-    read_particles!(halo, pc, typeprops, sphere.radius; units, unitful, shift_to_center, posprop, kwargs...)
-    if !shift_to_center
-        centerpos = read_prop(halo, :pos; units, unitful)
-        sphere = translate(sphere, centerpos)
-    end
-    filter!(halo, sphere, posprop)
-
-    return halo
-end
-
-# from alread read-out halo within sphere
-function read_particles!(
-    halo::AbstractHalo,
-    pc::AbstractHalo,
-    typeprops::Union{AbstractVector{<:Union{Tuple,Pair}},Nothing},
-    sphere::CosmoSphere;
-    kwargs...,
-)
-    _assert_centered_at_origin(sphere)
-    _assert_no_rscale(kwargs)
-    read_particles!(halo, pc, typeprops, sphere.radius; kwargs...)
+    return read_particles!(halo, pc, typeprops, sphere.radius; kwargs...)
 end
 
 

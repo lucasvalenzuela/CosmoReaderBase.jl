@@ -8,9 +8,9 @@ CurrentModule = CosmoReaderBase
 AbstractSimulationParticleCollection
 get_snapshot(pc::AbstractSimulationParticleCollection)
 SimulationParticleCollection
-SimulationParticleCollection(::Type{AP}, ::AS) where {AP<:AbstractParticles,AS<:AbstractSnapshot}
-SimulationParticleCollection(::AS, ::Pair{Symbol,AP}, ::Pair{Symbol,AP}...,) where {AP<:AbstractParticles,AS<:AbstractSnapshot}
-SimulationParticleCollection(snapshot::AbstractSnapshot, p::Particles, ps::Particles...)
+SimulationParticleCollection(::Type{AP}, ::AS, ::AbstractDict=Dict{Symbol,Any}()) where {AP<:AbstractParticles,AS<:AbstractSnapshot}
+SimulationParticleCollection(::AS, ::AbstractDict, ::Pair{Symbol,AP}, ::Pair{Symbol,AP}...,) where {AP<:AbstractParticles,AS<:AbstractSnapshot}
+SimulationParticleCollection(::AS, ::AbstractDict, ::Particles, ::Particles...) where {AS<:AbstractSnapshot}
 ```
 
 # Halos and Subhalos
@@ -80,4 +80,14 @@ Subhalos
 Subhalos(::AbstractSnapshot)
 get_snapshot(::AbstractHalos)
 CosmoParticles.redshift(::AbstractHalos)
+```
+
+## Developer documentation
+
+The units the particles of a collection were read in with are recorded in the collection. Readers record them
+with [`record_units!`](@ref CosmoReaderBase.record_units!) for the collections they return.
+
+```@docs
+CosmoReaderBase.get_units
+CosmoReaderBase.record_units!
 ```

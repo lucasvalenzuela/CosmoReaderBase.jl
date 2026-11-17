@@ -126,17 +126,22 @@ CRB.simulation_time_isolated(s::MockSnapshot; units::Symbol=:physical, unitful::
     unitful && units !== :sim ? TIMES[s.id] * u"Myr" : TIMES[s.id]
 
 # particles
-function CRB.read_particles(s::MockSnapshot, typeprops::AbstractVector{<:Union{Tuple,Pair}}; kwargs...)
+function CRB.read_particles(
+    s::MockSnapshot,
+    typeprops::AbstractVector{<:Union{Tuple,Pair}};
+    units::Symbol=:physical,
+    unitful::Bool=false,
+)
     pc = SimulationParticleCollection(s)
     for (type, props) in typeprops
         data = PARTICLES[type]
         p = Particles(type)
         for prop in props
-            p[prop] = convert_prop(data[prop], prop, s; kwargs...)
+            p[prop] = convert_prop(data[prop], prop, s; units, unitful)
         end
         setproperty!(pc, type, p)
     end
-    return pc
+    return CRB.record_units!(pc, units, unitful)
 end
 CRB.read_particles(s::MockSnapshot; kwargs...) =
     read_particles(s, [type => collect(keys(data)) for (type, data) in PARTICLES]; kwargs...)

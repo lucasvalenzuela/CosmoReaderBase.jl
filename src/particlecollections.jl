@@ -3,6 +3,17 @@
 
 Abstract type representing a particle collection belonging to a `snapshot::AS<:AbstractSnapshot` with
 `particles::AP<:AbstractParticles`.
+
+Subtypes have the fields `snapshot` and `props::Dict{Symbol,Any}`. The reading routines record in `props` the
+units the particles were read in with (see [`get_units`](@ref CosmoReaderBase.get_units)) and the frame of the
+positions:
+- `props[:_origin]`: the position, in the units of the particles, that the positions are relative to, or
+  `nothing` if they are coordinates of the simulation box
+- `props[:_posprop]`: the position property that `props[:_origin]` refers to, `:pos` if not recorded
+
+Translating the position property with [`translate`](@extref CosmoParticles.translate),
+[`translate_periodic_to_center`](@ref CosmoParticles.translate_periodic_to_center), or their in-place versions
+moves the recorded origin accordingly.
 """
 abstract type AbstractSimulationParticleCollection{AS,AP} <: AbstractParticleCollection{AP} end
 
@@ -28,6 +39,136 @@ get_snapshot(pc::AbstractSimulationParticleCollection) = pc.snapshot::AbstractSn
 
 CosmoParticles.redshift(pc::AbstractSimulationParticleCollection) = redshift(get_snapshot(pc))
 
+"""
+    CosmoReaderBase.get_units(pc::AbstractSimulationParticleCollection) -> Union{NamedTuple,Nothing}
+
+Returns the units the particles of the collection were read in with as a `NamedTuple` `(; units, unitful)`, or
+`nothing` if they are not recorded.
+
+The units are recorded by [`record_units!`](@ref CosmoReaderBase.record_units!). `unitful` is `false` for
+`units=:sim`.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> snapshot = get_snapshot(sim, 2);
+
+julia> CosmoReaderBase.get_units(read_particles(snapshot, :dm; units=:comoving))
+(units = :comoving, unitful = false)
+
+julia> isnothing(CosmoReaderBase.get_units(SimulationParticleCollection(snapshot)))
+true
+```
+"""
+function get_units(pc::AbstractSimulationParticleCollection)
+    haskey(pc.props, :_units) || return nothing
+    return (; units=pc.props[:_units]::Symbol, unitful=pc.props[:_unitful]::Bool)
+end
+
+"""
+    CosmoReaderBase.record_units!(pc::AbstractSimulationParticleCollection, units::Symbol, unitful::Bool) -> pc
+
+Records in `pc.props` that the particles of the collection were read in with `units` and `unitful`.
+
+Readers call this for the collections returned by their methods of [`read_particles`](@ref) and
+[`read_particles_in_cuboid`](@ref CosmoReaderBase.read_particles_in_cuboid).
+Functions that take a collection, such as [`read_particles!`](@ref) and
+[`translate_periodic`](@ref CosmoParticles.translate_periodic), use these units.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> pc = SimulationParticleCollection(get_snapshot(sim, 2));
+
+julia> CosmoReaderBase.record_units!(pc, :physical, true);
+
+julia> CosmoReaderBase.get_units(pc)
+(units = :physical, unitful = true)
+```
+"""
+function record_units!(pc::AbstractSimulationParticleCollection, units::Symbol, unitful::Bool)
+    assert_unit_type(units)
+    pc.props[:_units] = units
+    pc.props[:_unitful] = units !== :sim && unitful
+    return pc
+end
+
+# Returns the units of `pc` as `(; units, unitful)`. If the units are recorded, keyword arguments that are not
+# `nothing` have to match them; otherwise the keyword arguments are used, with `:physical` and `false` for
+# `nothing`.
+function _resolve_units(pc, units::Union{Symbol,Nothing}, unitful::Union{Bool,Nothing})
+    recorded = _recorded_units(pc)
+    if isnothing(recorded)
+        units = something(units, :physical)
+        assert_unit_type(units)
+        return (; units, unitful=units !== :sim && something(unitful, false))
+    end
+    isnothing(units) ||
+        units === recorded.units ||
+        throw(
+            ArgumentError(
+                "the particles were read with units=:$(recorded.units), but units=:$units was passed",
+            ),
+        )
+    isnothing(unitful) ||
+        recorded.units === :sim ||
+        unitful == recorded.unitful ||
+        throw(
+            ArgumentError(
+                "the particles were read with unitful=$(recorded.unitful), but unitful=$unitful was passed",
+            ),
+        )
+    return recorded
+end
+_recorded_units(pc::AbstractSimulationParticleCollection) = get_units(pc)
+_recorded_units(::AbstractParticleCollection) = nothing
+
+# Returns the position that the positions of `pc` are relative to, or `nothing` for coordinates of the box.
+_origin(pc::AbstractSimulationParticleCollection) = get(pc.props, :_origin, nothing)
+_origin(::AbstractParticleCollection) = nothing
+
+# Returns the position property that the origin of `pc` refers to.
+_posprop(pc::AbstractSimulationParticleCollection) = get(pc.props, :_posprop, :pos)
+
+# Records the frame of the positions of `pc`.
+function _set_frame!(pc::AbstractSimulationParticleCollection, origin, posprop::Symbol)
+    pc.props[:_origin] = origin
+    pc.props[:_posprop] = posprop
+    return pc
+end
+
+# Records that the property `prop` of `pc` has been translated by `Δx`, which moves the origin of the frame if
+# `prop` is the position property of the frame.
+function _translate_origin!(pc::AbstractSimulationParticleCollection, Δx, prop::Symbol)
+    (prop === _posprop(pc) && !all(iszero, Δx)) || return pc
+    origin = _origin(pc)
+    pc.props[:_origin] = isnothing(origin) ? -Δx : origin .- Δx
+    return pc
+end
+
+# Translations of the position property move the recorded origin.
+function CosmoParticles.translate(pc::AbstractSimulationParticleCollection, Δx, prop::Symbol)
+    pcnew = @invoke translate(pc::AbstractParticleCollection, Δx, prop::Symbol)
+    return _translate_origin!(pcnew, Δx, prop)
+end
+function CosmoParticles.translate(pc::AbstractSimulationParticleCollection, Δx)
+    pcnew = @invoke translate(pc::AbstractParticleCollection, Δx)
+    return _translate_origin!(pcnew, Δx, :pos)
+end
+
+function CosmoParticles.translate!(pc::AbstractSimulationParticleCollection, Δx, prop::Symbol)
+    @invoke translate!(pc::AbstractParticleCollection, Δx, prop::Symbol)
+    return _translate_origin!(pc, Δx, prop)
+end
+function CosmoParticles.translate!(pc::AbstractSimulationParticleCollection, Δx)
+    @invoke translate!(pc::AbstractParticleCollection, Δx)
+    return _translate_origin!(pc, Δx, :pos)
+end
+
 # Snapshot description for `show`: the redshift for cosmological simulations or the simulation time otherwise, and
 # the simulation name.
 function _show_snapshot(io::IO, snapshot::AbstractSnapshot)
@@ -45,20 +186,28 @@ end
 """
     struct SimulationParticleCollection{AS<:AbstractSnapshot,AP<:AbstractParticles} <: AbstractSimulationParticleCollection{AS,AP}
         snapshot::AS
+        props::Dict{Symbol,Any}
         particles::OrderedDict{Symbol,AP}
     end
 
 Particle collection belonging to a snapshot of a cosmological simulation.
+
+The reading routines record the units and the frame of the positions in `props`, see
+[`AbstractSimulationParticleCollection`](@ref).
+
+Two `SimulationParticleCollection`s are equal ([`==`](@extref Base.:(==))) if they have the same snapshot and
+particles; `props` is not compared.
 """
 struct SimulationParticleCollection{AS<:AbstractSnapshot,AP<:AbstractParticles} <:
        AbstractSimulationParticleCollection{AS,AP}
     snapshot::AS
+    props::Dict{Symbol,Any}
     particles::OrderedDict{Symbol,AP}
 end
 
 
 """
-    SimulationParticleCollection([::Type{AP}=Particles,] snapshot::AbstractSnapshot) where {AP<:AbstractParticles}
+    SimulationParticleCollection([::Type{AP}=Particles,] snapshot::AbstractSnapshot[, props]) where {AP<:AbstractParticles}
 
 Create an empty particle collection of the passed type belonging to the passed `snapshot`.
 
@@ -79,15 +228,16 @@ SimulationParticleCollection at z = 1.0 in Box
 function SimulationParticleCollection(
     ::Type{AP},
     snapshot::AS,
+    props::AbstractDict=Dict{Symbol,Any}(),
 ) where {AP<:AbstractParticles,AS<:AbstractSnapshot}
-    return SimulationParticleCollection{AS,AP}(snapshot, OrderedDict{Symbol,AP}())
+    return SimulationParticleCollection{AS,AP}(snapshot, Dict{Symbol,Any}(props), OrderedDict{Symbol,AP}())
 end
-function SimulationParticleCollection(s::AS) where {AS<:AbstractSnapshot}
-    return SimulationParticleCollection(Particles, s)
+function SimulationParticleCollection(s::AbstractSnapshot, props::AbstractDict=Dict{Symbol,Any}())
+    return SimulationParticleCollection(Particles, s, props)
 end
 
 """
-    SimulationParticleCollection(snapshot::AbstractSnapshot, pairs::Pair{Symbol,AP}...) where {AP<:AbstractParticles}
+    SimulationParticleCollection(snapshot::AbstractSnapshot, [props,] pairs::Pair{Symbol,AP}...) where {AP<:AbstractParticles}
 
 Create a particle collection for the given `snapshot` from pairs of Symbols and particles.
 
@@ -106,10 +256,22 @@ julia> haskey(pc, :dm), haskey(pc, :gas)
 """
 function SimulationParticleCollection(
     snapshot::AS,
+    props::AbstractDict,
     pair::Pair{Symbol,AP},
     pairs::Pair{Symbol,AP}...,
 ) where {AP<:AbstractParticles,AS<:AbstractSnapshot}
-    SimulationParticleCollection{AS,AP}(snapshot, _particles_dict(AP, (pair, pairs...)))
+    SimulationParticleCollection{AS,AP}(
+        snapshot,
+        Dict{Symbol,Any}(props),
+        _particles_dict(AP, (pair, pairs...)),
+    )
+end
+function SimulationParticleCollection(
+    snapshot::AbstractSnapshot,
+    pair::Pair{Symbol,AP},
+    pairs::Pair{Symbol,AP}...,
+) where {AP<:AbstractParticles}
+    SimulationParticleCollection(snapshot, Dict{Symbol,Any}(), pair, pairs...)
 end
 
 # Returns the particles as a dictionary keyed by particle type, which has to be unique.
@@ -123,7 +285,7 @@ function _particles_dict(::Type{AP}, pairs) where {AP<:AbstractParticles}
 end
 
 """
-    SimulationParticleCollection(snapshot::AbstractSnapshot, p::Particles...)
+    SimulationParticleCollection(snapshot::AbstractSnapshot, [props,] p::Particles...)
 
 Create a particle collection for the given `snapshot` from multiple
 [`Particles`](@extref CosmoParticles.Particles).
@@ -144,14 +306,25 @@ julia> haskey(pc, :dm), haskey(pc, :gas)
 (true, true)
 ```
 """
-function SimulationParticleCollection(snapshot::AbstractSnapshot, p::Particles, ps::Particles...)
+function SimulationParticleCollection(
+    snapshot::AS,
+    props::AbstractDict,
+    p::Particles,
+    ps::Particles...,
+) where {AS<:AbstractSnapshot}
     particles = _particles_dict(Particles, (q.type => q for q in (p, ps...)))
-    return SimulationParticleCollection(snapshot, particles)
+    return SimulationParticleCollection{AS,Particles}(snapshot, Dict{Symbol,Any}(props), particles)
+end
+function SimulationParticleCollection(snapshot::AbstractSnapshot, p::Particles, ps::Particles...)
+    return SimulationParticleCollection(snapshot, Dict{Symbol,Any}(), p, ps...)
 end
 
 
-Base.copy(pc::SimulationParticleCollection) = SimulationParticleCollection(pc.snapshot, copy(pc.particles))
-Base.empty(pc::SimulationParticleCollection) = SimulationParticleCollection(pc.snapshot, empty(pc.particles))
+# `empty` keeps the properties, which describe the collection and its frame, so that filtered collections keep them.
+Base.copy(pc::SimulationParticleCollection) =
+    SimulationParticleCollection(pc.snapshot, copy(pc.props), copy(pc.particles))
+Base.empty(pc::SimulationParticleCollection) =
+    SimulationParticleCollection(pc.snapshot, copy(pc.props), empty(pc.particles))
 function Base.:(==)(pc1::SimulationParticleCollection, pc2::SimulationParticleCollection)
     return pc1.snapshot == pc2.snapshot && pc1.particles == pc2.particles
 end
@@ -162,7 +335,7 @@ function Base.propertynames(pc::SimulationParticleCollection, private::Bool=fals
     if private
         return [fieldnames(SimulationParticleCollection) |> collect; :all; keys(pc) |> collect]
     else
-        return [:snapshot; :all; keys(pc) |> collect]
+        return [:snapshot; :props; :all; keys(pc) |> collect]
     end
 end
 
@@ -216,7 +389,8 @@ A halo's particle collection belonging to a snapshot of a cosmological simulatio
 
 Individual properties of the halo can be saved in `props`. The reading routines
 will use `props` to save properties in simulation units. To get the values converted to units,
-[`read_prop`](@ref) should be used.
+[`read_prop`](@ref) should be used. The units and the frame of the particle positions are recorded in `props`
+under keys beginning with an underscore, see [`AbstractSimulationParticleCollection`](@ref).
 
 Two `Halo`s are equal ([`==`](@extref Base.:(==))) if they have the same snapshot, id and particles; `props` is not compared.
 
@@ -243,7 +417,8 @@ A subhalo's particle collection belonging to a snapshot of a cosmological simula
 
 Individual properties of the subhalo can be saved in `props`. The reading routines
 will use `props` to save properties in simulation units. To get the values converted to units,
-[`read_prop`](@ref) should be used.
+[`read_prop`](@ref) should be used. The units and the frame of the particle positions are recorded in `props`
+under keys beginning with an underscore, see [`AbstractSimulationParticleCollection`](@ref).
 
 Two `Subhalo`s are equal ([`==`](@extref Base.:(==))) if they have the same snapshot, id and particles; `props` is not compared.
 
@@ -365,7 +540,8 @@ for H in [:Halo, :Subhalo]
 
 
         Base.copy(halo::$H) = $H(halo.snapshot, halo.id, copy(halo.props), copy(halo.particles))
-        Base.empty(halo::$H) = $H(halo.snapshot, halo.id, empty(halo.props), empty(halo.particles))
+        # `empty` keeps the properties of the halo, so that filtered halos keep them.
+        Base.empty(halo::$H) = $H(halo.snapshot, halo.id, copy(halo.props), empty(halo.particles))
         function Base.:(==)(halo1::$H, halo2::$H)
             return halo1.snapshot == halo2.snapshot &&
                    halo1.id == halo2.id &&
@@ -404,9 +580,15 @@ Translates the particles periodically along the simulation box borders to minimi
 The particle positions are not shifted if the simulation box is not periodic. In both cases, the returned
 collection is a copy as returned by [`translate`](@extref CosmoParticles.translate).
 
+`centerpos` is given in the units of the particles. These are the units recorded in the collection (see
+[`get_units`](@ref CosmoReaderBase.get_units)), and otherwise the units given by the keyword arguments.
+
 # Keyword arguments
-- `units::Symbol=:physical`: the units the particles were read in with, `:sim`, `:physical`, or `:comoving`
-- `unitful::Bool=false`: whether the particles were read in with unitful units
+- `units::Symbol`: the units the particles were read in with, `:sim`, `:physical`, or `:comoving`. If the units
+  of the collection are recorded, `units` has to be the recorded value. Defaults to the recorded units, or to
+  `:physical` if no units are recorded.
+- `unitful::Bool`: whether the particles were read in with unitful units. Defaults to the recorded value, or to
+  `false` if no units are recorded.
 
 # Examples
 ```jldoctest
@@ -443,14 +625,14 @@ function CosmoParticles.translate_periodic(
     pc::AbstractSimulationParticleCollection,
     centerpos::AbstractVector{<:Number},
     posprop::Symbol=:pos;
-    units::Symbol=:physical,
-    unitful::Bool=false,
+    units::Union{Symbol,Nothing}=nothing,
+    unitful::Union{Bool,Nothing}=nothing,
 )
+    resolved = _resolve_units(pc, units, unitful)
     snapshot = get_snapshot(pc)
-    sim = get_simulation(snapshot)
-    isperiodic(sim) || return translate(pc, zero(centerpos), posprop)
+    isperiodic(get_simulation(snapshot)) || return translate(pc, zero(centerpos), posprop)
 
-    lengths = boxlengths(snapshot; units, unitful)
+    lengths = boxlengths(snapshot; resolved...)
     return translate_periodic(pc, centerpos, lengths, posprop)
 end
 
@@ -493,14 +675,14 @@ function CosmoParticles.translate_periodic!(
     pc::AbstractSimulationParticleCollection,
     centerpos::AbstractVector{<:Number},
     posprop::Symbol=:pos;
-    units::Symbol=:physical,
-    unitful::Bool=false,
+    units::Union{Symbol,Nothing}=nothing,
+    unitful::Union{Bool,Nothing}=nothing,
 )
+    resolved = _resolve_units(pc, units, unitful)
     snapshot = get_snapshot(pc)
-    sim = get_simulation(snapshot)
-    isperiodic(sim) || return pc
+    isperiodic(get_simulation(snapshot)) || return pc
 
-    lengths = boxlengths(snapshot; units, unitful)
+    lengths = boxlengths(snapshot; resolved...)
     return translate_periodic!(pc, centerpos, lengths, posprop)
 end
 
@@ -511,7 +693,9 @@ end
 Translates the specified property of the particles or collection to place `centerpos` at the origin.
 
 The particles are translated periodically to place them closest to `centerpos`.
-The particle positions are not shifted if the simulation box is not periodic.
+The particle positions are not shifted periodically if the simulation box is not periodic.
+The recorded frame of the positions (see [`AbstractSimulationParticleCollection`](@ref)) is updated, so its
+origin is at `centerpos`.
 
 For the possible keyword arguments, see [`translate_periodic`](@ref).
 
@@ -550,15 +734,15 @@ function CosmoParticles.translate_periodic_to_center(
     pc::AbstractSimulationParticleCollection,
     centerpos::AbstractVector{<:Number},
     posprop::Symbol=:pos;
-    units::Symbol=:physical,
-    unitful::Bool=false,
+    units::Union{Symbol,Nothing}=nothing,
+    unitful::Union{Bool,Nothing}=nothing,
 )
+    resolved = _resolve_units(pc, units, unitful)
     snapshot = get_snapshot(pc)
-    sim = get_simulation(snapshot)
-    isperiodic(sim) || return translate(pc, -centerpos, posprop)
-
-    lengths = boxlengths(snapshot; units, unitful)
-    return translate_periodic_to_center(pc, centerpos, lengths, posprop)
+    isperiodic(get_simulation(snapshot)) || return translate(pc, -centerpos, posprop)
+    lengths = boxlengths(snapshot; resolved...)
+    pcnew = translate_periodic_to_center(pc, centerpos, lengths, posprop)
+    return _translate_origin!(pcnew, -centerpos, posprop)
 end
 
 
@@ -600,13 +784,13 @@ function CosmoParticles.translate_periodic_to_center!(
     pc::AbstractSimulationParticleCollection,
     centerpos::AbstractVector{<:Number},
     posprop::Symbol=:pos;
-    units::Symbol=:physical,
-    unitful::Bool=false,
+    units::Union{Symbol,Nothing}=nothing,
+    unitful::Union{Bool,Nothing}=nothing,
 )
+    resolved = _resolve_units(pc, units, unitful)
     snapshot = get_snapshot(pc)
-    sim = get_simulation(snapshot)
-    isperiodic(sim) || return translate!(pc, -centerpos, posprop)
-
-    lengths = boxlengths(snapshot; units, unitful)
-    return translate_periodic_to_center!(pc, centerpos, lengths, posprop)
+    isperiodic(get_simulation(snapshot)) || return translate!(pc, -centerpos, posprop)
+    lengths = boxlengths(snapshot; resolved...)
+    translate_periodic_to_center!(pc, centerpos, lengths, posprop)
+    return _translate_origin!(pc, -centerpos, posprop)
 end
