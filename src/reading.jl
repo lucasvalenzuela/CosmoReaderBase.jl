@@ -743,7 +743,7 @@ julia> CosmoReaderBase.read_prop_simunits(Halo(snapshot, 1), :rvir)
 5.0
 ```
 """
-read_prop_simunits(halo::AbstractHalo, ::Symbol; kwargs...) =
+read_prop_simunits(halo::AbstractHalo, ::Symbol) =
     throw(ArgumentError("read_prop_simunits is not implemented for $(typeof(halo))"))
 
 function convert_halo_prop end

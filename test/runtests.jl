@@ -746,6 +746,8 @@ end
         @test read_prop(Halo(get_snapshot(mocksim(), 2), 1), :rvir) == 5.0
         h.props[:rvir] = 7.0
         @test read_prop(h, :rvir; units=:sim) == 7.0
+        # the reader's method takes no keyword arguments
+        @test_throws MethodError read_prop(Halo(s, 1), :mvir; verbose=true)
 
         @test get_subhalos(Halo(s, 1)) == [Subhalo(s, 1), Subhalo(s, 2)]
         @test get_halo(Subhalo(s, 2)) == Halo(s, 1)
