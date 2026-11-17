@@ -142,8 +142,8 @@ outside the defined volume. This is particularly relevant for simulations with a
 
 # Keyword arguments
 - `posprop=:pos`: name of the position property by which to filter the read-in particles
-- `shift_to_center=false`: if `true`, the particle positions are shifted such that `centerpos` becomes the
-  origin. Particles are shifted across the box borders if the box is periodic.
+- `shift_to_center=false`: if `true`, the particle positions are shifted such that the center of the cuboid
+  enclosing `geo` becomes the origin. Particles are shifted across the box borders if the box is periodic.
 
 For further possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
 
@@ -656,8 +656,8 @@ Particles are shifted across the box borders if the cuboid reaches across the bo
 
 # Keyword arguments
 For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref), and additionally:
-- `shift_to_center=false`: if `true`, the particle positions are shifted such that `centerpos` becomes the
-  origin. Particles are shifted across the box borders if the box is periodic.
+- `shift_to_center=false`: if `true`, the particle positions are shifted such that the center of the cuboid
+  becomes the origin. Particles are shifted across the box borders if the box is periodic.
 
 # Examples
 ```jldoctest
