@@ -512,7 +512,21 @@ function read_particles!(
     else
         _assert_frame_posprop(pc, posprop)
         _copy_particles!(halo, pc_halo, u, _origin(pc), posprop)
-        shift_to_center && translate!(halo, -_center_in_frame(halo, pc, u), posprop)
+        if any(p -> haskey(p, posprop), values(halo))
+            # the halo can lie across the border of the region that `pc` is wrapped to
+            centerpos = _center_in_frame(halo, pc, u)
+            if shift_to_center
+                translate_periodic_to_center!(halo, centerpos, posprop)
+            else
+                translate_periodic!(halo, centerpos, posprop)
+            end
+        elseif shift_to_center
+            throw(
+                ArgumentError(
+                    "shift_to_center=true requires the position property :$posprop, but no particle type has it",
+                ),
+            )
+        end
     end
     return halo
 end
@@ -550,6 +564,9 @@ function read_particles!(
     else
         _assert_frame_posprop(pc, posprop)
         centerpos = _center_in_frame(halo, pc, u)
+        # the sphere can reach across the border of the region that `pc` is wrapped to
+        isperiodic(get_simulation(get_snapshot(pc))) &&
+            (pc = translate_periodic(pc, centerpos, posprop; u...))
     end
 
     pc_halo = filter(pc, CosmoHypersphere(centerpos, r), posprop; affect=typeprops)

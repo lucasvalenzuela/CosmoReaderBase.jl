@@ -946,6 +946,22 @@ end
             @test !haskey(translate!(pcv, ones(3), :x).props, :_origin)
             @test !haskey(translate(pcv, zeros(3)).props, :_origin)
 
+            # halo 2 lies at the border of the region around [0, 2, 0] that the box is wrapped to
+            pcw = translate_periodic_to_center(pc, [0.0, 2.0, 0.0])
+            h = read_particles!(Halo(s, 2), pcw; shift_to_center=true)
+            @test h.dm.pos == [0.0; 2.0; 0.0;;]
+            @test h.gas.pos == [0.0; 0.0; 0.0;;]
+            @test read_particles!(Halo(s, 2), pcw).dm.pos == [100.0; 102.0; 100.0;;]
+            h = read_particles!(Halo(s, 2), pcw, nothing, :rvir; shift_to_center=true)
+            @test h.dm.id == [5]
+            @test h.dm.pos == [0.0; 2.0; 0.0;;]
+            @test read_particles!(Halo(s, 2), pcw, nothing, CosmoSphere(3.0)).dm.pos ==
+                  [100.0; 102.0; 100.0;;]
+            msg = "shift_to_center=true requires the position property :pos, but no particle type has it"
+            pcmass = read_particles(s, [:dm => [:id, :mass]], CosmoSphere(center, 10.0); shift_to_center=true)
+            @test read_particles!(Halo(s, 2), pcmass).dm.id == [5]
+            @test_throws msg read_particles!(Halo(s, 2), pcmass; shift_to_center=true)
+
             # the origin refers to one position property
             pcx = read_particles(s, typeprops, CosmoSphere(center, 10.0); shift_to_center=true)
             for p in values(pcx)
