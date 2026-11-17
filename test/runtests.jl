@@ -226,6 +226,19 @@ end
             @test collect(keys(Halo(s, 1, (types .=> ps)...))) == types
             @test collect(keys(Subhalo(s, 1, Dict{Symbol,Any}(), (types .=> ps)...))) == types
         end
+
+        @testset "Repeated particle types" begin
+            dm1, dm2 = Particles(:dm, :id => [1]), Particles(:dm, :id => [2])
+            msg = "the particle type :dm is given more than once"
+            @test_throws msg SimulationParticleCollection(s, dm1, dm2)
+            @test_throws msg SimulationParticleCollection(s, :dm => dm1, :dm => dm2)
+            for H in (Halo, Subhalo)
+                @test_throws msg H(s, 1, dm1, dm2)
+                @test_throws msg H(s, 1, :dm => dm1, :dm => dm2)
+                @test_throws msg H(s, 1, Dict{Symbol,Any}(), dm1, dm2)
+                @test_throws msg H(s, 1, Dict{Symbol,Any}(), :dm => dm1, :dm => dm2)
+            end
+        end
     end
 
     @testset "read_particles!" begin

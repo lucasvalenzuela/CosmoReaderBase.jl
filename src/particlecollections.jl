@@ -109,7 +109,17 @@ function SimulationParticleCollection(
     pair::Pair{Symbol,AP},
     pairs::Pair{Symbol,AP}...,
 ) where {AP<:AbstractParticles,AS<:AbstractSnapshot}
-    SimulationParticleCollection{AS,AP}(snapshot, OrderedDict{Symbol,AP}(pair, pairs...))
+    SimulationParticleCollection{AS,AP}(snapshot, _particles_dict(AP, (pair, pairs...)))
+end
+
+# Returns the particles as a dictionary keyed by particle type, which has to be unique.
+function _particles_dict(::Type{AP}, pairs) where {AP<:AbstractParticles}
+    particles = OrderedDict{Symbol,AP}()
+    for (type, p) in pairs
+        haskey(particles, type) && throw(ArgumentError("the particle type :$type is given more than once"))
+        particles[type] = p
+    end
+    return particles
 end
 
 """
@@ -135,10 +145,7 @@ julia> haskey(pc, :dm), haskey(pc, :gas)
 ```
 """
 function SimulationParticleCollection(snapshot::AbstractSnapshot, p::Particles, ps::Particles...)
-    particles = OrderedDict(p.type => p)
-    for particle in ps
-        particles[particle.type] = particle
-    end
+    particles = _particles_dict(Particles, (q.type => q for q in (p, ps...)))
     return SimulationParticleCollection(snapshot, particles)
 end
 
@@ -312,7 +319,7 @@ for H in [:Halo, :Subhalo]
             pair::Pair{Symbol,AP},
             pairs::Pair{Symbol,AP}...,
         ) where {AP<:AbstractParticles,AS<:AbstractSnapshot,T}
-            $H{AS,AP,T}(snapshot, id, props, OrderedDict{Symbol,AP}(pair, pairs...))
+            $H{AS,AP,T}(snapshot, id, props, _particles_dict(AP, (pair, pairs...)))
         end
         function $H(
             snapshot::AS,
@@ -349,10 +356,7 @@ for H in [:Halo, :Subhalo]
         ```
         """
         function $H(snapshot::AbstractSnapshot, id, props::Dict, p::Particles, ps::Particles...)
-            particles = OrderedDict(p.type => p)
-            for particle in ps
-                particles[particle.type] = particle
-            end
+            particles = _particles_dict(Particles, (q.type => q for q in (p, ps...)))
             return $H(snapshot, id, props, particles)
         end
         function $H(snapshot::AbstractSnapshot, id, p::Particles, ps::Particles...)
