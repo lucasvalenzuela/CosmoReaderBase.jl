@@ -589,6 +589,22 @@ end
         @test get_snapshotid(get_nearest_snapshot(cosmosim, 1.8)) == 1
         @test get_snapshotid(get_nearest_snapshot(cosmosim, 10.0)) == 1
         @test get_snapshotid(get_nearest_snapshot(cosmosim, 0.8; rev=true)) == 2
+        @test get_snapshotid(get_nearest_snapshot(cosmosim, -0.5)) == 3
+        @test get_snapshotid(get_nearest_snapshot(isosim; time=100.0)) == 3
+        # of two snapshots at the same distance, the earlier one is returned
+        @test get_snapshotid(get_nearest_snapshot(isosim; time=1.5)) == 1
+        @test get_snapshotid(get_nearest_snapshot(isosim; time=2.5, rev=true)) == 2
+
+        # the binary search evaluates the key for few elements
+        for n in (1, 2, 3, 100, 1000), x in (-5.0, 0.0, 1.3, n / 2 + 0.2, n - 0.6, n + 5.0)
+            calls = Ref(0)
+            key(i) = (calls[] += 1; float(i))
+            v = collect(1:n)
+            @test CRB._nearest_sorted(key, v, x) == argmin(i -> abs(i - x), v)
+            @test calls[] ≤ ceil(Int, log2(n)) + 2
+        end
+        @test CRB._nearest_sorted(identity, [1.0, 2.0, 4.0], 3.0) == 2.0
+        @test_throws "the simulation has no snapshots" CRB._nearest_sorted(identity, Float64[], 1.0)
         @test_throws MethodError get_nearest_snapshot(cosmosim, 0.8; foo=1)
         @test get_snapshotid(get_nearest_snapshot(cosmosim; time=ages[3] * u"Gyr")) == 3
         @test get_snapshotid(get_nearest_snapshot(cosmosim; time=ages[2] + 0.1, units=:sim)) == 2

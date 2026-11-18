@@ -174,8 +174,8 @@ function get_nearest_snapshot end
 Returns the nearest snapshot of the simulation to the redshift `z`.
 
 The default method returns the snapshot whose scale factor is nearest to that of `z`, and passes the keyword
-arguments on to [`snapshots`](@ref). Packages can implement this method for their simulation types, e.g., to
-avoid reading the redshifts of all snapshots.
+arguments on to [`snapshots`](@ref). It finds the snapshot with a binary search, which reads the redshifts of
+O(log(n)) of the n snapshots. Packages can implement this method for their simulation types.
 
 For the snapshot nearest to a simulation time, see
 [`get_nearest_snapshot(::AbstractCosmoSimulation; time)`](@ref get_nearest_snapshot(::AbstractCosmoSimulation)).
@@ -197,8 +197,7 @@ function get_nearest_snapshot(sim::AbstractCosmoSimulation, z::Real; kwargs...)
             "a non-cosmological simulation has no redshifts; use get_nearest_snapshot(sim; time) for the simulation time",
         ),
     )
-    a = 1 / (1 + z)
-    return argmin(s -> abs(1 / (1 + redshift(s)) - a), snapshots(sim; kwargs...))
+    return _nearest_snapshot(s -> 1 / (1 + redshift(s)), sim, 1 / (1 + z); kwargs...)
 end
 
 """
@@ -206,9 +205,15 @@ end
 
 Returns the snapshot of the simulation whose [`simulation_time`](@ref) is nearest to `time`.
 
+The default method passes the further keyword arguments on to [`snapshots`](@ref). It finds the snapshot with a
+binary search, which reads the times of O(log(n)) of the n snapshots. Packages can implement this method for
+their simulation types.
+
 A unitful `time` is compared to the unitful simulation times, and a `time` without units is compared to the
-simulation times in `units`. Further keyword arguments are passed on to [`snapshots`](@ref). Packages can
-implement this method for their simulation types, e.g., to avoid reading the times of all snapshots.
+simulation times in `units`.
+
+For the snapshot nearest to a redshift, see
+[`get_nearest_snapshot(::AbstractCosmoSimulation, ::Real)`](@ref).
 
 # Examples
 ```jldoctest; setup = :(sim = mocksim(; cosmological=false))
@@ -232,7 +237,35 @@ function get_nearest_snapshot(sim::AbstractCosmoSimulation; time::Number, units:
     assert_unit_type(units)
     units === :sim && _assert_not_unitful(time)
     unitful = time isa Quantity
-    return argmin(s -> abs(simulation_time(s; units, unitful) - time), snapshots(sim; kwargs...))
+    return _nearest_snapshot(s -> simulation_time(s; units, unitful), sim, time; kwargs...)
+end
+
+# Returns the snapshot whose `key` is nearest to `x`. `key` increases with time, such as the scale factor or the
+# simulation time, so a binary search over the snapshots in chronological order evaluates it only for
+# O(log(n)) of the n snapshots. The order of `snapshots` is fixed by `rev=false`, which does not change the result.
+_nearest_snapshot(key, sim::AbstractCosmoSimulation, x; kwargs...) =
+    _nearest_sorted(key, collect(snapshots(sim; kwargs..., rev=false)), x)
+
+# Returns the element of `v` whose `key` is nearest to `x`, where `key` increases along `v`. Of two elements at the
+# same distance, the earlier one is returned.
+function _nearest_sorted(key, v::AbstractVector, x)
+    isempty(v) && throw(ArgumentError("the simulation has no snapshots"))
+    cache = Dict{Int,Any}()
+    k(i) = get!(() -> key(v[i]), cache, i)
+
+    # first index whose key is not smaller than x, or the last index
+    lo, hi = firstindex(v), lastindex(v)
+    while lo < hi
+        mid = (lo + hi) ÷ 2
+        if k(mid) < x
+            lo = mid + 1
+        else
+            hi = mid
+        end
+    end
+
+    lo == firstindex(v) && return v[lo]
+    return abs(k(lo) - x) < abs(k(lo - 1) - x) ? v[lo] : v[lo - 1]
 end
 
 function get_first_snapshot end
