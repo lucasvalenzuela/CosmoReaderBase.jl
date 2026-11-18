@@ -79,6 +79,9 @@ simulation output to read. The default methods of `get_nearest_snapshot` pass th
 | [`next_snapshot(snapshot)`](@ref next_snapshot)             | reader-specific                     |                                      |
 | [`redshift(snapshot)`](@ref CosmoParticles.redshift)        |                                     | for cosmological simulations         |
 | [`simulation_time_isolated(snapshot)`](@ref simulation_time_isolated) | `units`, `unitful`        | for non-cosmological simulations     |
+| [`position_property(snapshot, T)`](@ref CosmoReaderBase.position_property) |                      | defaults to `:pos`                   |
+| [`id_property(snapshot, T)`](@ref CosmoReaderBase.id_property)  |                                     | defaults to `:id`                    |
+| [`property_identifiers(snapshot, prop, T)`](@ref CosmoReaderBase.property_identifiers) |          | defaults to `[prop]`; for positions and IDs with several identifiers |
 | [`get_simulation(snapshot)`](@ref get_simulation), [`get_snapshotid(snapshot)`](@ref get_snapshotid) | | if `sim` and `id` are not fields |
 
 ### Methods for particles

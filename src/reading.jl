@@ -109,16 +109,17 @@ function read_particles(
     shift_to_center::Bool=false,
     kwargs...,
 )
+    idprop = _resolve_idprop(snapshot, typeprops)
     pc = read_particles_in_cuboid(
         snapshot,
-        _add_prop(typeprops, :id),
+        _add_prop(typeprops, idprop),
         centerpos .- radius,
         centerpos .+ radius;
         shift_to_center,
         kwargs...,
     )
-    filter!(pc; ids)
-    _set_frame!(pc, shift_to_center ? collect(centerpos) : nothing, :pos)
+    filter!(pc; ids, idprop)
+    _set_frame!(pc, shift_to_center ? collect(centerpos) : nothing, _resolve_posprop(snapshot, typeprops))
     return pc
 end
 
@@ -144,7 +145,11 @@ If `exact` is `false` for a hyperrectangle (e.g., rectangle or cuboid) volume, t
 outside the defined volume. This is particularly relevant for simulations with a Peano-Hilbert indexing method.
 
 # Keyword arguments
-- `posprop=:pos`: name of the position property by which to filter the read-in particles
+- `posprop::Symbol`: identifier of the positions by which the particles are selected. It has to be one of the
+  identifiers of the position property of the reader (see
+  [`position_property`](@ref CosmoReaderBase.position_property) and
+  [`property_identifiers`](@ref CosmoReaderBase.property_identifiers)). Defaults to the identifier of the positions
+  requested in `typeprops`, and otherwise to the position property of the reader.
 - `shift_to_center=false`: if `true`, the particle positions are shifted such that the center of the cuboid
   enclosing `geo` becomes the origin. Particles are shifted across the box borders if the box is periodic.
 
@@ -173,10 +178,11 @@ function read_particles(
     snapshot::AbstractSnapshot,
     typeprops::AbstractVector{<:Union{Tuple,Pair}},
     geo::AbstractCosmoGeometry;
-    posprop=:pos,
+    posprop::Union{Symbol,Nothing}=nothing,
     shift_to_center=false,
     kwargs...,
 )
+    posprop = _resolve_posprop(snapshot, typeprops, posprop)
     lowerleft, upperright = CosmoParticles.geometry_enclosing_corners(geo)
     pc = read_particles_in_cuboid(
         snapshot,
@@ -198,15 +204,45 @@ end
 
 _cuboid_center(lowerleft, upperright) = @. 1 // 2 * (lowerleft + upperright)
 
+# Returns the identifier of the property `prop` of the particles that a read from the snapshot uses for all
+# particle types: `kwprop` if it is given, otherwise the identifier of `prop` requested in `typeprops`, and otherwise
+# `prop`. `kind` describes the property in error messages.
+function _resolve_identifier(snapshot::AbstractSnapshot, typeprops, prop::Symbol, kwprop, kind::String)
+    identifiers = property_identifiers(snapshot, prop)
+    requested = unique!(Symbol[p for (_, props) in typeprops for p in props if p in identifiers])
+    length(requested) ≤ 1 || throw(
+        ArgumentError(
+            "the particle types request the $kind under different identifiers " *
+            "($(join(repr.(requested), ", "))), but all particle types have to use the same one",
+        ),
+    )
+    isnothing(kwprop) && return isempty(requested) ? prop : only(requested)
+    kwprop in identifiers || throw(
+        ArgumentError("$(repr(kwprop)) is not an identifier of the $kind $(repr(prop)) of the snapshot"),
+    )
+    (isempty(requested) || only(requested) === kwprop) || throw(
+        ArgumentError(
+            "the $kind are requested as $(repr(only(requested))), but the identifier $(repr(kwprop)) is given",
+        ),
+    )
+    return kwprop
+end
+
+_resolve_posprop(snapshot::AbstractSnapshot, typeprops, posprop=nothing) =
+    _resolve_identifier(snapshot, typeprops, position_property(snapshot), posprop, "positions")
+_resolve_idprop(snapshot::AbstractSnapshot, typeprops) =
+    _resolve_identifier(snapshot, typeprops, id_property(snapshot), nothing, "IDs")
+
 function read_particles(
     snapshot::AbstractSnapshot,
     typeprops::AbstractVector{<:Union{Tuple,Pair}},
     geo::CosmoHyperrectangle;
-    posprop=:pos,
+    posprop::Union{Symbol,Nothing}=nothing,
     shift_to_center=false,
     exact=false,
     kwargs...,
 )
+    posprop = _resolve_posprop(snapshot, typeprops, posprop)
     lowerleft, upperright = CosmoParticles.geometry_enclosing_corners(geo)
     readprops = exact ? _add_prop(typeprops, posprop) : typeprops
     pc = read_particles_in_cuboid(snapshot, readprops, lowerleft, upperright; shift_to_center, kwargs...)
@@ -264,7 +300,18 @@ the particles of `halo` are still selected correctly from the translated `pc`.
   `pc` and have to match them.
 - `shift_to_center::Bool=false`: if `true`, the particle positions are shifted such that the center of the halo
   becomes the origin. Particles are shifted across the box borders if the box is periodic.
-- `posprop::Symbol=:pos`: name of the position property used to wrap, shift, and select the particles.
+- `posprop::Symbol`: name of the position property used to wrap, shift, and select the particles.
+  - When reading from the snapshot, it has to be one of the identifiers of the position property of the reader (see
+    [`position_property`](@ref CosmoReaderBase.position_property) and
+    [`property_identifiers`](@ref CosmoReaderBase.property_identifiers)). It defaults to the identifier of the
+    positions requested in `typeprops`, and otherwise to the position property of the reader. The particle IDs
+    are read under the identifier requested in `typeprops` in the same way.
+  - When reading from `pc`, it defaults to the position property recorded in `pc` (see
+    [`AbstractSimulationParticleCollection`](@ref)), otherwise to the identifier of the positions of the reader
+    that `pc` holds, and otherwise to the position property of the reader.
+- `idprop::Symbol`: name of the ID property by which the particles of `pc` are selected. Defaults to the identifier
+  of the IDs of the reader that `pc` holds (see [`id_property`](@ref CosmoReaderBase.id_property)), and otherwise
+  to the ID property of the reader.
 - `rscale::Real=1`: factor by which `minradius` is multiplied to determine the volume to read in. This is
   especially relevant for when `minradius` is a halo property.
 - `readall::Bool=false`: if `true`, all particles within the volume are returned instead of only the particles
@@ -278,11 +325,11 @@ Each method accepts the following keyword arguments:
 | Method                               | Keyword arguments                                                                       |
 |:-------------------------------------|:----------------------------------------------------------------------------------------|
 | `(halo, typeprops)`                  | `units`, `unitful`, `shift_to_center`, `posprop`, reader keywords                       |
-| `(halo, typeprops, minradius)`       | `units`, `unitful`, `shift_to_center`, `rscale`, `readall`, `sortalg`, reader keywords  |
+| `(halo, typeprops, minradius)`       | `units`, `unitful`, `shift_to_center`, `posprop`, `rscale`, `readall`, `sortalg`, reader keywords |
 | `(halo, typeprops, sphere)`          | `units`, `unitful`, `shift_to_center`, `posprop`, `readall`, `sortalg`, reader keywords |
-| `(halo, pc[, typeprops])`            | `units`, `unitful`, `shift_to_center`, `posprop`, `sortalg`                             |
-| `(halo, pc[, typeprops], minradius)` | `units`, `unitful`, `shift_to_center`, `posprop`, `rscale`, `readall`, `sortalg`        |
-| `(halo, pc, typeprops, sphere)`      | `units`, `unitful`, `shift_to_center`, `posprop`, `readall`, `sortalg`                  |
+| `(halo, pc[, typeprops])`            | `units`, `unitful`, `shift_to_center`, `posprop`, `idprop`, `sortalg`                   |
+| `(halo, pc[, typeprops], minradius)` | `units`, `unitful`, `shift_to_center`, `posprop`, `idprop`, `rscale`, `readall`, `sortalg` |
+| `(halo, pc, typeprops, sphere)`      | `units`, `unitful`, `shift_to_center`, `posprop`, `idprop`, `readall`, `sortalg`        |
 
 The reader keywords, such as `verbose` (see [`read_particles(::AbstractSnapshot)`](@ref)), are passed on to the
 reader's method for reading the particles from the snapshot: to
@@ -313,9 +360,10 @@ function read_particles!(
     shift_to_center::Bool=false,
     units::Symbol=:physical,
     unitful::Bool=false,
-    posprop::Symbol=:pos,
+    posprop::Union{Symbol,Nothing}=nothing,
     kwargs...,
 )
+    posprop = _resolve_posprop(get_snapshot(halo), typeprops, posprop)
     pc = read_particles(get_snapshot(halo), typeprops, read_particle_ids(halo); units, unitful, kwargs...)
     _copy_particles!(halo, pc, (; units, unitful), nothing, posprop)
     _translate_periodic_to_halo!(halo, posprop, shift_to_center)
@@ -347,7 +395,7 @@ function _translate_periodic_to_halo!(halo::AbstractHalo, posprop::Symbol, shift
         )
         return halo
     end
-    centerpos = read_prop(halo, :pos; get_units(halo)...)
+    centerpos = _halo_center(halo; get_units(halo)...)
     if shift_to_center
         translate_periodic_to_center!(halo, centerpos, posprop)
     else
@@ -358,6 +406,9 @@ end
 
 _get_val_or_halo_prop(val::Number, _, _, _) = val
 _get_val_or_halo_prop(prop::Symbol, halo, units, unitful) = read_prop(halo, prop; units, unitful)
+
+_halo_center(halo::AbstractHalo; kwargs...) =
+    read_prop(halo, position_property(get_snapshot(halo), typeof(halo)); kwargs...)
 
 
 # from simulation within radius
@@ -370,16 +421,20 @@ function read_particles!(
     unitful::Bool=false,
     readall::Bool=false,
     shift_to_center::Bool=false,
+    posprop::Union{Symbol,Nothing}=nothing,
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
     kwargs...,
 )
+    snapshot = get_snapshot(halo)
+    posprop = _resolve_posprop(snapshot, typeprops, posprop)
+    idprop = _resolve_idprop(snapshot, typeprops)
     radius isa Number && assert_pos_of_unit_type(radius, units, unitful)
 
-    centerpos = read_prop(halo, :pos; units, unitful)
+    centerpos = _halo_center(halo; units, unitful)
     r = rscale * _get_val_or_halo_prop(radius, halo, units, unitful)
     pc = read_particles_in_cuboid(
-        get_snapshot(halo),
-        _add_prop(typeprops, :id),
+        snapshot,
+        _add_prop(typeprops, idprop),
         centerpos .- r,
         centerpos .+ r;
         units,
@@ -390,10 +445,10 @@ function read_particles!(
 
     if !readall
         ids = sort!(read_particle_ids(halo); alg=sortalg)
-        filter!(pc; ids)
+        filter!(pc; ids, idprop)
     end
 
-    _copy_particles!(halo, pc, (; units, unitful), shift_to_center ? centerpos : nothing, :pos)
+    _copy_particles!(halo, pc, (; units, unitful), shift_to_center ? centerpos : nothing, posprop)
     return halo
 end
 
@@ -419,15 +474,16 @@ function read_particles!(
     units::Symbol=:physical,
     unitful::Bool=false,
     shift_to_center::Bool=false,
-    posprop::Symbol=:pos,
+    posprop::Union{Symbol,Nothing}=nothing,
     kwargs...,
 )
     _assert_centered_at_origin(sphere)
     _assert_no_rscale(kwargs)
+    posprop = _resolve_posprop(get_snapshot(halo), typeprops, posprop)
     readprops = _add_prop(typeprops, posprop)
-    read_particles!(halo, readprops, sphere.radius; units, unitful, shift_to_center, kwargs...)
+    read_particles!(halo, readprops, sphere.radius; units, unitful, shift_to_center, posprop, kwargs...)
     if !shift_to_center
-        centerpos = read_prop(halo, :pos; units, unitful)
+        centerpos = _halo_center(halo; units, unitful)
         sphere = translate(sphere, centerpos)
     end
     filter!(halo, sphere, posprop)
@@ -469,8 +525,8 @@ _in_unwrapped_box_frame(pc::AbstractParticleCollection) = !(pc isa AbstractHalo)
 # `pc` for coordinates of the box.
 function _center_in_frame(halo::AbstractHalo, pc::AbstractSimulationParticleCollection, u::NamedTuple)
     origin = _origin(pc)
-    reference = isnothing(origin) ? read_prop(pc, :pos; u...) : origin
-    Δ = read_prop(halo, :pos; u...) .- reference
+    reference = isnothing(origin) ? _halo_center(pc; u...) : origin
+    Δ = _halo_center(halo; u...) .- reference
     snapshot = get_snapshot(pc)
     if isperiodic(get_simulation(snapshot))
         lengths = boxlengths(snapshot; u...)
@@ -490,6 +546,13 @@ function _assert_frame_posprop(pc::AbstractParticleCollection, posprop::Symbol)
     return nothing
 end
 
+# Position and ID properties of a collection read from `snapshot`, see `_posprop` and `_present_identifier`.
+_collection_posprop(pc::AbstractSimulationParticleCollection, ::AbstractSnapshot) = _posprop(pc)
+_collection_posprop(pc::AbstractParticleCollection, snapshot::AbstractSnapshot) =
+    _present_identifier(pc, snapshot, position_property(snapshot), AbstractParticles, "positions")
+_collection_idprop(pc::AbstractParticleCollection, snapshot::AbstractSnapshot) =
+    _present_identifier(pc, snapshot, id_property(snapshot), AbstractParticles, "IDs")
+
 # from particle collection
 function read_particles!(
     halo::AbstractHalo,
@@ -498,13 +561,14 @@ function read_particles!(
     shift_to_center::Bool=false,
     units::Union{Symbol,Nothing}=nothing,
     unitful::Union{Bool,Nothing}=nothing,
-    posprop::Symbol=:pos,
+    posprop::Symbol=_collection_posprop(pc, get_snapshot(halo)),
+    idprop::Symbol=_collection_idprop(pc, get_snapshot(halo)),
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
     _assert_same_snapshot(halo, pc)
     u = _resolve_units(pc, units, unitful)
     ids = sort!(read_particle_ids(halo); alg=sortalg)
-    pc_halo = filter(pc; ids, affect=typeprops)
+    pc_halo = filter(pc; ids, idprop, affect=typeprops)
 
     if _in_unwrapped_box_frame(pc)
         _copy_particles!(halo, pc_halo, u, nothing, posprop)
@@ -541,7 +605,8 @@ function read_particles!(
     shift_to_center::Bool=false,
     units::Union{Symbol,Nothing}=nothing,
     unitful::Union{Bool,Nothing}=nothing,
-    posprop::Symbol=:pos,
+    posprop::Symbol=_collection_posprop(pc, get_snapshot(halo)),
+    idprop::Symbol=_collection_idprop(pc, get_snapshot(halo)),
     readall::Bool=false,
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
@@ -552,7 +617,7 @@ function read_particles!(
     r = rscale * _get_val_or_halo_prop(radius, halo, u.units, u.unitful)
 
     if _in_unwrapped_box_frame(pc)
-        centerpos = read_prop(halo, :pos; u...)
+        centerpos = _halo_center(halo; u...)
         snapshot = get_snapshot(pc)
         # for periodic boxes, wrap the particles around the halo center if the sphere reaches across the box border
         if isperiodic(get_simulation(snapshot))
@@ -573,7 +638,7 @@ function read_particles!(
 
     if !readall
         ids = sort!(read_particle_ids(halo); alg=sortalg)
-        filter!(pc_halo; ids)
+        filter!(pc_halo; ids, idprop)
     end
 
     _copy_particles!(halo, pc_halo, u, _origin(pc), posprop)
@@ -606,6 +671,108 @@ function read_particles!(
     read_particles!(halo, pc, nothing, radius; kwargs...)
 end
 
+"""
+    CosmoReaderBase.position_property(snapshot::AbstractSnapshot, T::Type=AbstractParticles) -> Symbol
+
+Returns the name of the property that holds the positions in the snapshot: of the particles for
+`T<:AbstractParticles`, and of the halos or subhalos for `T<:Halo` or `T<:Subhalo`.
+
+The reader selects particles within a volume by the position property of the particles (see
+[`read_particles_in_cuboid`](@ref CosmoReaderBase.read_particles_in_cuboid)). It is the default position property
+of [`read_particles`](@ref) with a volume, [`read_particles!`](@ref), and the periodic translations of
+[`SimulationParticleCollection`](@ref)s, such as [`translate_periodic`](@ref CosmoParticles.translate_periodic). The
+position property of halos and subhalos gives their centers, e.g., for [`read_particles!`](@ref).
+
+The default methods return `:pos`, and readers whose positions have another name implement this method.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> CosmoReaderBase.position_property(get_snapshot(sim, 2))
+:pos
+
+julia> CosmoReaderBase.position_property(get_snapshot(sim, 2), Halo)
+:pos
+```
+"""
+position_property(::AbstractSnapshot, ::Type{<:Union{AbstractParticles,AbstractHalo}}=AbstractParticles) =
+    :pos
+
+"""
+    CosmoReaderBase.id_property(snapshot::AbstractSnapshot, T::Type=AbstractParticles) -> Symbol
+
+Returns the name of the property that holds the IDs in the snapshot: of the particles for `T<:AbstractParticles`,
+and of the halos or subhalos for `T<:Halo` or `T<:Subhalo`.
+
+The ID property of the particles is the property by which [`read_particles!`](@ref) selects the particles of a halo.
+The ID property of the halos and subhalos is the property of [`Halos`](@ref) and [`Subhalos`](@ref) that indexing
+them uses to create a [`Halo`](@ref) or [`Subhalo`](@ref).
+
+The default methods return `:id`, and readers whose IDs have another name implement this method.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> CosmoReaderBase.id_property(get_snapshot(sim, 2))
+:id
+
+julia> CosmoReaderBase.id_property(get_snapshot(sim, 2), Subhalo)
+:id
+```
+"""
+id_property(::AbstractSnapshot, ::Type{<:Union{AbstractParticles,AbstractHalo}}=AbstractParticles) = :id
+
+"""
+    CosmoReaderBase.property_identifiers(snapshot::AbstractSnapshot, prop::Symbol, T::Type=AbstractParticles) -> Vector{Symbol}
+
+Returns all identifiers that refer to the same property as `prop` in the snapshot, including `prop`: of the
+particles for `T<:AbstractParticles`, and of the halos or subhalos for `T<:Halo` or `T<:Subhalo`.
+
+The identifiers of the position and ID properties (see [`position_property`](@ref CosmoReaderBase.position_property)
+and [`id_property`](@ref CosmoReaderBase.id_property)) determine under which name the positions and IDs are used:
+- [`read_particles`](@ref) with a volume and [`read_particles!`](@ref) from the snapshot select, wrap, and shift the
+  particles by the identifier of the positions requested in `typeprops`, and select them by the identifier of the
+  IDs requested in `typeprops`.
+- [`read_particles!`](@ref) from a particle collection, the periodic translations of
+  [`SimulationParticleCollection`](@ref)s, such as [`translate_periodic`](@ref CosmoParticles.translate_periodic),
+  and indexing [`Halos`](@ref) and [`Subhalos`](@ref) use the identifier of the positions or IDs that the
+  collection holds.
+
+The reader's [`read_particles_in_cuboid`](@ref CosmoReaderBase.read_particles_in_cuboid) therefore has to wrap and
+shift the positions under each identifier requested in `typeprops`.
+
+The default methods return `[prop]`. Readers whose position or ID properties have several identifiers implement
+this method for them, e.g., with [`ConfigManager.propertyidentifiers`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> CosmoReaderBase.property_identifiers(get_snapshot(sim, 2), :pos)
+2-element Vector{Symbol}:
+ :Coordinates
+ :pos
+
+julia> pc = read_particles(get_snapshot(sim, 2), [:gas => [:Coordinates]], CosmoSphere([50.0, 50.0, 50.0], 1.5));
+
+julia> pc.gas.Coordinates
+3×1 Matrix{Float64}:
+ 50.0
+ 51.0
+ 50.0
+```
+"""
+property_identifiers(
+    ::AbstractSnapshot,
+    prop::Symbol,
+    ::Type{<:Union{AbstractParticles,AbstractHalo}}=AbstractParticles,
+) = [prop]
+
 function read_particles_in_cuboid end
 
 """
@@ -614,6 +781,8 @@ function read_particles_in_cuboid end
 Returns the particles within the cuboid given by the lower left and upper right corner in a snapshot with the
 specified properties.
 Particles are shifted across the box borders if the cuboid reaches across the borders and the box is periodic.
+This applies to the positions under each of their identifiers requested in `typeprops` (see
+[`property_identifiers`](@ref CosmoReaderBase.property_identifiers)).
 
 # Keyword arguments
 For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref), and additionally:

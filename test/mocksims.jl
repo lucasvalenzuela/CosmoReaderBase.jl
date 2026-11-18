@@ -3,7 +3,10 @@ Minimal implementation of the CosmoReaderBase interface for the tests.
 
 `mocksim()` is a periodic cosmological box with three snapshots at the redshifts `REDSHIFTS`, halos,
 subhalos, and a merger tree; `mocksim(; cosmological=false)` is a non-cosmological simulation with the
-same data. Simulation units are `kpc/h` for lengths, `M⊙/h` for masses, and `km/s` for velocities, as in
+same data. The keyword arguments `posprop`, `idprop`, `halo_posprop`, and `halo_idprop` of `mocksim` rename the
+positions and IDs of the particles and of the halos and subhalos; renamed particle positions are mirrored at the box
+center. The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and
+subhalo IDs as `:HaloID`. Simulation units are `kpc/h` for lengths, `M⊙/h` for masses, and `km/s` for velocities, as in
 GADGET; comoving lengths are in `kpc`.
 """
 module MockSims
@@ -71,6 +74,10 @@ const SUBHALO_HALO = [1, 1, 2]
 struct MockConfig <: CRB.AbstractCosmoReaderConfig
     cosmological::Bool
     periodic::Bool
+    posprop::Symbol
+    idprop::Symbol
+    halo_posprop::Symbol
+    halo_idprop::Symbol
 end
 
 const MockSimulation = CosmoSimulation{MockConfig}
@@ -80,8 +87,37 @@ struct MockSnapshot{S<:MockSimulation} <: AbstractSnapshot{S}
     id::Int
 end
 
-mocksim(; cosmological::Bool=true, periodic::Bool=true) =
-    CosmoSimulation(MockConfig(cosmological, periodic), "path/to/simulation")
+mocksim(;
+    cosmological::Bool=true,
+    periodic::Bool=true,
+    posprop::Symbol=:pos,
+    idprop::Symbol=:id,
+    halo_posprop::Symbol=:pos,
+    halo_idprop::Symbol=:id,
+) = CosmoSimulation(
+    MockConfig(cosmological, periodic, posprop, idprop, halo_posprop, halo_idprop),
+    "path/to/simulation",
+)
+
+config(s::MockSnapshot) = s.sim.config
+
+# Name of `prop` in the data, where `posprop` and `idprop` are the names of `:pos` and `:id`. Returns `nothing` for
+# `:pos` and `:id` if they are renamed.
+function dataname(prop::Symbol, posprop::Symbol, idprop::Symbol)
+    prop === posprop && return :pos
+    prop === idprop && return :id
+    return prop in (:pos, :id) ? nothing : prop
+end
+function dataname(s::MockSnapshot, prop::Symbol)
+    prop === :Coordinates && return :pos
+    prop === :ParticleIDs && return :id
+    return dataname(prop, config(s).posprop, config(s).idprop)
+end
+halodataname(s::MockSnapshot, prop::Symbol) =
+    prop === :HaloID ? :id : dataname(prop, config(s).halo_posprop, config(s).halo_idprop)
+dataname(h::Union{AbstractHalo,CRB.AbstractHalos}, prop::Symbol) = halodataname(get_snapshot(h), prop)
+propname(s::MockSnapshot, name::Symbol) =
+    name === :pos ? config(s).posprop : name === :id ? config(s).idprop : name
 
 params(s::MockSnapshot) = SnapParams(H0, is_cosmological(get_simulation(s)) ? redshift(s) : 0.0)
 
@@ -135,16 +171,21 @@ function CRB.read_particles(
         data = PARTICLES[type]
         p = Particles(type)
         for prop in props
-            p[prop] = convert_prop(data[prop], prop, s; units, unitful)
+            name = dataname(s, prop)
+            val = name === :pos && config(s).posprop !== :pos ? BOX .- data[:pos] : data[name]
+            p[prop] = convert_prop(val, name, s; units, unitful)
         end
         setproperty!(pc, type, p)
     end
     return CRB.record_units!(pc, units, unitful)
 end
-CRB.read_particles(s::MockSnapshot; kwargs...) =
-    read_particles(s, [type => collect(keys(data)) for (type, data) in PARTICLES]; kwargs...)
+CRB.read_particles(s::MockSnapshot; kwargs...) = read_particles(
+    s,
+    [type => [propname(s, name) for name in keys(data)] for (type, data) in PARTICLES];
+    kwargs...,
+)
 CRB.read_particles(s::MockSnapshot, type::Symbol; kwargs...) =
-    read_particles(s, [type => collect(keys(PARTICLES[type]))]; kwargs...)
+    read_particles(s, [type => [propname(s, name) for name in keys(PARTICLES[type])]]; kwargs...)
 
 with_props(typeprops, props...) = [type => union(tprops, props) for (type, tprops) in typeprops]
 
@@ -154,7 +195,8 @@ function CRB.read_particles(
     ids::AbstractVector;
     kwargs...,
 )
-    return filter(read_particles(s, with_props(typeprops, :id); kwargs...); ids)
+    idprop = config(s).idprop
+    return filter(read_particles(s, with_props(typeprops, idprop); kwargs...); ids, idprop)
 end
 
 function CRB.read_particles_in_cuboid(
@@ -166,17 +208,35 @@ function CRB.read_particles_in_cuboid(
     unitful::Bool=false,
     shift_to_center::Bool=false,
 )
-    pc = read_particles(s, with_props(typeprops, :pos); units, unitful)
+    posprop = CRB.position_property(s)
+    pc = read_particles(s, with_props(typeprops, posprop); units, unitful)
     center = (lowerleft .+ upperright) ./ 2
     lengths = boxlengths(s; units, unitful)
-    translate_periodic!(pc, center, lengths, :pos)
-    filter!(pc, CosmoCuboid(lowerleft, upperright))
-    shift_to_center && translate!(pc, -center)
+    # the positions under each requested identifier are wrapped and shifted
+    positions() =
+        [(p, prop) for p in values(pc) for prop in CRB.property_identifiers(s, posprop) if haskey(p, prop)]
+    foreach(((p, prop),) -> translate_periodic!(p, center, lengths, prop), positions())
+    filter!(pc, CosmoCuboid(lowerleft, upperright), posprop)
+    shift_to_center && foreach(((p, prop),) -> translate!(p, -center, prop), positions())
     for (type, props) in typeprops
-        :pos in props || delete!(pc[type], :pos)
+        posprop in props || delete!(pc[type], posprop)
     end
     return pc
 end
+
+CRB.position_property(s::MockSnapshot, ::Type{<:AbstractParticles}) = config(s).posprop
+CRB.position_property(s::MockSnapshot, ::Type{<:AbstractHalo}) = config(s).halo_posprop
+CRB.id_property(s::MockSnapshot, ::Type{<:AbstractParticles}) = config(s).idprop
+CRB.id_property(s::MockSnapshot, ::Type{<:AbstractHalo}) = config(s).halo_idprop
+
+function CRB.property_identifiers(s::MockSnapshot, prop::Symbol, ::Type{<:AbstractParticles})
+    c = config(s)
+    prop in (c.posprop, :Coordinates) && return sort!([c.posprop, :Coordinates])
+    prop in (c.idprop, :ParticleIDs) && return sort!([c.idprop, :ParticleIDs])
+    return [prop]
+end
+CRB.property_identifiers(s::MockSnapshot, prop::Symbol, ::Type{<:AbstractHalo}) =
+    prop in (config(s).halo_idprop, :HaloID) ? sort!([config(s).halo_idprop, :HaloID]) : [prop]
 
 # halos and subhalos
 CRB.read_particle_ids(h::Halo{<:MockSnapshot}) = copy(HALO_PARTICLE_IDS[h.id])
@@ -186,12 +246,12 @@ CRB.read_particle_ids(h::Subhalo{<:MockSnapshot}) =
 halodata(::Halo) = HALOS
 halodata(::Subhalo) = SUBHALOS
 function CRB.read_prop_simunits(h::AbstractHalo{<:MockSnapshot}, prop::Symbol)
-    val = halodata(h)[prop]
+    val = halodata(h)[dataname(h, prop)]
     return val isa AbstractMatrix ? val[:, h.id] : val[h.id]
 end
-CRB.has_prop(h::AbstractHalo{<:MockSnapshot}, prop::Symbol) = haskey(halodata(h), prop)
+CRB.has_prop(h::AbstractHalo{<:MockSnapshot}, prop::Symbol) = haskey(halodata(h), dataname(h, prop))
 CRB.convert_halo_prop(val, prop::Symbol, h::AbstractHalo{<:MockSnapshot}; kwargs...) =
-    convert_prop(val, prop, get_snapshot(h); kwargs...)
+    convert_prop(val, dataname(h, prop), get_snapshot(h); kwargs...)
 
 CRB.get_subhalos(h::Halo{<:MockSnapshot}) = [Subhalo(h.snapshot, id) for id in HALO_SUBHALOS[h.id]]
 CRB.get_halo(s::Subhalo{<:MockSnapshot}) = Halo(s.snapshot, SUBHALO_HALO[s.id])
@@ -204,9 +264,15 @@ columns(a::AbstractMatrix, ids) = a[:, ids]
 columns(a::AbstractVector, ids) = a[ids]
 
 function readhalos(H, data, s::MockSnapshot, props, ids; kwargs...)
-    converted =
-        (prop => convert_prop(columns(data[prop], ids), prop, s; kwargs...) for prop in props if prop !== :id)
-    return H(s, :id => collect(ids), converted...)
+    names = Dict(prop => halodataname(s, prop) for prop in props)
+    converted = (
+        prop => convert_prop(columns(data[names[prop]], ids), names[prop], s; kwargs...) for
+        prop in props if names[prop] !== :id
+    )
+    # the IDs are held under the requested identifiers
+    idprops = [prop for prop in props if names[prop] === :id]
+    isempty(idprops) && push!(idprops, config(s).halo_idprop)
+    return H(s, (prop => collect(ids) for prop in idprops)..., converted...)
 end
 CRB.read_halos(
     s::MockSnapshot,

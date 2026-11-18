@@ -384,8 +384,12 @@ end
                 @test lastindex(h) == 2
                 @test length(H(s)) == 0
                 @test collect(H(s)) == T[]
-                @test_throws "creating a $T requires the property :id" h[1]
-                @test_throws "creating a $T requires the property :id" collect(h)
+                @test_throws "creating a $T requires one of the properties :HaloID, :id" h[1]
+                @test_throws "creating a $T requires one of the properties :HaloID, :id" collect(h)
+                @test_throws "creating a $T requires the property :id" H(
+                    BareSnapshot(baresim(), 1),
+                    :mvir => [1.0],
+                )[1]
 
                 h.id = [3, 4]
                 @test firstindex(h) == 1
@@ -849,6 +853,179 @@ end
             @test sh.dm.x == [0.0; 0.0; 0.0;;]
         end
 
+        @testset "Position property of the reader" begin
+            # the positions of this reader are `:x`, the positions mirrored at the box center
+            sx = get_snapshot(mocksim(; posprop=:x), 3)
+            @test CRB.position_property(s) === :pos
+            @test CRB.position_property(sx) === :x
+            msg = ":pos is not an identifier of the positions :x of the snapshot"
+
+            sphere = CosmoSphere([100.0, 95.0, 100.0], 3.0)
+            @test read_particles(sx, [:dm => [:id, :x]], sphere).dm.id == [5]
+            @test read_particles(s, [:dm => [:id]], sphere).dm.id == Int[]
+            pcsel = read_particles(sx, [:dm => [:id]], sphere; shift_to_center=true)
+            @test pcsel.dm.id == [5]
+            @test collect(keys(pcsel.dm)) == [:id]
+            @test pcsel.props[:_posprop] === :x
+            cuboid = CosmoCuboid([97.0, 93.0, 97.0], [103.0, 97.0, 103.0])
+            @test read_particles(sx, [:dm => [:x]], cuboid).dm.x == [100.0; 96.0; 100.0;;]
+            @test_throws msg read_particles(sx, [:dm => [:id]], sphere; posprop=:pos)
+            @test_throws msg read_particles(sx, [:dm => [:id]], cuboid; posprop=:pos)
+            pcsel = read_particles(sx, [:dm => [:x]], [5], [100.0, 95.0, 100.0], 3.0; shift_to_center=true)
+            @test pcsel.dm.x == [0.0; 1.0; 0.0;;]
+            @test pcsel.props[:_posprop] === :x
+
+            # from the snapshot
+            typepropsx = [:dm => [:id, :x], :gas => [:id, :x]]
+            h = read_particles!(Halo(sx, 2), typepropsx; shift_to_center=true)
+            @test h.dm.x == [0.0; -6.0; 0.0;;]
+            @test h.gas.x == [0.0; -4.0; 0.0;;]
+            @test h.props[:_posprop] === :x
+            h = read_particles!(Halo(sx, 2), typepropsx, 5.0; readall=true, shift_to_center=true)
+            @test h.dm.id == [4]
+            @test h.gas.id == [8]
+            @test h.dm.x == [0.0; -2.0; 0.0;;]
+            @test h.props[:_posprop] === :x
+            @test h.props[:_origin] == [100.0, 102.0, 100.0]
+            @test read_particles!(Halo(s, 2), typeprops, 5.0; readall=true).dm.id == [4, 5]
+            h = read_particles!(Halo(sx, 2), [:dm => [:id]], CosmoSphere(3.0); readall=true)
+            @test h.dm.id == [4]
+            @test collect(keys(h.dm)) == [:id]
+            @test read_particles!(Halo(s, 2), [:dm => [:id]], CosmoSphere(3.0); readall=true).dm.id == [4, 5]
+            @test_throws msg read_particles!(Halo(sx, 2), typepropsx; posprop=:pos)
+            @test_throws msg read_particles!(Halo(sx, 2), typepropsx, 5.0; posprop=:pos)
+            @test_throws msg read_particles!(Halo(sx, 2), typepropsx, CosmoSphere(3.0); posprop=:pos)
+
+            # from a collection
+            pcx = read_particles(sx, typepropsx)
+            @test translate_periodic(pcx, [10.0, 100.0, 100.0]).dm.x[1, :] ==
+                  [-4.0, 2.0, -6.0, 100.0, 100.0, 40.0]
+            @test read_particles!(Halo(sx, 2), pcx; shift_to_center=true).dm.x == [0.0; -6.0; 0.0;;]
+            @test read_particles!(Halo(sx, 2), pcx, nothing, 5.0; readall=true).dm.id == [4]
+        end
+
+        @testset "ID properties and halo positions of the reader" begin
+            # the particle IDs of this reader are `:pid`, the halo IDs `:hid`, and the halo positions `:center`
+            sr = get_snapshot(mocksim(; idprop=:pid, halo_posprop=:center, halo_idprop=:hid), 3)
+            @test CRB.id_property(s) === :id
+            @test CRB.id_property(sr) === :pid
+            @test CRB.id_property(sr, Halo) === :hid
+            @test CRB.id_property(sr, Subhalo) === :hid
+            @test CRB.position_property(sr) === :pos
+            @test CRB.position_property(sr, Subhalo) === :center
+            @test_throws MethodError CRB.position_property(sr, Int)
+            @test_throws MethodError CRB.id_property(sr, Int)
+
+            # from the snapshot
+            typepropsr = [:dm => [:pid, :pos], :gas => [:pid, :pos]]
+            h = read_particles!(Halo(sr, 1), typepropsr; shift_to_center=true)
+            @test h.dm.pid == [1, 2]
+            @test h.dm.pos == read_particles!(Halo(s, 1), typeprops; shift_to_center=true).dm.pos
+            h = read_particles!(Halo(sr, 1), typepropsr, :rvir; shift_to_center=true)
+            @test h.dm.pid == [1, 2]
+            @test h.gas.pid == [7]
+            @test h.dm.pos == read_particles!(Halo(s, 1), typeprops, :rvir; shift_to_center=true).dm.pos
+            @test read_particles!(Halo(sr, 1), [:dm => [:pid]], CosmoSphere(3.0)).dm.pid ==
+                  read_particles!(Halo(s, 1), [:dm => [:id]], CosmoSphere(3.0)).dm.id
+            @test read_particles(sr, [:dm => [:pos]], [2, 4], [2.0, 100.0, 100.0], 5.0).dm.pid == [2]
+
+            # from a collection
+            pcr = read_particles(sr)
+            @test read_particles!(Halo(sr, 1), pcr).dm.pid == [1, 2]
+            @test read_particles!(Halo(sr, 1), pcr, nothing, :rvir).dm.pid == [1, 2]
+            @test read_particles!(Halo(sr, 1), pcr, nothing, :rvir; readall=true).dm.pid == [1, 2, 3]
+            @test read_particles!(Subhalo(sr, 2), read_particles!(Halo(sr, 1), pcr)).dm.pid == [2]
+            pcmyid = deepcopy(pc)
+            for p in values(pcmyid)
+                p.myid = p.id
+                delete!(p, :id)
+            end
+            @test read_particles!(Halo(s, 1), pcmyid; idprop=:myid).dm.myid == [1, 2]
+            @test read_particles!(Halo(s, 1), pcmyid, nothing, :rvir; idprop=:myid).dm.myid == [1, 2]
+
+            # halo collections are indexed by the halo ID property
+            @test read_prop(Halo(sr, 2), :center) == read_prop(Halo(s, 2), :pos)
+            halos = read_halos(sr, [:mvir])
+            @test halos.hid == [1, 2, 3]
+            @test halos[2] == Halo(sr, 2)
+            @test only(read_subhalos(sr, [:center], [2])) == Subhalo(sr, 2)
+            @test_throws "creating a Halo requires one of the properties :HaloID, :hid" Halos(sr, :id => [1])[1]
+        end
+
+        @testset "Identifiers of the position and ID properties" begin
+            # the particle positions and IDs of the mock can also be read as `:Coordinates` and `:ParticleIDs`, and the
+            # halo IDs as `:HaloID`
+            @test CRB.property_identifiers(s, :pos) == [:Coordinates, :pos]
+            @test CRB.property_identifiers(s, :ParticleIDs) == [:ParticleIDs, :id]
+            @test CRB.property_identifiers(s, :mass) == [:mass]
+            @test CRB.property_identifiers(s, :id, Halo) == [:HaloID, :id]
+            @test CRB.property_identifiers(BareSnapshot(baresim(), 1), :pos) == [:pos]
+            @test_throws MethodError CRB.property_identifiers(s, :pos, Int)
+            typepropsc = [:dm => [:ParticleIDs, :Coordinates], :gas => [:ParticleIDs, :Coordinates]]
+
+            # from the snapshot
+            sphere = CosmoSphere([100.0, 103.0, 100.0], 3.0)
+            pcsel = read_particles(s, typepropsc, sphere; shift_to_center=true)
+            @test pcsel.dm.Coordinates == read_particles(s, typeprops, sphere; shift_to_center=true).dm.pos
+            @test collect(keys(pcsel.dm)) == [:ParticleIDs, :Coordinates]
+            @test pcsel.props[:_posprop] === :Coordinates
+            pcsel = read_particles(s, [:dm => [:mass]], sphere; posprop=:Coordinates)
+            @test collect(keys(pcsel.dm)) == [:mass]
+            @test length(pcsel.dm.mass) == 2
+            @test_throws "the particle types request the positions under different identifiers (:pos, :Coordinates)" read_particles(
+                s,
+                [:dm => [:pos], :gas => [:Coordinates]],
+                sphere,
+            )
+            @test_throws "the positions are requested as :Coordinates, but the identifier :pos is given" read_particles(
+                s,
+                typepropsc,
+                sphere;
+                posprop=:pos,
+            )
+            pcsel = read_particles(s, typepropsc, [4, 5, 8], [100.0, 102.0, 100.0], 5.0; shift_to_center=true)
+            @test pcsel.dm.ParticleIDs == [4, 5]
+            @test pcsel.dm.Coordinates == [0.0 0.0; -2.0 2.0; 0.0 0.0]
+            @test collect(keys(pcsel.dm)) == [:ParticleIDs, :Coordinates]
+            @test pcsel.props[:_posprop] === :Coordinates
+            for args in ((), (:rvir,), (CosmoSphere(3.0),))
+                h = read_particles!(Halo(s, 1), typepropsc, args...; shift_to_center=true)
+                href = read_particles!(Halo(s, 1), typeprops, args...; shift_to_center=true)
+                @test h.dm.Coordinates == href.dm.pos
+                @test h.dm.ParticleIDs == href.dm.id
+                @test h.props[:_posprop] === :Coordinates
+            end
+            @test collect(keys(read_particles!(Halo(s, 1), [:dm => [:ParticleIDs]], :rvir).dm)) ==
+                  [:ParticleIDs]
+
+            # from a collection
+            pcc = read_particles(s, typepropsc)
+            centerpos = [10.0, 100.0, 100.0]
+            @test translate_periodic(pcc, centerpos).dm.Coordinates ==
+                  translate_periodic(pc, centerpos).dm.pos
+            @test read_particles!(Halo(s, 1), pcc; shift_to_center=true).dm.Coordinates ==
+                  read_particles!(Halo(s, 1), pc; shift_to_center=true).dm.pos
+            @test read_particles!(Halo(s, 1), pcc, nothing, :rvir).dm.ParticleIDs == [1, 2]
+            translate!(pcc, [1.0, 0.0, 0.0], :Coordinates)
+            @test pcc.props[:_posprop] === :Coordinates
+            @test pcc.props[:_origin] == [-1.0, 0.0, 0.0]
+            pcboth = read_particles(s, [:dm => [:id, :pos, :Coordinates]])
+            @test_throws "the collection holds the positions under several identifiers (:Coordinates, :pos)" read_particles!(
+                Halo(s, 1),
+                pcboth,
+            )
+            @test read_particles!(Halo(s, 1), pcboth; posprop=:pos).dm.id == [1, 2]
+
+            # halo collections are indexed by the identifier of the halo IDs they hold
+            @test Halos(s, :HaloID => [2, 3])[1] == Halo(s, 2)
+            @test read_halos(s, [:HaloID, :mvir])[2] == Halo(s, 2)
+            @test_throws "the collection holds the IDs under several identifiers (:HaloID, :id)" Halos(
+                s,
+                :id => [1],
+                :HaloID => [1],
+            )[1]
+        end
+
         @testset "Recorded units" begin
             @test CRB.get_units(pc) == (units=:physical, unitful=false)
             @test CRB.get_units(read_particles(s; units=:sim, unitful=true)) == (units=:sim, unitful=false)
@@ -1167,6 +1344,14 @@ end
             subhaloprops=[:msub],
         )
         CRB.test_interface(mocksim(; cosmological=false, periodic=false); snapid=1, typeprops=[:dm => [:id]])
+        CRB.test_interface(
+            mocksim(; posprop=:x, idprop=:pid, halo_posprop=:center, halo_idprop=:hid);
+            snapid=3,
+            typeprops=[:dm => [:mass]],
+            haloid=1,
+            subhaloid=1,
+            haloprops=[:mvir],
+        )
 
         # failures are reported by the test set
         ts = @testset CollectingTestSet "bare" begin

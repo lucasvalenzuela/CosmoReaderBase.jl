@@ -9,7 +9,9 @@ units the particles were read in with (see [`get_units`](@ref CosmoReaderBase.ge
 positions:
 - `props[:_origin]`: the position, in the units of the particles, that the positions are relative to, or
   `nothing` if they are coordinates of the simulation box
-- `props[:_posprop]`: the position property that `props[:_origin]` refers to, `:pos` if not recorded
+- `props[:_posprop]`: the position property that `props[:_origin]` refers to. If it is not recorded, the position
+  property is the identifier of the positions of the reader that the collection holds (see
+  [`property_identifiers`](@ref CosmoReaderBase.property_identifiers)).
 
 Translating the position property with [`translate`](@extref CosmoParticles.translate),
 [`translate_periodic_to_center`](@ref CosmoParticles.translate_periodic_to_center), or their in-place versions
@@ -131,8 +133,29 @@ _recorded_units(::AbstractParticleCollection) = nothing
 _origin(pc::AbstractSimulationParticleCollection) = get(pc.props, :_origin, nothing)
 _origin(::AbstractParticleCollection) = nothing
 
-# Returns the position property that the origin of `pc` refers to.
-_posprop(pc::AbstractSimulationParticleCollection) = get(pc.props, :_posprop, :pos)
+# Returns the position property of `pc`: the recorded one, and otherwise the identifier of the positions of the
+# snapshot that `pc` holds.
+function _posprop(pc::AbstractSimulationParticleCollection)
+    haskey(pc.props, :_posprop) && return pc.props[:_posprop]
+    snapshot = get_snapshot(pc)
+    return _present_identifier(pc, snapshot, position_property(snapshot), AbstractParticles, "positions")
+end
+
+# Returns the identifier of the property `prop` of type `T` that `c` holds, or `prop` if it holds none of them.
+# `kind` describes the property in error messages.
+function _present_identifier(c, snapshot::AbstractSnapshot, prop::Symbol, T::Type, kind::String)
+    present = filter(p -> _holds(c, p), property_identifiers(snapshot, prop, T))
+    length(present) ≤ 1 || throw(
+        ArgumentError(
+            "the collection holds the $kind under several identifiers ($(join(repr.(present), ", "))), " *
+            "so the one to use has to be given",
+        ),
+    )
+    return isempty(present) ? prop : only(present)
+end
+
+_holds(pc::AbstractParticleCollection, prop::Symbol) = any(p -> haskey(p, prop), values(pc))
+_holds(p::AbstractParticles, prop::Symbol) = haskey(p, prop)
 
 # Records the frame of the positions of `pc`.
 function _set_frame!(pc::AbstractSimulationParticleCollection, origin, posprop::Symbol)
@@ -144,7 +167,14 @@ end
 # Records that the property `prop` of `pc` has been translated by `Δx`, which moves the origin of the frame if
 # `prop` is the position property of the frame.
 function _translate_origin!(pc::AbstractSimulationParticleCollection, Δx, prop::Symbol)
-    (prop === _posprop(pc) && !all(iszero, Δx)) || return pc
+    all(iszero, Δx) && return pc
+    if haskey(pc.props, :_posprop)
+        prop === pc.props[:_posprop] || return pc
+    else
+        snapshot = get_snapshot(pc)
+        prop in property_identifiers(snapshot, position_property(snapshot)) || return pc
+        pc.props[:_posprop] = prop
+    end
     origin = _origin(pc)
     pc.props[:_origin] = isnothing(origin) ? -Δx : origin .- Δx
     return pc
@@ -573,7 +603,7 @@ end
 
 
 """
-    CosmoParticles.translate_periodic(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}, posprop::Symbol=:pos)
+    CosmoParticles.translate_periodic(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}[, posprop::Symbol])
 
 Translates the particles periodically along the simulation box borders to minimize the distances to `centerpos`.
 
@@ -582,6 +612,10 @@ collection is a copy as returned by [`translate`](@extref CosmoParticles.transla
 
 `centerpos` is given in the units of the particles. These are the units recorded in the collection (see
 [`get_units`](@ref CosmoReaderBase.get_units)), and otherwise the units given by the keyword arguments.
+
+The position property `posprop` defaults to the one recorded in the collection (see
+[`AbstractSimulationParticleCollection`](@ref)), and otherwise to the identifier of the positions of the reader that
+the collection holds (see [`property_identifiers`](@ref CosmoReaderBase.property_identifiers)).
 
 # Keyword arguments
 - `units::Symbol`: the units the particles were read in with, `:sim`, `:physical`, or `:comoving`. If the units
@@ -624,7 +658,7 @@ julia> translate_periodic(pc, [10.0, 100.0, 100.0]).dm.pos
 function CosmoParticles.translate_periodic(
     pc::AbstractSimulationParticleCollection,
     centerpos::AbstractVector{<:Number},
-    posprop::Symbol=:pos;
+    posprop::Symbol=_posprop(pc);
     units::Union{Symbol,Nothing}=nothing,
     unitful::Union{Bool,Nothing}=nothing,
 )
@@ -638,11 +672,11 @@ end
 
 
 """
-    CosmoParticles.translate_periodic!(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}, posprop::Symbol=:pos)
+    CosmoParticles.translate_periodic!(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}[, posprop::Symbol])
 
 In-place version of [`translate_periodic`](@ref).
 
-For the possible keyword arguments, see [`translate_periodic`](@ref).
+For the default of `posprop` and the possible keyword arguments, see [`translate_periodic`](@ref).
 
 # Examples
 ```jldoctest
@@ -674,7 +708,7 @@ julia> pc.dm.pos
 function CosmoParticles.translate_periodic!(
     pc::AbstractSimulationParticleCollection,
     centerpos::AbstractVector{<:Number},
-    posprop::Symbol=:pos;
+    posprop::Symbol=_posprop(pc);
     units::Union{Symbol,Nothing}=nothing,
     unitful::Union{Bool,Nothing}=nothing,
 )
@@ -688,7 +722,7 @@ end
 
 
 """
-    CosmoParticles.translate_periodic_to_center(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}, posprop::Symbol=:pos)
+    CosmoParticles.translate_periodic_to_center(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}[, posprop::Symbol])
 
 Translates the specified property of the particles or collection to place `centerpos` at the origin.
 
@@ -697,7 +731,7 @@ The particle positions are not shifted periodically if the simulation box is not
 The recorded frame of the positions (see [`AbstractSimulationParticleCollection`](@ref)) is updated, so its
 origin is at `centerpos`.
 
-For the possible keyword arguments, see [`translate_periodic`](@ref).
+For the default of `posprop` and the possible keyword arguments, see [`translate_periodic`](@ref).
 
 # Examples
 ```jldoctest
@@ -733,7 +767,7 @@ julia> translate_periodic_to_center(pc, [10.0, 100.0, 100.0]).dm.pos
 function CosmoParticles.translate_periodic_to_center(
     pc::AbstractSimulationParticleCollection,
     centerpos::AbstractVector{<:Number},
-    posprop::Symbol=:pos;
+    posprop::Symbol=_posprop(pc);
     units::Union{Symbol,Nothing}=nothing,
     unitful::Union{Bool,Nothing}=nothing,
 )
@@ -747,11 +781,11 @@ end
 
 
 """
-    CosmoParticles.translate_periodic_to_center!(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}, posprop::Symbol=:pos)
+    CosmoParticles.translate_periodic_to_center!(pc::AbstractSimulationParticleCollection, centerpos::AbstractVector{<:Number}[, posprop::Symbol])
 
 In-place version of [`translate_periodic_to_center`](@ref).
 
-For the possible keyword arguments, see [`translate_periodic`](@ref).
+For the default of `posprop` and the possible keyword arguments, see [`translate_periodic`](@ref).
 
 # Examples
 ```jldoctest
@@ -783,7 +817,7 @@ julia> pc.dm.pos
 function CosmoParticles.translate_periodic_to_center!(
     pc::AbstractSimulationParticleCollection,
     centerpos::AbstractVector{<:Number},
-    posprop::Symbol=:pos;
+    posprop::Symbol=_posprop(pc);
     units::Union{Symbol,Nothing}=nothing,
     unitful::Union{Bool,Nothing}=nothing,
 )

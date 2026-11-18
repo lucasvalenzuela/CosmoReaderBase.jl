@@ -26,6 +26,7 @@ ConfigManager.getindex(::ConfigManager.PropertyConfig, ::Symbol)
 ConfigManager.get(::ConfigManager.PropertyConfig, ::Symbol, _)
 ConfigManager.haskey(::ConfigManager.PropertyConfig, ::Symbol)
 ConfigManager.propertyidentifier
+ConfigManager.propertyidentifiers
 ConfigManager.hasname(::ConfigManager.PropertyConfig, _)
 ConfigManager.properties
 ```

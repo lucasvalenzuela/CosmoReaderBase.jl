@@ -27,6 +27,7 @@ export PropertyConfig,
     set_units!,
     set_rownames!,
     propertyidentifier,
+    propertyidentifiers,
     hasname,
     particleidentifier,
     particleindex,
@@ -488,6 +489,30 @@ function propertyidentifier(c::PropertyConfig, prop)
     _check_property(c, prop)
     return c.props[prop]
 end
+
+"""
+    propertyidentifiers(config::PropertyConfig, prop) -> Vector{Symbol}
+
+Returns all identifiers of the property `prop`, given by its name in the simulation output or by one of its
+identifiers, in sorted order.
+
+This gives the identifiers for [`CosmoReaderBase.property_identifiers`](@ref).
+
+# Examples
+```jldoctest
+julia> using CosmoReaderBase.ConfigManager
+
+julia> c = PropertyConfig();
+
+julia> add_property!(c, "POS", (p -> 1 / p.h0, u"kpc"), 1, :pos, :Coordinates);
+
+julia> propertyidentifiers(c, :pos)
+2-element Vector{Symbol}:
+ :Coordinates
+ :pos
+```
+"""
+propertyidentifiers(c::PropertyConfig, prop) = sort!(_get_identifiers(c, _property_name(c, prop)))
 
 """
     Base.get(config::PropertyConfig, identifier::Symbol, default)

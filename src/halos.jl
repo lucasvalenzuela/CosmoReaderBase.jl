@@ -129,7 +129,10 @@ for H in [:Halos, :Subhalos]
         [`AbstractParticles`](@extref CosmoParticles.AbstractParticles)
         for how to access and set the properties.
 
-        Indexing with an integer from `1` to `length(h)` returns a [`$($(String(H)[1:end-1]))`](@ref), and iterating
+        Indexing with an integer from `1` to `length(h)` returns a [`$($(String(H)[1:end-1]))`](@ref) with the ID at
+        that index, which `h` holds under one of the identifiers (see
+        [`property_identifiers`](@ref CosmoReaderBase.property_identifiers)) of the ID property
+        [`id_property`](@ref CosmoReaderBase.id_property), and iterating
         returns all of them in order. As for particles, [`keys`](@extref Base.keys) and
         [`eachindex`](@extref Base.eachindex) return the property names.
         """
@@ -230,11 +233,22 @@ function Base.show(io::IO, mime::MIME"text/plain", h::AbstractHalos)
 end
 
 
+function _throw_missing_ids(snapshot::AbstractSnapshot, idprop::Symbol, T::Type)
+    identifiers = property_identifiers(snapshot, idprop, T)
+    required = if length(identifiers) == 1
+        "the property $(repr(only(identifiers)))"
+    else
+        "one of the properties $(join(repr.(identifiers), ", "))"
+    end
+    throw(ArgumentError("creating a $(nameof(T)) requires $required"))
+end
+
 for (H, T) in [(:Halos, :Halo), (:Subhalos, :Subhalo)]
     quote
         function Base.getindex(h::$H, index::Integer)
-            haskey(h, :id) || throw(ArgumentError("creating a $($(String(T))) requires the property :id"))
-            return $T(h.snapshot, h.id[index])
+            idprop = _present_identifier(h, h.snapshot, id_property(h.snapshot, $T), $T, "IDs")
+            haskey(h, idprop) || _throw_missing_ids(h.snapshot, idprop, $T)
+            return $T(h.snapshot, h[idprop][index])
         end
 
         Base.eltype(::Type{<:$H}) = $T

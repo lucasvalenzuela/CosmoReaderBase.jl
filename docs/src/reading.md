@@ -28,6 +28,9 @@ be implemented to improve performance.
 
 ```@docs
 CosmoReaderBase.read_particles_in_cuboid
+CosmoReaderBase.position_property
+CosmoReaderBase.id_property
+CosmoReaderBase.property_identifiers
 read_prop_simunits(::AbstractHalo, ::Symbol)
 convert_halo_prop
 convert_particle_prop!

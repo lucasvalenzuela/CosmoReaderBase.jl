@@ -10,6 +10,9 @@ using CosmoReaderBase:
     get_id,
     get_name,
     get_units,
+    id_property,
+    position_property,
+    property_identifiers,
     read_particles_in_cuboid,
     simulation_time_isolated
 using Cosmology: Cosmology
@@ -22,14 +25,17 @@ function CosmoReaderBase.test_interface(
     typeprops::AbstractVector{<:Union{Tuple,Pair}},
     haloid=nothing,
     subhaloid=nothing,
-    haloprops::AbstractVector{Symbol}=[:pos],
-    subhaloprops::AbstractVector{Symbol}=[:pos],
+    haloprops::AbstractVector{Symbol}=Symbol[],
+    subhaloprops::AbstractVector{Symbol}=Symbol[],
 )
     @testset "CosmoReaderBase interface" begin
         snapshot = get_snapshot(sim, snapid)
         _test_simulation(sim, snapshot)
         _test_snapshot(sim, snapshot)
-        _test_particles(snapshot, _add_prop(_add_prop(typeprops, :id), :pos))
+        _test_particles(
+            snapshot,
+            _add_prop(_add_prop(typeprops, id_property(snapshot)), position_property(snapshot)),
+        )
         isnothing(haloid) || _test_halo(Halo(snapshot, haloid), haloprops, typeprops)
         if !isnothing(subhaloid)
             subhalo = Subhalo(snapshot, subhaloid)
@@ -100,22 +106,37 @@ function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
         type = first(first(typeprops))
         p = pc[type]
         @test !isempty(p)
-        ids = p.id[begin:min(begin + 2, end)]
+        idprop = id_property(snapshot)
+        ids = p[idprop][begin:min(begin + 2, end)]
         pcids = read_particles(snapshot, typeprops, ids)
-        @test issetequal(pcids[type].id, ids)
+        @test issetequal(pcids[type][idprop], ids)
         @test get_units(pcids) == (; units=:physical, unitful=false)
 
         # cuboid around the first particle of the first particle type
-        i = firstindex(p.id)
-        pos = p.pos[:, i]
+        i = firstindex(p[idprop])
+        posprop = position_property(snapshot)
+        pos = p[posprop][:, i]
         Δ = minimum(boxlengths(snapshot)) / 100
         pccuboid = read_particles_in_cuboid(snapshot, typeprops, pos .- Δ, pos .+ Δ)
-        @test p.id[i] in pccuboid[type].id
+        @test p[idprop][i] in pccuboid[type][idprop]
         @test get_units(pccuboid) == (; units=:physical, unitful=false)
         pccuboid = read_particles_in_cuboid(snapshot, typeprops, pos .- Δ, pos .+ Δ; shift_to_center=true)
-        j = findfirst(==(p.id[i]), pccuboid[type].id)
+        j = findfirst(==(p[idprop][i]), pccuboid[type][idprop])
         @test !isnothing(j)
-        isnothing(j) || @test isapprox(pccuboid[type].pos[:, j], zero(pos); atol=Δ / 1000)
+        isnothing(j) || @test isapprox(pccuboid[type][posprop][:, j], zero(pos); atol=Δ / 1000)
+        # the reader wraps and shifts the positions under each requested identifier
+        for ident in property_identifiers(snapshot, posprop)
+            pccuboid = read_particles_in_cuboid(
+                snapshot,
+                _add_prop(typeprops, ident),
+                pos .- Δ,
+                pos .+ Δ;
+                shift_to_center=true,
+            )
+            j = findfirst(==(p[idprop][i]), pccuboid[type][idprop])
+            @test !isnothing(j)
+            isnothing(j) || @test isapprox(pccuboid[type][ident][:, j], zero(pos); atol=Δ / 1000)
+        end
     end
 end
 
@@ -128,16 +149,19 @@ function _test_halo(halo::Halo, haloprops, typeprops)
         ids = read_particle_ids(halo)
         @test ids isa AbstractVector
         @test !isempty(ids)
-        @test has_prop(halo, :pos)
-        @test length(read_prop(halo, :pos)) == 3
-        @test read_prop(Halo(snapshot, get_id(halo)), :pos; unitful=true) isa AbstractVector{<:Quantity}
+        posprop = position_property(snapshot, Halo)
+        @test has_prop(halo, posprop)
+        @test length(read_prop(halo, posprop)) == 3
+        @test read_prop(Halo(snapshot, get_id(halo)), posprop; unitful=true) isa AbstractVector{<:Quantity}
 
+        haloprops = union(haloprops, [posprop])
         halos = read_halos(snapshot, haloprops)
         @test halos isa Halos
         @test get_snapshot(halos) == snapshot
-        @test get_id(halo) in halos.id
+        @test get_id(halo) in halos[id_property(snapshot, Halo)]
         halos = read_halos(snapshot, haloprops, [get_id(halo)])
-        @test halos.id == [get_id(halo)]
+        @test halos[id_property(snapshot, Halo)] == [get_id(halo)]
+        @test only(halos) == halo
         for prop in haloprops
             @test has_prop(halo, prop)
             @test _flatten(halos[prop]) ≈ _flatten(read_prop(halo, prop))
@@ -153,10 +177,11 @@ function _test_halo(halo::Halo, haloprops, typeprops)
             @test get_halo(main) == halo
         end
 
-        h = read_particles!(Halo(snapshot, get_id(halo)), _add_prop(typeprops, :id))
+        idprop = id_property(snapshot)
+        h = read_particles!(Halo(snapshot, get_id(halo)), _add_prop(typeprops, idprop))
         @test get_units(h) == (; units=:physical, unitful=false)
         for p in values(h)
-            @test issubset(p.id, ids)
+            @test issubset(p[idprop], ids)
         end
     end
 end
@@ -165,12 +190,15 @@ function _test_subhalo(subhalo::Subhalo, subhaloprops)
     snapshot = get_snapshot(subhalo)
     @testset "Subhalo" begin
         @test !isempty(read_particle_ids(subhalo))
-        @test has_prop(subhalo, :pos)
-        @test length(read_prop(subhalo, :pos)) == 3
+        posprop = position_property(snapshot, Subhalo)
+        @test has_prop(subhalo, posprop)
+        @test length(read_prop(subhalo, posprop)) == 3
 
+        subhaloprops = union(subhaloprops, [posprop])
         subhalos = read_subhalos(snapshot, subhaloprops, [get_id(subhalo)])
         @test subhalos isa Subhalos
-        @test subhalos.id == [get_id(subhalo)]
+        @test subhalos[id_property(snapshot, Subhalo)] == [get_id(subhalo)]
+        @test only(subhalos) == subhalo
         for prop in subhaloprops
             @test has_prop(subhalo, prop)
             @test _flatten(subhalos[prop]) ≈ _flatten(read_prop(subhalo, prop))
@@ -200,7 +228,7 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo)
         isnothing(desc) || @test node in direct_progenitors(desc)
         sibling = next_progenitor_sibling(node)
         isnothing(sibling) || @test descendant(sibling) == desc
-        @test has_prop(node, :pos) isa Bool
+        @test has_prop(node, position_property(get_snapshot(subhalo), Subhalo)) isa Bool
     end
 end
 
