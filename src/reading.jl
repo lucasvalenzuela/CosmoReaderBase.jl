@@ -649,7 +649,7 @@ end
 # from particle collection within sphere; the selection within the radius is already exact
 function read_particles!(
     halo::AbstractHalo,
-    pc::AbstractParticleCollection,
+    pc::AbstractSimulationParticleCollection,
     typeprops::Union{AbstractVector{<:Union{Tuple,Pair}},Nothing},
     sphere::CosmoSphere;
     kwargs...,
