@@ -7,8 +7,9 @@ Abstract type representing a particle collection belonging to a `snapshot::AS<:A
 Subtypes have the fields `snapshot` and `props::Dict{Symbol,Any}`. The reading routines record in `props` the
 units the particles were read in with (see [`get_units`](@ref CosmoReaderBase.get_units)) and the frame of the
 positions:
-- `props[:_origin]`: the position, in the units of the particles, that the positions are relative to, or
-  `nothing` if they are coordinates of the simulation box
+- `props[:_origin]`: the position, in the units of the particles, that the positions are relative to,
+  `nothing` if they are coordinates of the simulation box, or `:rotated` if the positions have been rotated, which
+  makes their location in the simulation box unknown
 - `props[:_posprop]`: the position property that `props[:_origin]` refers to. If it is not recorded, the position
   property is the identifier of the positions of the reader that the collection holds (see
   [`property_identifiers`](@ref CosmoReaderBase.property_identifiers)).
@@ -17,7 +18,9 @@ positions:
 
 Translating the position property with [`translate`](@extref CosmoParticles.translate),
 [`translate_periodic_to_center`](@ref CosmoParticles.translate_periodic_to_center), or their in-place versions
-moves the recorded origin accordingly; `translate` and `translate!` without a property translate the position
+moves the recorded origin accordingly. Rotating the position property with [`rotate`](@extref CosmoParticles.rotate)
+or [`rotate!`](@extref CosmoParticles `LinearAlgebra.rotate!`) records the origin `:rotated`, after which reading halo
+particles from the collection and periodic translations throw. `translate` and `translate!` without a property translate the position
 property. Selecting particles by a geometry or by their IDs with
 [`filter`](@ref Base.filter(::AbstractSimulationParticleCollection, ::CosmoParticles.AbstractCosmoGeometry)),
 [`delete`](@extref CosmoParticles.delete), and their in-place versions uses the position and ID properties by default.
@@ -178,6 +181,32 @@ function _set_frame!(pc::AbstractSimulationParticleCollection, origin, posprop::
     return pc
 end
 
+# Throws if the positions of `pc` have been rotated, so that their location in the simulation box is unknown.
+# `action` describes what requires the location.
+function _assert_known_frame(pc::AbstractParticleCollection, action::String)
+    _origin(pc) === :rotated && throw(
+        ArgumentError(
+            "the positions of the particle collection have been rotated, so their location in the simulation box " *
+            "is unknown and $action",
+        ),
+    )
+    return nothing
+end
+
+# Whether `props` contains the position property of `pc`.
+function _has_posprop(pc::AbstractSimulationParticleCollection, props)
+    haskey(pc.props, :_posprop) && return pc.props[:_posprop] in props
+    snapshot = get_snapshot(pc)
+    return any(in(property_identifiers(snapshot, position_property(snapshot))), props)
+end
+
+# Records that the properties `props` of `pc` have been rotated, which makes the frame of the positions unknown if
+# `props` contains the position property.
+function _rotate_frame!(pc::AbstractSimulationParticleCollection, props)
+    _has_posprop(pc, props) && (pc.props[:_origin] = :rotated)
+    return pc
+end
+
 # Records that the property `prop` of `pc` has been translated by `Δx`, which moves the origin of the frame if
 # `prop` is the position property of the frame.
 function _translate_origin!(pc::AbstractSimulationParticleCollection, Δx, prop::Symbol)
@@ -190,6 +219,7 @@ function _translate_origin!(pc::AbstractSimulationParticleCollection, Δx, prop:
         pc.props[:_posprop] = prop
     end
     origin = _origin(pc)
+    origin === :rotated && return pc
     pc.props[:_origin] = isnothing(origin) ? -Δx : origin .- Δx
     return pc
 end
@@ -213,6 +243,42 @@ function CosmoParticles.translate!(pc::AbstractSimulationParticleCollection, Δx
     posprop = _posprop(pc)
     return _holds(pc, posprop) ? translate!(pc, Δx, posprop) : pc
 end
+
+# Rotations of the position property make the frame unknown. Without properties, the position property and the
+# velocities are rotated.
+function CosmoParticles.rotate(
+    pc::AbstractSimulationParticleCollection,
+    rotmat::AbstractMatrix{<:Real},
+    props,
+)
+    pcnew = @invoke rotate(pc::AbstractParticleCollection, rotmat::AbstractMatrix{<:Real}, props)
+    return _rotate_frame!(pcnew, props)
+end
+CosmoParticles.rotate(
+    pc::AbstractSimulationParticleCollection,
+    rotmat::AbstractMatrix{<:Real},
+    prop::Symbol,
+) = rotate(pc, rotmat, (prop,))
+CosmoParticles.rotate(pc::AbstractSimulationParticleCollection, rotmat::AbstractMatrix{<:Real}) =
+    rotate(pc, rotmat, _held_props(pc, (_posprop(pc), :vel)))
+
+function CosmoParticles.rotate!(
+    pc::AbstractSimulationParticleCollection,
+    rotmat::AbstractMatrix{<:Real},
+    props,
+)
+    @invoke rotate!(pc::AbstractParticleCollection, rotmat::AbstractMatrix{<:Real}, props)
+    return _rotate_frame!(pc, props)
+end
+CosmoParticles.rotate!(
+    pc::AbstractSimulationParticleCollection,
+    rotmat::AbstractMatrix{<:Real},
+    prop::Symbol,
+) = rotate!(pc, rotmat, (prop,))
+CosmoParticles.rotate!(pc::AbstractSimulationParticleCollection, rotmat::AbstractMatrix{<:Real}) =
+    rotate!(pc, rotmat, _held_props(pc, (_posprop(pc), :vel)))
+
+_held_props(pc::AbstractParticleCollection, props) = Tuple(prop for prop in props if _holds(pc, prop))
 
 """
     filter(pc::AbstractSimulationParticleCollection, geo::AbstractCosmoGeometry[, posprop::Symbol]; affect=nothing)
@@ -749,6 +815,7 @@ function CosmoParticles.translate_periodic(
     units::Union{Symbol,Nothing}=nothing,
     unitful::Union{Bool,Nothing}=nothing,
 )
+    _assert_known_frame(pc, "it cannot be translated periodically")
     resolved = _resolve_units(pc, units, unitful)
     snapshot = get_snapshot(pc)
     isperiodic(get_simulation(snapshot)) || return translate(pc, zero(centerpos), posprop)
@@ -799,6 +866,7 @@ function CosmoParticles.translate_periodic!(
     units::Union{Symbol,Nothing}=nothing,
     unitful::Union{Bool,Nothing}=nothing,
 )
+    _assert_known_frame(pc, "it cannot be translated periodically")
     resolved = _resolve_units(pc, units, unitful)
     snapshot = get_snapshot(pc)
     isperiodic(get_simulation(snapshot)) || return pc
@@ -858,6 +926,7 @@ function CosmoParticles.translate_periodic_to_center(
     units::Union{Symbol,Nothing}=nothing,
     unitful::Union{Bool,Nothing}=nothing,
 )
+    _assert_known_frame(pc, "it cannot be translated periodically")
     resolved = _resolve_units(pc, units, unitful)
     snapshot = get_snapshot(pc)
     isperiodic(get_simulation(snapshot)) || return translate(pc, -centerpos, posprop)
@@ -908,6 +977,7 @@ function CosmoParticles.translate_periodic_to_center!(
     units::Union{Symbol,Nothing}=nothing,
     unitful::Union{Bool,Nothing}=nothing,
 )
+    _assert_known_frame(pc, "it cannot be translated periodically")
     resolved = _resolve_units(pc, units, unitful)
     snapshot = get_snapshot(pc)
     isperiodic(get_simulation(snapshot)) || return translate!(pc, -centerpos, posprop)

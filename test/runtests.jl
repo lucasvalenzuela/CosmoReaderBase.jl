@@ -1210,6 +1210,48 @@ end
             @test h.props[:_posprop] === :pos
         end
 
+        @testset "Rotated positions" begin
+            R = [0.0 -1.0 0.0; 1.0 0.0 0.0; 0.0 0.0 1.0]
+            readmsg = "the positions of the particle collection have been rotated, so their location in the simulation box is unknown and halo particles cannot be read from it"
+            periodicmsg = "the positions of the particle collection have been rotated, so their location in the simulation box is unknown and it cannot be translated periodically"
+            tp = [:dm => [:id, :pos, :mass], :gas => [:id, :pos]]
+            pcs = read_particles(s, tp, CosmoSphere([100.0, 100.0, 100.0], 20.0); shift_to_center=true)
+            @test read_particles!(Halo(s, 2), pcs, :rvir).dm.id == [5]
+
+            pcr = rotate(pcs, R)
+            @test pcr.props[:_origin] === :rotated
+            @test pcs.props[:_origin] == [100.0, 100.0, 100.0]
+            @test pcr.dm.pos == R * pcs.dm.pos
+            @test_throws readmsg read_particles!(Halo(s, 2), pcr, :rvir)
+            @test_throws readmsg read_particles!(Halo(s, 2), pcr)
+            @test_throws periodicmsg translate_periodic(pcr, [0.0, 0.0, 0.0])
+            @test_throws periodicmsg translate_periodic!(pcr, [0.0, 0.0, 0.0])
+            @test_throws periodicmsg translate_periodic_to_center(pcr, [0.0, 0.0, 0.0])
+            @test_throws periodicmsg translate_periodic_to_center!(pcr, [0.0, 0.0, 0.0])
+            @test translate(pcr, [1.0, 0.0, 0.0]).props[:_origin] === :rotated
+            @test rotate(pcs, R, :pos).props[:_origin] === :rotated
+            pcv = read_particles(s, tp, CosmoSphere([100.0, 100.0, 100.0], 20.0); shift_to_center=true)
+            pcv.dm.vel = ones(3, length(pcv.dm.id))
+            @test rotate(pcv, R, [:vel]).props[:_origin] == [100.0, 100.0, 100.0]
+            @test rotate(pcv, R).props[:_origin] === :rotated
+
+            pcr = copy(pcs)
+            rotate!(pcr, R)
+            @test pcr.props[:_origin] === :rotated
+            @test_throws readmsg read_particles!(Halo(s, 2), pcr, :rvir)
+            h = read_particles!(Halo(s, 2), tp)
+            rotate!(h, R, [:pos])
+            @test_throws readmsg read_particles!(Subhalo(s, 2), h)
+
+            # without properties, the position property is rotated
+            pcc = read_particles(s, [:dm => [:Coordinates]])
+            @test rotate(pcc, R).dm.Coordinates == R * pcc.dm.Coordinates
+            @test rotate(pcc, R).props[:_origin] === :rotated
+            pcm = read_particles(s, [:dm => [:mass]])
+            @test rotate(pcm, R).dm.mass == pcm.dm.mass
+            @test !haskey(rotate(pcm, R).props, :_origin)
+        end
+
         @testset "Repeated particle types" begin
             tp = [:dm => [:id, :pos], :gas => [:id], :dm => [:mass]]
             msg = "the particle type :dm appears more than once in typeprops"
