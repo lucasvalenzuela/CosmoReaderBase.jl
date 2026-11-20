@@ -37,6 +37,7 @@ CosmoParticles.translate_periodic
 CosmoParticles.translate_periodic!
 CosmoParticles.translate_periodic_to_center
 CosmoParticles.translate_periodic_to_center!
+Base.filter(::AbstractSimulationParticleCollection, ::CosmoParticles.AbstractCosmoGeometry)
 get_subhalos
 get_halo(::Subhalo)
 get_parent_subhalo

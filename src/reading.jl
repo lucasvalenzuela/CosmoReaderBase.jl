@@ -119,7 +119,12 @@ function read_particles(
         kwargs...,
     )
     filter!(pc; ids, idprop)
-    _set_frame!(pc, shift_to_center ? collect(centerpos) : nothing, _resolve_posprop(snapshot, typeprops))
+    _set_frame!(
+        pc,
+        shift_to_center ? collect(centerpos) : nothing,
+        _resolve_posprop(snapshot, typeprops),
+        idprop,
+    )
     return pc
 end
 
@@ -198,7 +203,7 @@ function read_particles(
     end
     filter!(pc, geo, posprop)
     _delete_unrequested_prop!(pc, typeprops, posprop)
-    _set_frame!(pc, shift_to_center ? center : nothing, posprop)
+    _set_frame!(pc, shift_to_center ? center : nothing, posprop, _resolve_idprop(snapshot, typeprops))
     return pc
 end
 
@@ -254,7 +259,7 @@ function read_particles(
         filter!(pc, geo, posprop)
         _delete_unrequested_prop!(pc, typeprops, posprop)
     end
-    _set_frame!(pc, shift_to_center ? center : nothing, posprop)
+    _set_frame!(pc, shift_to_center ? center : nothing, posprop, _resolve_idprop(snapshot, typeprops))
     return pc
 end
 
@@ -365,22 +370,31 @@ function read_particles!(
 )
     posprop = _resolve_posprop(get_snapshot(halo), typeprops, posprop)
     pc = read_particles(get_snapshot(halo), typeprops, read_particle_ids(halo); units, unitful, kwargs...)
-    _copy_particles!(halo, pc, (; units, unitful), nothing, posprop)
+    _copy_particles!(
+        halo,
+        pc,
+        (; units, unitful),
+        nothing,
+        posprop,
+        _resolve_idprop(get_snapshot(halo), typeprops),
+    )
     _translate_periodic_to_halo!(halo, posprop, shift_to_center)
     return halo
 end
 
-# Replaces the particles of `halo` by those of `pc`, and records their units and the frame of their positions.
+# Replaces the particles of `halo` by those of `pc`, and records their units, the frame of their positions, and their
+# ID property.
 function _copy_particles!(
     halo::AbstractHalo,
     pc::AbstractParticleCollection,
     u::NamedTuple,
     origin,
     posprop::Symbol,
+    idprop::Symbol,
 )
     copy!(halo, pc)
     record_units!(halo, u.units, u.unitful)
-    _set_frame!(halo, origin, posprop)
+    _set_frame!(halo, origin, posprop, idprop)
     return halo
 end
 
@@ -448,7 +462,7 @@ function read_particles!(
         filter!(pc; ids, idprop)
     end
 
-    _copy_particles!(halo, pc, (; units, unitful), shift_to_center ? centerpos : nothing, posprop)
+    _copy_particles!(halo, pc, (; units, unitful), shift_to_center ? centerpos : nothing, posprop, idprop)
     return halo
 end
 
@@ -546,10 +560,12 @@ function _assert_frame_posprop(pc::AbstractParticleCollection, posprop::Symbol)
     return nothing
 end
 
-# Position and ID properties of a collection read from `snapshot`, see `_posprop` and `_present_identifier`.
+# Position and ID properties of a collection read from `snapshot`, see `_posprop`, `_idprop`, and
+# `_present_identifier`.
 _collection_posprop(pc::AbstractSimulationParticleCollection, ::AbstractSnapshot) = _posprop(pc)
 _collection_posprop(pc::AbstractParticleCollection, snapshot::AbstractSnapshot) =
     _present_identifier(pc, snapshot, position_property(snapshot), AbstractParticles, "positions")
+_collection_idprop(pc::AbstractSimulationParticleCollection, ::AbstractSnapshot) = _idprop(pc)
 _collection_idprop(pc::AbstractParticleCollection, snapshot::AbstractSnapshot) =
     _present_identifier(pc, snapshot, id_property(snapshot), AbstractParticles, "IDs")
 
@@ -571,11 +587,11 @@ function read_particles!(
     pc_halo = filter(pc; ids, idprop, affect=typeprops)
 
     if _in_unwrapped_box_frame(pc)
-        _copy_particles!(halo, pc_halo, u, nothing, posprop)
+        _copy_particles!(halo, pc_halo, u, nothing, posprop, idprop)
         _translate_periodic_to_halo!(halo, posprop, shift_to_center)
     else
         _assert_frame_posprop(pc, posprop)
-        _copy_particles!(halo, pc_halo, u, _origin(pc), posprop)
+        _copy_particles!(halo, pc_halo, u, _origin(pc), posprop, idprop)
         if any(p -> haskey(p, posprop), values(halo))
             # the halo can lie across the border of the region that `pc` is wrapped to
             centerpos = _center_in_frame(halo, pc, u)
@@ -641,7 +657,7 @@ function read_particles!(
         filter!(pc_halo; ids, idprop)
     end
 
-    _copy_particles!(halo, pc_halo, u, _origin(pc), posprop)
+    _copy_particles!(halo, pc_halo, u, _origin(pc), posprop, idprop)
     shift_to_center && translate!(halo, -centerpos, posprop)
     return halo
 end

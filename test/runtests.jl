@@ -1016,6 +1016,36 @@ end
             )
             @test read_particles!(Halo(s, 1), pcboth; posprop=:pos).dm.id == [1, 2]
 
+            # selections by geometry and IDs use the position and ID properties of the collection
+            sphere = CosmoSphere([100.0, 100.0, 100.0], 2.0)
+            readsel() = read_particles(
+                s,
+                [:dm => [:ParticleIDs, :Coordinates]],
+                CosmoSphere([100.0, 100.0, 100.0], 10.0),
+            )
+            pcsel = readsel()
+            @test pcsel.dm.ParticleIDs == [4, 5]
+            @test pcsel.props[:_idprop] === :ParticleIDs
+            @test filter(pcsel, sphere).dm.ParticleIDs == [4]
+            @test filter(pcsel; ids=[5]).dm.ParticleIDs == [5]
+            @test CosmoParticles.delete(pcsel, sphere).dm.ParticleIDs == [5]
+            @test CosmoParticles.delete(pcsel; ids=[5]).dm.ParticleIDs == [4]
+            @test filter!(readsel(), sphere).dm.ParticleIDs == [4]
+            @test filter!(readsel(); ids=[5]).dm.ParticleIDs == [5]
+            @test delete!(readsel(), sphere).dm.ParticleIDs == [5]
+            @test delete!(readsel(); ids=[5]).dm.ParticleIDs == [4]
+            @test_throws "key :pos not found" filter(pcsel, sphere, :pos)
+            @test_throws "key :id not found" filter(pcsel; ids=[5], idprop=:id)
+            @test filter(pcc; ids=[5]).dm.ParticleIDs == [5]
+            @test filter(pcc, CosmoSphere([101.0, 100.0, 100.0], 2.0)).dm.ParticleIDs == [4]
+            @test read_particles!(Halo(s, 1), typepropsc).props[:_idprop] === :ParticleIDs
+            @test read_particles!(Halo(s, 1), [:dm => [:mass]]).props[:_idprop] === :id
+            @test read_particles!(Halo(s, 1), pcc, nothing, :rvir).props[:_idprop] === :ParticleIDs
+            @test_throws "the collection holds the IDs under several identifiers (:ParticleIDs, :id)" filter(
+                read_particles(s, [:dm => [:id, :ParticleIDs]]);
+                ids=[5],
+            )
+
             # halo collections are indexed by the identifier of the halo IDs they hold
             @test Halos(s, :HaloID => [2, 3])[1] == Halo(s, 2)
             @test read_halos(s, [:HaloID, :mvir])[2] == Halo(s, 2)

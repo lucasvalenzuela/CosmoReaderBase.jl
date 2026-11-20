@@ -12,10 +12,14 @@ positions:
 - `props[:_posprop]`: the position property that `props[:_origin]` refers to. If it is not recorded, the position
   property is the identifier of the positions of the reader that the collection holds (see
   [`property_identifiers`](@ref CosmoReaderBase.property_identifiers)).
+- `props[:_idprop]`: the ID property. If it is not recorded, the ID property is the identifier of the IDs of the
+  reader that the collection holds.
 
 Translating the position property with [`translate`](@extref CosmoParticles.translate),
 [`translate_periodic_to_center`](@ref CosmoParticles.translate_periodic_to_center), or their in-place versions
-moves the recorded origin accordingly.
+moves the recorded origin accordingly. Selecting particles by a geometry or by their IDs with
+[`filter`](@ref Base.filter(::AbstractSimulationParticleCollection, ::CosmoParticles.AbstractCosmoGeometry)),
+[`delete`](@extref CosmoParticles.delete), and their in-place versions uses the position and ID properties by default.
 """
 abstract type AbstractSimulationParticleCollection{AS,AP} <: AbstractParticleCollection{AP} end
 
@@ -141,6 +145,14 @@ function _posprop(pc::AbstractSimulationParticleCollection)
     return _present_identifier(pc, snapshot, position_property(snapshot), AbstractParticles, "positions")
 end
 
+# Returns the ID property of `pc`: the recorded one, and otherwise the identifier of the IDs of the snapshot that `pc`
+# holds.
+function _idprop(pc::AbstractSimulationParticleCollection)
+    haskey(pc.props, :_idprop) && return pc.props[:_idprop]
+    snapshot = get_snapshot(pc)
+    return _present_identifier(pc, snapshot, id_property(snapshot), AbstractParticles, "IDs")
+end
+
 # Returns the identifier of the property `prop` of type `T` that `c` holds, or `prop` if it holds none of them.
 # `kind` describes the property in error messages.
 function _present_identifier(c, snapshot::AbstractSnapshot, prop::Symbol, T::Type, kind::String)
@@ -157,10 +169,11 @@ end
 _holds(pc::AbstractParticleCollection, prop::Symbol) = any(p -> haskey(p, prop), values(pc))
 _holds(p::AbstractParticles, prop::Symbol) = haskey(p, prop)
 
-# Records the frame of the positions of `pc`.
-function _set_frame!(pc::AbstractSimulationParticleCollection, origin, posprop::Symbol)
+# Records the frame of the positions of `pc` and its ID property.
+function _set_frame!(pc::AbstractSimulationParticleCollection, origin, posprop::Symbol, idprop::Symbol)
     pc.props[:_origin] = origin
     pc.props[:_posprop] = posprop
+    pc.props[:_idprop] = idprop
     return pc
 end
 
@@ -198,6 +211,78 @@ function CosmoParticles.translate!(pc::AbstractSimulationParticleCollection, Δx
     @invoke translate!(pc::AbstractParticleCollection, Δx)
     return _translate_origin!(pc, Δx, :pos)
 end
+
+"""
+    filter(pc::AbstractSimulationParticleCollection, geo::AbstractCosmoGeometry[, posprop::Symbol]; affect=nothing)
+    filter(pc::AbstractSimulationParticleCollection; ids, idprop::Symbol, affect=nothing)
+
+Selects the particles within the geometry `geo` or with the IDs `ids`, as for an
+[`AbstractParticleCollection`](@extref CosmoParticles.AbstractParticleCollection) (see
+[`filter`](@extref CosmoParticles `Base.filter`)).
+
+The position property `posprop` and the ID property `idprop` default to the ones recorded in the collection (see
+[`AbstractSimulationParticleCollection`](@ref)), and otherwise to the identifiers of the positions and IDs of the
+reader that the collection holds (see [`property_identifiers`](@ref CosmoReaderBase.property_identifiers)). The same
+defaults apply to [`filter!`](@extref CosmoParticles `Base.filter!`),
+[`delete`](@extref CosmoParticles.delete), and [`delete!`](@extref CosmoParticles `Base.delete!`).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> snapshot = get_last_snapshot(sim);
+
+julia> CosmoReaderBase.property_identifiers(snapshot, :pos), CosmoReaderBase.property_identifiers(snapshot, :id)
+([:Coordinates, :pos], [:ParticleIDs, :id])
+
+julia> pc = read_particles(snapshot, [:dm => [:ParticleIDs, :Coordinates]], CosmoSphere([100.0, 100.0, 100.0], 10.0));
+
+julia> pc.dm.ParticleIDs
+2-element Vector{Int64}:
+ 4
+ 5
+
+julia> filter(pc, CosmoSphere([100.0, 100.0, 100.0], 2.0)).dm.ParticleIDs
+1-element Vector{Int64}:
+ 4
+
+julia> filter(pc; ids=[5]).dm.Coordinates
+3×1 Matrix{Float64}:
+ 100.0
+ 104.0
+ 100.0
+```
+"""
+Base.filter(
+    pc::AbstractSimulationParticleCollection,
+    geo::CosmoParticles.AbstractCosmoGeometry;
+    affect=nothing,
+) = filter(pc, geo, _posprop(pc); affect)
+Base.filter(pc::AbstractSimulationParticleCollection; ids, idprop::Symbol=_idprop(pc), affect=nothing) =
+    @invoke filter(pc::AbstractParticleCollection; ids, idprop, affect)
+
+Base.filter!(pc::AbstractSimulationParticleCollection, geo::CosmoParticles.AbstractCosmoGeometry) =
+    filter!(pc, geo, _posprop(pc))
+Base.filter!(pc::AbstractSimulationParticleCollection; ids, idprop::Symbol=_idprop(pc)) =
+    @invoke filter!(pc::AbstractParticleCollection; ids, idprop)
+
+CosmoParticles.delete(
+    pc::AbstractSimulationParticleCollection,
+    geo::CosmoParticles.AbstractCosmoGeometry;
+    affect=nothing,
+) = delete(pc, geo, _posprop(pc); affect)
+CosmoParticles.delete(
+    pc::AbstractSimulationParticleCollection;
+    ids,
+    idprop::Symbol=_idprop(pc),
+    affect=nothing,
+) = @invoke delete(pc::AbstractParticleCollection; ids, idprop, affect)
+
+Base.delete!(pc::AbstractSimulationParticleCollection, geo::CosmoParticles.AbstractCosmoGeometry) =
+    delete!(pc, geo, _posprop(pc))
+Base.delete!(pc::AbstractSimulationParticleCollection; ids, idprop::Symbol=_idprop(pc)) =
+    @invoke delete!(pc::AbstractParticleCollection; ids, idprop)
 
 # Snapshot description for `show`: the redshift for cosmological simulations or the simulation time otherwise, and
 # the simulation name.
