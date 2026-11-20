@@ -1210,6 +1210,21 @@ end
             @test h.props[:_posprop] === :pos
         end
 
+        @testset "Repeated particle types" begin
+            tp = [:dm => [:id, :pos], :gas => [:id], :dm => [:mass]]
+            msg = "the particle type :dm appears more than once in typeprops"
+            pcall = read_particles(s, [:dm => [:id, :pos, :mass], :gas => [:id, :pos, :mass]])
+            @test_throws msg read_particles(s, tp, CosmoSphere([100.0, 102.0, 100.0], 10.0))
+            @test_throws msg read_particles(s, tp, CosmoCuboid([90.0, 92.0, 90.0], [110.0, 112.0, 110.0]))
+            @test_throws msg read_particles(s, tp, [5], [100.0, 104.0, 100.0], 3.0)
+            @test_throws msg read_particles!(Halo(s, 2), tp)
+            @test_throws msg read_particles!(Halo(s, 2), tp, :rvir)
+            @test_throws msg read_particles!(Halo(s, 2), tp, CosmoSphere(3.0))
+            @test_throws msg read_particles!(Halo(s, 2), pcall, tp)
+            @test_throws msg read_particles!(Halo(s, 2), pcall, tp, :rvir)
+            @test_throws msg read_particles!(Halo(s, 2), pcall, tp, CosmoSphere(3.0))
+        end
+
         @testset "Sorting algorithm" begin
             h = read_particles!(Halo(s, 1), typeprops, :rvir; readall=true)
             calls(f) = (alg=CountingSort(Ref(0)); f(alg); alg.calls[])

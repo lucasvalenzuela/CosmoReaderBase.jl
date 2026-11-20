@@ -109,6 +109,7 @@ function read_particles(
     shift_to_center::Bool=false,
     kwargs...,
 )
+    _assert_unique_types(typeprops)
     idprop = _resolve_idprop(snapshot, typeprops)
     pc = read_particles_in_cuboid(
         snapshot,
@@ -187,6 +188,7 @@ function read_particles(
     shift_to_center=false,
     kwargs...,
 )
+    _assert_unique_types(typeprops)
     posprop = _resolve_posprop(snapshot, typeprops, posprop)
     lowerleft, upperright = CosmoParticles.geometry_enclosing_corners(geo)
     pc = read_particles_in_cuboid(
@@ -233,6 +235,15 @@ function _resolve_identifier(snapshot::AbstractSnapshot, typeprops, prop::Symbol
     return kwprop
 end
 
+# Throws if a particle type appears more than once in `typeprops`.
+function _assert_unique_types(typeprops)
+    isnothing(typeprops) && return nothing
+    types = [type for (type, _) in typeprops]
+    allunique(types) && return nothing
+    duplicate = first(t for t in types if count(==(t), types) > 1)
+    throw(ArgumentError("the particle type $(repr(duplicate)) appears more than once in typeprops"))
+end
+
 _resolve_posprop(snapshot::AbstractSnapshot, typeprops, posprop=nothing) =
     _resolve_identifier(snapshot, typeprops, position_property(snapshot), posprop, "positions")
 _resolve_idprop(snapshot::AbstractSnapshot, typeprops) =
@@ -247,6 +258,7 @@ function read_particles(
     exact=false,
     kwargs...,
 )
+    _assert_unique_types(typeprops)
     posprop = _resolve_posprop(snapshot, typeprops, posprop)
     lowerleft, upperright = CosmoParticles.geometry_enclosing_corners(geo)
     readprops = exact ? _add_prop(typeprops, posprop) : typeprops
@@ -368,6 +380,7 @@ function read_particles!(
     posprop::Union{Symbol,Nothing}=nothing,
     kwargs...,
 )
+    _assert_unique_types(typeprops)
     posprop = _resolve_posprop(get_snapshot(halo), typeprops, posprop)
     pc = read_particles(get_snapshot(halo), typeprops, read_particle_ids(halo); units, unitful, kwargs...)
     _copy_particles!(
@@ -439,6 +452,7 @@ function read_particles!(
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
     kwargs...,
 )
+    _assert_unique_types(typeprops)
     snapshot = get_snapshot(halo)
     posprop = _resolve_posprop(snapshot, typeprops, posprop)
     idprop = _resolve_idprop(snapshot, typeprops)
@@ -581,6 +595,7 @@ function read_particles!(
     idprop::Symbol=_collection_idprop(pc, get_snapshot(halo)),
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
+    _assert_unique_types(typeprops)
     _assert_same_snapshot(halo, pc)
     u = _resolve_units(pc, units, unitful)
     ids = sort!(read_particle_ids(halo); alg=sortalg)
@@ -626,6 +641,7 @@ function read_particles!(
     readall::Bool=false,
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
 )
+    _assert_unique_types(typeprops)
     _assert_same_snapshot(halo, pc)
     _assert_has_positions(pc, typeprops, posprop)
     u = _resolve_units(pc, units, unitful)
