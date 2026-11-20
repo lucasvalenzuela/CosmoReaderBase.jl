@@ -1009,6 +1009,19 @@ end
             translate!(pcc, [1.0, 0.0, 0.0], :Coordinates)
             @test pcc.props[:_posprop] === :Coordinates
             @test pcc.props[:_origin] == [-1.0, 0.0, 0.0]
+            pct = translate(pcc, [1.0, 0.0, 0.0])
+            @test pct.dm.Coordinates == pcc.dm.Coordinates .+ [1.0, 0.0, 0.0]
+            @test pct.props[:_origin] == [-2.0, 0.0, 0.0]
+            @test translate!(pct, [-2.0, 0.0, 0.0]).dm.Coordinates == pcc.dm.Coordinates .- [1.0, 0.0, 0.0]
+            @test pct.props[:_origin] == [0.0, 0.0, 0.0]
+            pct = translate(read_particles(s, [:dm => [:Coordinates]]), [1.0, 0.0, 0.0])
+            @test pct.props[:_posprop] === :Coordinates
+            @test pct.props[:_origin] == [-1.0, 0.0, 0.0]
+            pcm = read_particles(s, [:dm => [:mass]])
+            @test translate(pcm, [1.0, 0.0, 0.0]).dm.mass == pcm.dm.mass
+            @test !haskey(translate(pcm, [1.0, 0.0, 0.0]).props, :_origin)
+            @test translate!(pcm, [1.0, 0.0, 0.0]) === pcm
+            @test !haskey(pcm.props, :_origin)
             pcboth = read_particles(s, [:dm => [:id, :pos, :Coordinates]])
             @test_throws "the collection holds the positions under several identifiers (:Coordinates, :pos)" read_particles!(
                 Halo(s, 1),

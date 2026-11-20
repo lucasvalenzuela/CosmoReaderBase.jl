@@ -17,7 +17,8 @@ positions:
 
 Translating the position property with [`translate`](@extref CosmoParticles.translate),
 [`translate_periodic_to_center`](@ref CosmoParticles.translate_periodic_to_center), or their in-place versions
-moves the recorded origin accordingly. Selecting particles by a geometry or by their IDs with
+moves the recorded origin accordingly; `translate` and `translate!` without a property translate the position
+property. Selecting particles by a geometry or by their IDs with
 [`filter`](@ref Base.filter(::AbstractSimulationParticleCollection, ::CosmoParticles.AbstractCosmoGeometry)),
 [`delete`](@extref CosmoParticles.delete), and their in-place versions uses the position and ID properties by default.
 """
@@ -198,9 +199,10 @@ function CosmoParticles.translate(pc::AbstractSimulationParticleCollection, Δx,
     pcnew = @invoke translate(pc::AbstractParticleCollection, Δx, prop::Symbol)
     return _translate_origin!(pcnew, Δx, prop)
 end
+# Without a property, the position property is translated if the collection holds it.
 function CosmoParticles.translate(pc::AbstractSimulationParticleCollection, Δx)
-    pcnew = @invoke translate(pc::AbstractParticleCollection, Δx)
-    return _translate_origin!(pcnew, Δx, :pos)
+    posprop = _posprop(pc)
+    return _holds(pc, posprop) ? translate(pc, Δx, posprop) : copy(pc)
 end
 
 function CosmoParticles.translate!(pc::AbstractSimulationParticleCollection, Δx, prop::Symbol)
@@ -208,8 +210,8 @@ function CosmoParticles.translate!(pc::AbstractSimulationParticleCollection, Δx
     return _translate_origin!(pc, Δx, prop)
 end
 function CosmoParticles.translate!(pc::AbstractSimulationParticleCollection, Δx)
-    @invoke translate!(pc::AbstractParticleCollection, Δx)
-    return _translate_origin!(pc, Δx, :pos)
+    posprop = _posprop(pc)
+    return _holds(pc, posprop) ? translate!(pc, Δx, posprop) : pc
 end
 
 """
