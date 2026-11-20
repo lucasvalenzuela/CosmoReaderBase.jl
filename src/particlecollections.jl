@@ -18,7 +18,8 @@ positions:
 
 Translating the position property with [`translate`](@extref CosmoParticles.translate),
 [`translate_periodic_to_center`](@ref CosmoParticles.translate_periodic_to_center), or their in-place versions
-moves the recorded origin accordingly. Rotating the position property with [`rotate`](@extref CosmoParticles.rotate)
+moves the recorded origin accordingly. A period passed to `translate_periodic_to_center` has to be the box lengths in
+the units of the particles. Rotating the position property with [`rotate`](@extref CosmoParticles.rotate)
 or [`rotate!`](@extref CosmoParticles `LinearAlgebra.rotate!`) records the origin `:rotated`, after which reading halo
 particles from the collection and periodic translations throw. `translate` and `translate!` without a property translate the position
 property. Selecting particles by a geometry or by their IDs with
@@ -931,8 +932,7 @@ function CosmoParticles.translate_periodic_to_center(
     snapshot = get_snapshot(pc)
     isperiodic(get_simulation(snapshot)) || return translate(pc, -centerpos, posprop)
     lengths = boxlengths(snapshot; resolved...)
-    pcnew = translate_periodic_to_center(pc, centerpos, lengths, posprop)
-    return _translate_origin!(pcnew, -centerpos, posprop)
+    return _translate_periodic_to_center(pc, centerpos, lengths, posprop)
 end
 
 
@@ -982,6 +982,82 @@ function CosmoParticles.translate_periodic_to_center!(
     snapshot = get_snapshot(pc)
     isperiodic(get_simulation(snapshot)) || return translate!(pc, -centerpos, posprop)
     lengths = boxlengths(snapshot; resolved...)
-    translate_periodic_to_center!(pc, centerpos, lengths, posprop)
-    return _translate_origin!(pc, -centerpos, posprop)
+    return _translate_periodic_to_center!(pc, centerpos, lengths, posprop)
+end
+
+# The forms with a period record the frame like the forms without one. The period has to be the box lengths in the
+# units of the particles.
+function CosmoParticles.translate_periodic_to_center(
+    pc::AbstractSimulationParticleCollection,
+    centerpos,
+    period,
+    prop::Symbol,
+)
+    _assert_box_period(pc, period)
+    return _translate_periodic_to_center(pc, centerpos, period, prop)
+end
+function CosmoParticles.translate_periodic_to_center(
+    pc::AbstractSimulationParticleCollection,
+    centerpos,
+    period,
+)
+    posprop = _posprop(pc)
+    return _holds(pc, posprop) ? translate_periodic_to_center(pc, centerpos, period, posprop) : copy(pc)
+end
+
+function CosmoParticles.translate_periodic_to_center!(
+    pc::AbstractSimulationParticleCollection,
+    centerpos,
+    period,
+    prop::Symbol,
+)
+    _assert_box_period(pc, period)
+    return _translate_periodic_to_center!(pc, centerpos, period, prop)
+end
+function CosmoParticles.translate_periodic_to_center!(
+    pc::AbstractSimulationParticleCollection,
+    centerpos,
+    period,
+)
+    posprop = _posprop(pc)
+    return _holds(pc, posprop) ? translate_periodic_to_center!(pc, centerpos, period, posprop) : pc
+end
+
+function _translate_periodic_to_center(
+    pc::AbstractSimulationParticleCollection,
+    centerpos,
+    period,
+    prop::Symbol,
+)
+    pcnew =
+        @invoke translate_periodic_to_center(pc::AbstractParticleCollection, centerpos, period, prop::Symbol)
+    return _translate_origin!(pcnew, -centerpos, prop)
+end
+function _translate_periodic_to_center!(
+    pc::AbstractSimulationParticleCollection,
+    centerpos,
+    period,
+    prop::Symbol,
+)
+    @invoke translate_periodic_to_center!(pc::AbstractParticleCollection, centerpos, period, prop::Symbol)
+    return _translate_origin!(pc, -centerpos, prop)
+end
+
+# Throws if `pc` cannot be translated periodically with `period`: its positions have to be located in a periodic
+# simulation box, and `period` has to be the box lengths in the recorded units of the particles.
+function _assert_box_period(pc::AbstractSimulationParticleCollection, period)
+    _assert_known_frame(pc, "it cannot be translated periodically")
+    snapshot = get_snapshot(pc)
+    isperiodic(get_simulation(snapshot)) || throw(
+        ArgumentError(
+            "the simulation box is not periodic, so the particles cannot be translated periodically",
+        ),
+    )
+    recorded = _recorded_units(pc)
+    isnothing(recorded) && return nothing
+    lengths = boxlengths(snapshot; recorded...)
+    all(period .≈ lengths) || throw(
+        ArgumentError("the period $period is not the box lengths $lengths in the units of the particles"),
+    )
+    return nothing
 end

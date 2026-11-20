@@ -632,6 +632,27 @@ end
         # a third argument that is not a property name is the period
         @test translate_periodic(read_particles(s), center, 2BOX).dm.pos_x == x
         @test translate_periodic!(read_particles(s), center, 2BOX).dm.pos_x == x
+        @test translate_periodic_to_center(read_particles(s), center, 2BOX).dm.pos_x == x .- 2
+        @test translate_periodic_to_center(read_particles(s), center, 2BOX).props[:_origin] == center
+        @test translate_periodic_to_center!(read_particles(s), center, 2BOX).props[:_origin] == center
+        @test translate_periodic_to_center(read_particles(s), center, 2BOX, :pos).props[:_origin] == center
+        @test translate_periodic_to_center!(read_particles(s), center, 2BOX, :pos).props[:_origin] == center
+        pcmass = read_particles(s, [:dm => [:mass]])
+        @test !haskey(translate_periodic_to_center(pcmass, center, 2BOX).props, :_origin)
+        @test translate_periodic_to_center!(pcmass, center, 2BOX) === pcmass
+        @test_throws "the period [100.0, 100.0, 100.0] is not the box lengths [200.0, 200.0, 200.0] in the units of the particles" translate_periodic_to_center(
+            read_particles(s),
+            center,
+            fill(BOX, 3),
+        )
+        @test_throws "the simulation box is not periodic, so the particles cannot be translated periodically" translate_periodic_to_center(
+            read_particles(get_snapshot(mocksim(; periodic=false), 3)),
+            center,
+            2BOX,
+        )
+        # the halo is found in a collection shifted with a period
+        pcshifted = translate_periodic_to_center(read_particles(s), [100.0, 102.0, 100.0], 2BOX)
+        @test read_particles!(Halo(s, 2), pcshifted, :rvir).dm.id == [5]
 
         nonperiodic = get_snapshot(mocksim(; periodic=false), 3)
         x_box = read_particles(nonperiodic).dm.pos_x
