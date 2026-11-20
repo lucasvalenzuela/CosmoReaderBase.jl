@@ -858,6 +858,7 @@ end
                     p[:x] = p[:pos]
                     delete!(p, :pos)
                 end
+                haskey(pc.props, :_posprop) && (pc.props[:_posprop] = :x)
                 return pc
             end
             pcx = renamepos(pc)
@@ -1224,11 +1225,53 @@ end
             for p in values(pcx)
                 p.x = p.pos
             end
-            msg = "the origin of the positions of the particle collection refers to the position property :pos, not to :x"
+            msg = "the frame of the positions of the particle collection refers to the position property :pos, not to :x"
             @test_throws msg read_particles!(Halo(s, 2), pcx; posprop=:x)
             @test_throws msg read_particles!(Halo(s, 2), pcx, nothing, :rvir; posprop=:x)
             h = read_particles!(Halo(s, 2), typeprops, CosmoSphere(8.0); shift_to_center=true)
             @test h.props[:_posprop] === :pos
+
+            # positions wrapped around a center that is not the center of the box; halo 3 is at x = 160 and
+            # particle 6 is wrapped to x = -40
+            pcbox = read_particles(s, typeprops)
+            wrapcenter = [40.0, 40.0, 40.0]
+            pcw = translate_periodic(pcbox, wrapcenter)
+            @test pcw.props[:_wrapcenter] == wrapcenter
+            @test pcw.dm.pos[:, pcw.dm.id .== 6] == [-40.0; 40.0; 40.0;;]
+            @test read_particles!(Halo(s, 3), pcbox, nothing, :rvir).dm.id == [6]
+            @test read_particles!(Halo(s, 3), pcw, nothing, :rvir).dm.id == [6]
+            @test read_particles!(Halo(s, 3), pcw).dm.pos == [-40.0; 40.0; 40.0;;]
+            @test read_particles!(Halo(s, 3), pcw; shift_to_center=true).dm.pos == [0.0; 0.0; 0.0;;]
+            @test translate_periodic(pcbox, wrapcenter, 2BOX).props[:_wrapcenter] == wrapcenter
+            @test translate_periodic!(read_particles(s, typeprops), wrapcenter).props[:_wrapcenter] ==
+                  wrapcenter
+            @test translate_periodic!(read_particles(s, typeprops), wrapcenter, 2BOX).props[:_wrapcenter] ==
+                  wrapcenter
+            @test !haskey(
+                translate_periodic(read_particles(s, [:dm => [:mass]]), wrapcenter, 2BOX).props,
+                :_wrapcenter,
+            )
+
+            # a volume read is wrapped around the center of the volume
+            cuboid = CosmoCuboid([-60.0, 0.0, 0.0], [140.0, 80.0, 80.0])
+            pcv = read_particles(s, typeprops, cuboid)
+            @test pcv.props[:_wrapcenter] == wrapcenter
+            @test isnothing(pcv.props[:_origin])
+            hv = read_particles!(Halo(s, 3), pcv, nothing, :rvir)
+            @test hv.dm.id == [6]
+            @test hv.dm.pos == [-40.0; 40.0; 40.0;;]
+            @test hv.props[:_wrapcenter] == [-40.0, 40.0, 40.0]
+            pcv = read_particles(s, typeprops, cuboid; shift_to_center=true)
+            @test pcv.props[:_wrapcenter] == wrapcenter
+            @test pcv.props[:_origin] == wrapcenter
+            @test read_particles!(Halo(s, 3), pcv, nothing, :rvir; shift_to_center=true).dm.pos ==
+                  [0.0; 0.0; 0.0;;]
+            @test read_particles(s, typeprops, [6], [-40.0, 40.0, 40.0], 5.0).props[:_wrapcenter] ==
+                  [-40.0, 40.0, 40.0]
+
+            # a halo read from the snapshot is wrapped around its center
+            @test read_particles!(Halo(s, 3), typeprops).props[:_wrapcenter] == [160.0, 40.0, 40.0]
+            @test read_particles!(Halo(s, 3), typeprops, :rvir).props[:_wrapcenter] == [160.0, 40.0, 40.0]
         end
 
         @testset "Rotated positions" begin

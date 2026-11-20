@@ -124,7 +124,8 @@ function read_particles(
         pc,
         shift_to_center ? collect(centerpos) : nothing,
         _resolve_posprop(snapshot, typeprops),
-        idprop,
+        idprop;
+        wrapcenter=centerpos,
     )
     return pc
 end
@@ -205,7 +206,13 @@ function read_particles(
     end
     filter!(pc, geo, posprop)
     _delete_unrequested_prop!(pc, typeprops, posprop)
-    _set_frame!(pc, shift_to_center ? center : nothing, posprop, _resolve_idprop(snapshot, typeprops))
+    _set_frame!(
+        pc,
+        shift_to_center ? center : nothing,
+        posprop,
+        _resolve_idprop(snapshot, typeprops);
+        wrapcenter=center,
+    )
     return pc
 end
 
@@ -271,7 +278,13 @@ function read_particles(
         filter!(pc, geo, posprop)
         _delete_unrequested_prop!(pc, typeprops, posprop)
     end
-    _set_frame!(pc, shift_to_center ? center : nothing, posprop, _resolve_idprop(snapshot, typeprops))
+    _set_frame!(
+        pc,
+        shift_to_center ? center : nothing,
+        posprop,
+        _resolve_idprop(snapshot, typeprops);
+        wrapcenter=center,
+    )
     return pc
 end
 
@@ -403,11 +416,12 @@ function _copy_particles!(
     u::NamedTuple,
     origin,
     posprop::Symbol,
-    idprop::Symbol,
+    idprop::Symbol;
+    wrapcenter=nothing,
 )
     copy!(halo, pc)
     record_units!(halo, u.units, u.unitful)
-    _set_frame!(halo, origin, posprop, idprop)
+    _set_frame!(halo, origin, posprop, idprop; wrapcenter)
     return halo
 end
 
@@ -476,7 +490,15 @@ function read_particles!(
         filter!(pc; ids, idprop)
     end
 
-    _copy_particles!(halo, pc, (; units, unitful), shift_to_center ? centerpos : nothing, posprop, idprop)
+    _copy_particles!(
+        halo,
+        pc,
+        (; units, unitful),
+        shift_to_center ? centerpos : nothing,
+        posprop,
+        idprop;
+        wrapcenter=centerpos,
+    )
     return halo
 end
 
@@ -544,30 +566,43 @@ function _assert_same_snapshot(halo::AbstractHalo, pc::AbstractSimulationParticl
     return nothing
 end
 
-# Whether the positions of `pc` are coordinates of the box that are not wrapped around a center. The positions of
-# a halo in the box frame are wrapped around the halo center.
-_in_unwrapped_box_frame(pc::AbstractParticleCollection) = !(pc isa AbstractHalo) && isnothing(_origin(pc))
-
-# Returns the center of `halo` in the frame of the particle positions of `pc`, which is either a halo or has an
-# origin. For periodic boxes, this is the periodic image closest to the origin of the frame, or to the center of
-# `pc` for coordinates of the box.
-function _center_in_frame(halo::AbstractHalo, pc::AbstractSimulationParticleCollection, u::NamedTuple)
-    origin = _origin(pc)
-    reference = isnothing(origin) ? _halo_center(pc; u...) : origin
-    Δ = _halo_center(halo; u...) .- reference
-    snapshot = get_snapshot(pc)
-    if isperiodic(get_simulation(snapshot))
-        lengths = boxlengths(snapshot; u...)
-        Δ = Δ .- lengths .* round.(Δ ./ lengths)
-    end
-    return isnothing(origin) ? reference .+ Δ : Δ
+# Returns the position, in coordinates of the box, that the positions of `pc` are wrapped around: the recorded one,
+# otherwise the center of a halo, and otherwise the center of the box.
+function _wrapcenter(pc::AbstractParticleCollection, snapshot::AbstractSnapshot, u::NamedTuple)
+    pc isa AbstractSimulationParticleCollection &&
+        haskey(pc.props, :_wrapcenter) &&
+        return pc.props[:_wrapcenter]
+    pc isa AbstractHalo && return _halo_center(pc; u...)
+    return _cuboid_center(boxcorners(snapshot; u...)...)
 end
 
-# Throws if the positions of `pc` are relative to an origin that refers to a position property other than `posprop`.
+# Returns the center of `halo` in the frame of the positions of `pc`, the same center in coordinates of the box, and
+# whether `pc` has to be wrapped around the center to contain all particles within `radius` of it. In periodic
+# boxes, the center is the periodic image closest to the position that `pc` is wrapped around.
+function _halo_in_frame(halo::AbstractHalo, pc::AbstractParticleCollection, u::NamedTuple, radius=nothing)
+    snapshot = get_snapshot(halo)
+    center = _halo_center(halo; u...)
+    wrap = false
+    if isperiodic(get_simulation(snapshot))
+        wrapcenter = _wrapcenter(pc, snapshot, u)
+        lengths = boxlengths(snapshot; u...)
+        Δ = center .- wrapcenter
+        Δ = Δ .- lengths .* round.(Δ ./ lengths)
+        center = wrapcenter .+ Δ
+        # the positions of a halo without a recorded frame are not known to be wrapped around its center
+        wrap =
+            (pc isa AbstractHalo && !_frame_recorded(pc)) ||
+            (!isnothing(radius) && any(abs.(Δ) .+ radius .≥ lengths ./ 2))
+    end
+    origin = _origin(pc)
+    return (isnothing(origin) ? center : center .- origin), center, wrap
+end
+
+# Throws if the recorded frame of `pc` refers to a position property other than `posprop`.
 function _assert_frame_posprop(pc::AbstractParticleCollection, posprop::Symbol)
-    (isnothing(_origin(pc)) || _posprop(pc) === posprop) || throw(
+    (!_frame_recorded(pc) || _posprop(pc) === posprop) || throw(
         ArgumentError(
-            "the origin of the positions of the particle collection refers to the position property " *
+            "the frame of the positions of the particle collection refers to the position property " *
             ":$(_posprop(pc)), not to :$posprop",
         ),
     )
@@ -601,28 +636,23 @@ function read_particles!(
     u = _resolve_units(pc, units, unitful)
     ids = sort!(read_particle_ids(halo); alg=sortalg)
     pc_halo = filter(pc; ids, idprop, affect=typeprops)
+    _copy_particles!(halo, pc_halo, u, _origin(pc), posprop, idprop)
 
-    if _in_unwrapped_box_frame(pc)
-        _copy_particles!(halo, pc_halo, u, nothing, posprop, idprop)
-        _translate_periodic_to_halo!(halo, posprop, shift_to_center)
-    else
+    if any(p -> haskey(p, posprop), values(halo))
         _assert_frame_posprop(pc, posprop)
-        _copy_particles!(halo, pc_halo, u, _origin(pc), posprop, idprop)
-        if any(p -> haskey(p, posprop), values(halo))
-            # the halo can lie across the border of the region that `pc` is wrapped to
-            centerpos = _center_in_frame(halo, pc, u)
-            if shift_to_center
-                translate_periodic_to_center!(halo, centerpos, posprop)
-            else
-                translate_periodic!(halo, centerpos, posprop)
-            end
-        elseif shift_to_center
-            throw(
-                ArgumentError(
-                    "shift_to_center=true requires the position property :$posprop, but no particle type has it",
-                ),
-            )
+        # the halo can lie across the border of the region that `pc` is wrapped to
+        centerpos, _, _ = _halo_in_frame(halo, pc, u)
+        if shift_to_center
+            translate_periodic_to_center!(halo, centerpos, posprop)
+        else
+            translate_periodic!(halo, centerpos, posprop)
         end
+    elseif shift_to_center
+        throw(
+            ArgumentError(
+                "shift_to_center=true requires the position property :$posprop, but no particle type has it",
+            ),
+        )
     end
     return halo
 end
@@ -650,23 +680,10 @@ function read_particles!(
     radius isa Number && assert_pos_of_unit_type(radius, u.units, u.unitful)
     r = rscale * _get_val_or_halo_prop(radius, halo, u.units, u.unitful)
 
-    if _in_unwrapped_box_frame(pc)
-        centerpos = _halo_center(halo; u...)
-        snapshot = get_snapshot(pc)
-        # for periodic boxes, wrap the particles around the halo center if the sphere reaches across the box border
-        if isperiodic(get_simulation(snapshot))
-            lowerleft, upperright = boxcorners(snapshot; u...)
-            if any(centerpos .- r .≤ lowerleft) || any(centerpos .+ r .≥ upperright)
-                pc = translate_periodic(pc, centerpos, posprop; u...)
-            end
-        end
-    else
-        _assert_frame_posprop(pc, posprop)
-        centerpos = _center_in_frame(halo, pc, u)
-        # the sphere can reach across the border of the region that `pc` is wrapped to
-        isperiodic(get_simulation(get_snapshot(pc))) &&
-            (pc = translate_periodic(pc, centerpos, posprop; u...))
-    end
+    _assert_frame_posprop(pc, posprop)
+    centerpos, wrapcenter, wrap = _halo_in_frame(halo, pc, u, r)
+    # the sphere reaches across the border of the region that `pc` is wrapped to
+    wrap && (pc = translate_periodic(pc, centerpos, posprop; u...))
 
     pc_halo = filter(pc, CosmoHypersphere(centerpos, r), posprop; affect=typeprops)
 
@@ -675,7 +692,7 @@ function read_particles!(
         filter!(pc_halo; ids, idprop)
     end
 
-    _copy_particles!(halo, pc_halo, u, _origin(pc), posprop, idprop)
+    _copy_particles!(halo, pc_halo, u, _origin(pc), posprop, idprop; wrapcenter)
     shift_to_center && translate!(halo, -centerpos, posprop)
     return halo
 end

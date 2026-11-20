@@ -10,19 +10,24 @@ positions:
 - `props[:_origin]`: the position, in the units of the particles, that the positions are relative to,
   `nothing` if they are coordinates of the simulation box, or `:rotated` if the positions have been rotated, which
   makes their location in the simulation box unknown
-- `props[:_posprop]`: the position property that `props[:_origin]` refers to. If it is not recorded, the position
+- `props[:_wrapcenter]`: the position, in the units of the particles and in coordinates of the simulation box, that
+  the positions are periodically wrapped around: each particle is at its periodic image closest to it. If it is
+  not recorded, the positions of a halo are taken to be wrapped around its center, and other positions to lie in
+  the simulation box.
+- `props[:_posprop]`: the position property that `props[:_origin]` and `props[:_wrapcenter]` refer to. If it is not recorded, the position
   property is the identifier of the positions of the reader that the collection holds (see
   [`property_identifiers`](@ref CosmoReaderBase.property_identifiers)).
 - `props[:_idprop]`: the ID property. If it is not recorded, the ID property is the identifier of the IDs of the
   reader that the collection holds.
 
 Translating the position property with [`translate`](@extref CosmoParticles.translate),
+[`translate_periodic`](@ref CosmoParticles.translate_periodic),
 [`translate_periodic_to_center`](@ref CosmoParticles.translate_periodic_to_center), or their in-place versions
-moves the recorded origin accordingly. A period passed to `translate_periodic_to_center` has to be the box lengths in
-the units of the particles. Rotating the position property with [`rotate`](@extref CosmoParticles.rotate)
-or [`rotate!`](@extref CosmoParticles `LinearAlgebra.rotate!`) records the origin `:rotated`, after which reading halo
-particles from the collection and periodic translations throw. `translate` and `translate!` without a property translate the position
-property. Selecting particles by a geometry or by their IDs with
+updates the recorded frame. A period passed to the periodic translations has to be the box lengths in the units of
+the particles. `translate` and `translate!` without a property translate the position property. Rotating the
+position property with [`rotate`](@extref CosmoParticles.rotate) or
+[`rotate!`](@extref CosmoParticles `LinearAlgebra.rotate!`) records the origin `:rotated`, after which reading halo
+particles from the collection and periodic translations throw. Selecting particles by a geometry or by their IDs with
 [`filter`](@ref Base.filter(::AbstractSimulationParticleCollection, ::CosmoParticles.AbstractCosmoGeometry)),
 [`delete`](@extref CosmoParticles.delete), and their in-place versions uses the position and ID properties by default.
 """
@@ -174,13 +179,30 @@ end
 _holds(pc::AbstractParticleCollection, prop::Symbol) = any(p -> haskey(p, prop), values(pc))
 _holds(p::AbstractParticles, prop::Symbol) = haskey(p, prop)
 
-# Records the frame of the positions of `pc` and its ID property.
-function _set_frame!(pc::AbstractSimulationParticleCollection, origin, posprop::Symbol, idprop::Symbol)
+# Records the frame of the positions of `pc` and its ID property. Without `wrapcenter`, the positions are not
+# recorded as wrapped.
+function _set_frame!(
+    pc::AbstractSimulationParticleCollection,
+    origin,
+    posprop::Symbol,
+    idprop::Symbol;
+    wrapcenter=nothing,
+)
     pc.props[:_origin] = origin
     pc.props[:_posprop] = posprop
     pc.props[:_idprop] = idprop
+    if isnothing(wrapcenter)
+        delete!(pc.props, :_wrapcenter)
+    else
+        pc.props[:_wrapcenter] = collect(wrapcenter)
+    end
     return pc
 end
+
+# Whether the frame of the positions of `pc` is recorded.
+_frame_recorded(pc::AbstractSimulationParticleCollection) =
+    !isnothing(_origin(pc)) || haskey(pc.props, :_wrapcenter)
+_frame_recorded(::AbstractParticleCollection) = false
 
 # Throws if the positions of `pc` have been rotated, so that their location in the simulation box is unknown.
 # `action` describes what requires the location.
@@ -208,17 +230,30 @@ function _rotate_frame!(pc::AbstractSimulationParticleCollection, props)
     return pc
 end
 
+# Whether `prop` is the position property of the frame of `pc`. If no position property is recorded and `prop` is an
+# identifier of the positions, it is recorded.
+function _frame_posprop!(pc::AbstractSimulationParticleCollection, prop::Symbol)
+    haskey(pc.props, :_posprop) && return prop === pc.props[:_posprop]
+    snapshot = get_snapshot(pc)
+    prop in property_identifiers(snapshot, position_property(snapshot)) || return false
+    pc.props[:_posprop] = prop
+    return true
+end
+
+# Records that the property `prop` of `pc` has been wrapped periodically around `centerpos`, given in the frame of
+# `pc`, if `prop` is the position property of the frame.
+function _wrap_frame!(pc::AbstractSimulationParticleCollection, centerpos, prop::Symbol)
+    _frame_posprop!(pc, prop) || return pc
+    origin = _origin(pc)
+    pc.props[:_wrapcenter] = isnothing(origin) ? collect(centerpos) : origin .+ centerpos
+    return pc
+end
+
 # Records that the property `prop` of `pc` has been translated by `Δx`, which moves the origin of the frame if
 # `prop` is the position property of the frame.
 function _translate_origin!(pc::AbstractSimulationParticleCollection, Δx, prop::Symbol)
     all(iszero, Δx) && return pc
-    if haskey(pc.props, :_posprop)
-        prop === pc.props[:_posprop] || return pc
-    else
-        snapshot = get_snapshot(pc)
-        prop in property_identifiers(snapshot, position_property(snapshot)) || return pc
-        pc.props[:_posprop] = prop
-    end
+    _frame_posprop!(pc, prop) || return pc
     origin = _origin(pc)
     origin === :rotated && return pc
     pc.props[:_origin] = isnothing(origin) ? -Δx : origin .- Δx
@@ -822,7 +857,7 @@ function CosmoParticles.translate_periodic(
     isperiodic(get_simulation(snapshot)) || return translate(pc, zero(centerpos), posprop)
 
     lengths = boxlengths(snapshot; resolved...)
-    return translate_periodic(pc, centerpos, lengths, posprop)
+    return _translate_periodic(pc, centerpos, lengths, posprop)
 end
 
 
@@ -873,7 +908,7 @@ function CosmoParticles.translate_periodic!(
     isperiodic(get_simulation(snapshot)) || return pc
 
     lengths = boxlengths(snapshot; resolved...)
-    return translate_periodic!(pc, centerpos, lengths, posprop)
+    return _translate_periodic!(pc, centerpos, lengths, posprop)
 end
 
 
@@ -987,6 +1022,43 @@ end
 
 # The forms with a period record the frame like the forms without one. The period has to be the box lengths in the
 # units of the particles.
+function CosmoParticles.translate_periodic(
+    pc::AbstractSimulationParticleCollection,
+    centerpos,
+    period,
+    prop::Symbol,
+)
+    _assert_box_period(pc, period)
+    return _translate_periodic(pc, centerpos, period, prop)
+end
+function CosmoParticles.translate_periodic(pc::AbstractSimulationParticleCollection, centerpos, period)
+    posprop = _posprop(pc)
+    return _holds(pc, posprop) ? translate_periodic(pc, centerpos, period, posprop) : copy(pc)
+end
+
+function CosmoParticles.translate_periodic!(
+    pc::AbstractSimulationParticleCollection,
+    centerpos,
+    period,
+    prop::Symbol,
+)
+    _assert_box_period(pc, period)
+    return _translate_periodic!(pc, centerpos, period, prop)
+end
+function CosmoParticles.translate_periodic!(pc::AbstractSimulationParticleCollection, centerpos, period)
+    posprop = _posprop(pc)
+    return _holds(pc, posprop) ? translate_periodic!(pc, centerpos, period, posprop) : pc
+end
+
+function _translate_periodic(pc::AbstractSimulationParticleCollection, centerpos, period, prop::Symbol)
+    pcnew = @invoke translate_periodic(pc::AbstractParticleCollection, centerpos, period, prop::Symbol)
+    return _wrap_frame!(pcnew, centerpos, prop)
+end
+function _translate_periodic!(pc::AbstractSimulationParticleCollection, centerpos, period, prop::Symbol)
+    @invoke translate_periodic!(pc::AbstractParticleCollection, centerpos, period, prop::Symbol)
+    return _wrap_frame!(pc, centerpos, prop)
+end
+
 function CosmoParticles.translate_periodic_to_center(
     pc::AbstractSimulationParticleCollection,
     centerpos,
@@ -1031,6 +1103,7 @@ function _translate_periodic_to_center(
 )
     pcnew =
         @invoke translate_periodic_to_center(pc::AbstractParticleCollection, centerpos, period, prop::Symbol)
+    _wrap_frame!(pcnew, centerpos, prop)
     return _translate_origin!(pcnew, -centerpos, prop)
 end
 function _translate_periodic_to_center!(
@@ -1040,6 +1113,7 @@ function _translate_periodic_to_center!(
     prop::Symbol,
 )
     @invoke translate_periodic_to_center!(pc::AbstractParticleCollection, centerpos, period, prop::Symbol)
+    _wrap_frame!(pc, centerpos, prop)
     return _translate_origin!(pc, -centerpos, prop)
 end
 
