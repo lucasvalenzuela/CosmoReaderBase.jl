@@ -683,6 +683,11 @@ end
         pc = read_particles(s, typeprops, cuboid; shift_to_center=true)
         @test pc.dm.id == [1]
         @test pc.dm.pos == [1.5; 0.0; 0.0;;]
+        msg = "shift_to_center=true requires the position property :pos, but no particle type has it"
+        for geo in (CosmoSphere(center, 5.0), cuboid)
+            @test_throws msg read_particles(s, [:dm => [:id, :mass]], geo; shift_to_center=true)
+        end
+        @test_throws msg read_particles(s, [:dm => [:id, :mass]], cuboid; exact=true, shift_to_center=true)
 
         # positions are read for the selection, but returned only if requested
         pc = read_particles(s, [:dm => [:mass], :gas => [:pos]], CosmoSphere(center, 5.0))
@@ -694,8 +699,9 @@ end
         @test pc.dm.id == [1]
 
         pc = read_particles(s, [:dm => [:pos]], [2, 4], center, 5.0)
-        @test pc.dm.id == [2]
+        @test collect(keys(pc.dm)) == [:pos]
         @test pc.dm.pos_x == [-2.0]
+        @test read_particles(s, [:dm => [:id, :pos]], [2, 4], center, 5.0).dm.id == [2]
 
         @test read_particles(s, :gas, :mass).gas.mass == [1.0, 1.0, 1.0]
         @test collect(keys(read_particles(s, :dm, [:id, :mass]).dm)) == [:id, :mass]
@@ -719,15 +725,18 @@ end
             @test h.dm.id == [1]
             @test h.gas.id == [7]
             h = read_particles!(Halo(s, 1), [:dm => [:mass]], CosmoSphere(3.0))
-            @test h.dm.id == [1]
-            @test !haskey(h.dm, :pos)
+            @test collect(keys(h.dm)) == [:mass]
+            @test h.dm.mass == [2.0]
+            @test collect(keys(read_particles!(Halo(s, 1), [:dm => [:mass]], :rvir).dm)) == [:mass]
+            @test collect(keys(read_particles!(Halo(s, 1), [:dm => [:mass]], :rvir; readall=true).dm)) ==
+                  [:mass]
             h = read_particles!(Halo(s, 1), typeprops; shift_to_center=true)
             @test h.dm.pos_x == [2.0, -4.0]
             @test h.props[:_origin] == [2.0, 100.0, 100.0]
 
             # without positions
             h = read_particles!(Halo(s, 1), [:dm => [:mass]])
-            @test h.dm.id == [1, 2]
+            @test collect(keys(h.dm)) == [:mass]
             @test h.dm.mass == [2.0, 2.0]
             msg = "shift_to_center=true requires the position property :pos, but no particle type has it"
             @test_throws msg read_particles!(Halo(s, 1), [:dm => [:mass]]; shift_to_center=true)
@@ -789,10 +798,60 @@ end
             @test sort(sh.dm.id) == [1, 2]
 
             pcmass = read_particles(s, [:dm => [:id, :mass]])
-            msg = "selecting particles within a radius requires the position property :pos, but particle type :dm does not have it"
+            msg = "selecting the particles within a radius requires the property :pos, but particle type :dm does not have it"
             @test_throws msg read_particles!(Halo(s, 1), pcmass, nothing, 5.0)
             @test_throws msg read_particles!(Halo(s, 2), pcmass, nothing, CosmoSphere(3.0))
             @test_throws msg read_particles!(Subhalo(s, 1), read_particles!(Halo(s, 1), pcmass), nothing, 3.0)
+
+            # the result has exactly the requested properties
+            pcall = read_particles(s, [:dm => [:id, :pos, :mass], :gas => [:id, :pos, :mass]])
+            for args in ((:rvir,), (CosmoSphere(3.0),))
+                h = read_particles!(Halo(s, 2), pcall, [:dm => [:pos, :mass]], args...)
+                @test collect(keys(h)) == [:dm]
+                @test collect(keys(h.dm)) == [:pos, :mass]
+                @test h.dm.pos == [100.0; 104.0; 100.0;;]
+                @test_throws "shift_to_center=true requires the position property :pos, but no particle type has it" read_particles!(
+                    Halo(s, 2),
+                    pcall,
+                    [:dm => [:mass]],
+                    args...;
+                    shift_to_center=true,
+                )
+            end
+            # shifting requires positions also in the reads from the snapshot within a radius
+            shiftmsg = "shift_to_center=true requires the position property :pos, but no particle type has it"
+            for args in ((:rvir,), (CosmoSphere(3.0),))
+                @test_throws shiftmsg read_particles!(
+                    Halo(s, 2),
+                    [:dm => [:mass]],
+                    args...;
+                    shift_to_center=true,
+                )
+                @test_throws shiftmsg read_particles!(
+                    Halo(s, 2),
+                    [:dm => [:mass]],
+                    args...;
+                    readall=true,
+                    shift_to_center=true,
+                )
+            end
+            @test_throws shiftmsg read_particles(
+                s,
+                [:dm => [:id, :mass]],
+                [5],
+                [100.0, 102.0, 100.0],
+                5.0;
+                shift_to_center=true,
+            )
+            @test collect(keys(read_particles!(Halo(s, 2), pcall, [:dm => [:mass]]).dm)) == [:mass]
+            @test collect(
+                keys(read_particles!(Halo(s, 2), pcall, [:dm => [:mass]], :rvir; readall=true).dm),
+            ) == [:mass]
+            msg = "selecting the particles of the halo by their IDs requires the property :id, but particle type :dm does not have it"
+            pcnoid = read_particles(s, [:dm => [:pos, :mass]])
+            @test_throws msg read_particles!(Halo(s, 2), pcnoid)
+            @test_throws msg read_particles!(Halo(s, 2), pcnoid, :rvir)
+            @test read_particles!(Halo(s, 2), pcnoid, :rvir; readall=true).dm.mass == [2.0, 2.0]
 
             msg = "the particle collection belongs to a different snapshot than the halo"
             s2 = get_snapshot(mocksim(), 2)
@@ -885,7 +944,7 @@ end
             sphere = CosmoSphere([100.0, 95.0, 100.0], 3.0)
             @test read_particles(sx, [:dm => [:id, :x]], sphere).dm.id == [5]
             @test read_particles(s, [:dm => [:id]], sphere).dm.id == Int[]
-            pcsel = read_particles(sx, [:dm => [:id]], sphere; shift_to_center=true)
+            pcsel = read_particles(sx, [:dm => [:id]], sphere)
             @test pcsel.dm.id == [5]
             @test collect(keys(pcsel.dm)) == [:id]
             @test pcsel.props[:_posprop] === :x
@@ -949,7 +1008,7 @@ end
             @test h.dm.pos == read_particles!(Halo(s, 1), typeprops, :rvir; shift_to_center=true).dm.pos
             @test read_particles!(Halo(sr, 1), [:dm => [:pid]], CosmoSphere(3.0)).dm.pid ==
                   read_particles!(Halo(s, 1), [:dm => [:id]], CosmoSphere(3.0)).dm.id
-            @test read_particles(sr, [:dm => [:pos]], [2, 4], [2.0, 100.0, 100.0], 5.0).dm.pid == [2]
+            @test read_particles(sr, [:dm => [:pid, :pos]], [2, 4], [2.0, 100.0, 100.0], 5.0).dm.pid == [2]
 
             # from a collection
             pcr = read_particles(sr)
@@ -1216,7 +1275,13 @@ end
             @test read_particles!(Halo(s, 2), pcw, nothing, CosmoSphere(3.0)).dm.pos ==
                   [100.0; 102.0; 100.0;;]
             msg = "shift_to_center=true requires the position property :pos, but no particle type has it"
-            pcmass = read_particles(s, [:dm => [:id, :mass]], CosmoSphere(center, 10.0); shift_to_center=true)
+            pcmass = read_particles(
+                s,
+                [:dm => [:id, :pos, :mass]],
+                CosmoSphere(center, 10.0);
+                shift_to_center=true,
+            )
+            delete!(pcmass.dm, :pos)
             @test read_particles!(Halo(s, 2), pcmass).dm.id == [5]
             @test_throws msg read_particles!(Halo(s, 2), pcmass; shift_to_center=true)
 
