@@ -143,7 +143,10 @@ function add_property!(
     default_identifier::Symbol,
     identifiers::Symbol...,
 )
-    isnothing(rownames) || eltype(rownames) === Symbol || throw(ArgumentError("row names must be Symbols"))
+    isnothing(rownames) ||
+        isempty(rownames) ||
+        eltype(rownames) === Symbol ||
+        throw(ArgumentError("row names must be Symbols"))
     _check_identifier_free(c, prop, default_identifier)
     foreach(identifier -> _check_identifier_free(c, prop, identifier), identifiers)
 
@@ -393,7 +396,7 @@ function set_rownames!(c::PropertyConfig, prop, rownames::Union{Nothing,Tuple{Va
     identifiers = [key for (key, val) in pairs(c.identifiers) if val == prop]
 
     for identifier in identifiers
-        if isnothing(rownames)
+        if isnothing(rownames) || isempty(rownames)
             delete!(c.rownames, identifier)
         else
             c.rownames[identifier] = rownames
@@ -725,6 +728,7 @@ ParticleTypeConfig{T}() where {T} = ParticleTypeConfig(Dict{T,Symbol}(), Dict{Sy
     add_particle_type!(config::ParticleTypeConfig, prop, identifier, index)
 
 Adds the particle type `prop` with the given identifier and 1-based index to the configuration and returns `config`.
+An existing particle type `prop` is replaced, and the identifier must not belong to another particle type.
 
 Example usage:
 ```jldoctest
@@ -749,6 +753,16 @@ julia> c[:stars], particleindex(c, :stars)
 - `index::Int`: 1-based indices with which Julia should access arrays for the particle type, e.g. `1` or `2`
 """
 function add_particle_type!(c::ParticleTypeConfig, prop, identifier, index)
+    owner = get(c.identifiers, identifier, prop)
+    isequal(owner, prop) || throw(
+        ArgumentError(
+            "the identifier $(repr(identifier)) already belongs to the particle type $(repr(owner)), " *
+            "delete that particle type first with `delete!`",
+        ),
+    )
+    # an existing particle type is replaced with its identifier and index
+    @invoke delete!(c::ParticleTypeConfig, prop::Any)
+
     c.props[prop] = identifier
     c.identifiers[identifier] = prop
     c.indices[identifier] = index

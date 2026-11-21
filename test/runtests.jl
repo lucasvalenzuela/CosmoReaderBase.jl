@@ -1676,6 +1676,12 @@ end
         @test c.rownames[:zs] == (:H, :He, :Fe)
         set_rownames!(c, "ZS", nothing)
         @test !haskey(c.rownames, :zs)
+        set_rownames!(c, "ZS", (:H,))
+        set_rownames!(c, "ZS", ())
+        @test !haskey(c.rownames, :zs)
+        add_property!(c, "EMPTY", (nothing, nothing), (), :empty)
+        @test !haskey(c.rownames, :empty)
+        delete!(c, :empty)
 
         c2 = copy(c)
         delete!(c2, :Coordinates)
@@ -1768,6 +1774,17 @@ end
         @test haskey(c, :gas)
         delete!(c2, 1)
         @test !haskey(c2, :dm)
+
+        # adding a particle type again replaces its identifier and index
+        c2 = copy(c)
+        add_particle_type!(c2, 0, :gas0, 3)
+        @test !haskey(c2, :gas) && c2[:gas0] == 0 && particleindex(c2, :gas0) == 3
+        @test !haskey(c2.indices, :gas)
+        add_particle_type!(c2, 0, :gas0, 1)
+        @test particleindex(c2, :gas0) == 1
+        msg = "the identifier :dm already belongs to the particle type 1, delete that particle type first with `delete!`"
+        @test_throws msg add_particle_type!(c2, 4, :dm, 5)
+        @test c2[:dm] == 1 && !hasname(c2, 4)
 
         c = ParticleTypeConfig{Symbol}()
         add_particle_type!(c, :PartType0, :gas, 1)
