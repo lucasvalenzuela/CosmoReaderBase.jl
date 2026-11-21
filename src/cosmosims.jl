@@ -5,10 +5,7 @@ Abstract type for representing different configurations for cosmological simulat
 
 This type is not exported; it is accessible as `CosmoReaderBase.AbstractCosmoReaderConfig`.
 
-Subtypes have to implement the following methods:
-- [`particle_properties`](@ref)
-- [`halo_properties`](@ref)
-- [`subhalo_properties`](@ref)
+The methods that subtypes implement are listed in [Implementing a Reader](@ref).
 """
 abstract type AbstractCosmoReaderConfig end
 
@@ -87,22 +84,9 @@ Abstract type for representing a cosmological simulation.
 
 This type is not exported; it is accessible as `CosmoReaderBase.AbstractCosmoSimulation`.
 
-Subtypes have to implement the following methods:
-- [`has_tree`](@ref)
-- [`get_tree`](@ref)
-- [`get_snapshot`](@ref)
-- [`get_nearest_snapshot`](@ref): optional for performance
-- [`get_first_snapshot`](@ref)
-- [`get_last_snapshot`](@ref)
-- [`snapshots`](@ref)
-- [`cosmology`](@ref)
-- [`isperiodic`](@ref)
-- [`is_cosmological`](@ref)
-- [`boxcorners`](@ref)
-- [`boxlengths`](@ref)
-- [`get_name`](@ref)
-- [`get_config`](@ref): if `config` is not a field
-- [`get_dir`](@ref): if `dir` is not a field
+The methods that subtypes implement are listed in [Implementing a Reader](@ref). The default methods of
+[`get_config`](@ref) and [`get_dir`](@ref) exist only for [`CosmoSimulation`](@ref)s, so other subtypes implement
+them.
 """
 abstract type AbstractCosmoSimulation end
 
@@ -537,13 +521,7 @@ Abstract type for representing simulation snapshots in time.
 
 Usually has the fields `sim::<:AbstractCosmoSimulation` and `id`.
 
-Subtypes have to implement the following methods:
-- [`prev_snapshot`](@ref)
-- [`next_snapshot`](@ref)
-- [`CosmoParticles.redshift`](@ref)
-- [`simulation_time_isolated`](@ref)
-- [`get_simulation`](@ref) if `sim` is not a field
-- [`get_snapshotid`](@ref) if `id` is not a field
+The methods that subtypes implement are listed in [Implementing a Reader](@ref).
 
 Subtypes that define [`Base.:(==)`](@extref) also have to define a matching [`Base.hash`](@extref), since the equality and hashing of
 particle collections, halos, and halo lists use those of their snapshots.

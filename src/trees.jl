@@ -5,8 +5,7 @@ Abstract type representing the merger tree of a simulation `S<:AbstractCosmoSimu
 
 This type is not exported; it is accessible as `CosmoReaderBase.AbstractMergerTree`.
 
-Subtypes have to implement the following methods:
-- [`get_simulation(::AbstractMergerTree)`](@ref): if `simulation` is not a field
+The methods that subtypes implement are listed in [Implementing a Reader](@ref).
 """
 abstract type AbstractMergerTree{S} end
 
@@ -19,30 +18,7 @@ Abstract type representing a halo in the merger tree of a simulation.
 
 This type is not exported; it is accessible as `CosmoReaderBase.AbstractMergerTreeNode`.
 
-Subtypes have to implement the following methods:
-- [`has_prop(::AbstractMergerTreeNode, prop)`](@ref)
-- [`read_prop_simunits(::AbstractMergerTreeNode, ::Symbol)`](@ref)
-- [`convert_halonode_prop`](@ref)
-- [`get_halo(::AbstractMergerTreeNode)`](@ref)
-- [`get_subhalo(::AbstractMergerTreeNode)`](@ref)
-- [`get_tree_node(::AbstractMergerTree, ::Subhalo)`](@ref)
-- [`get_tree_node(::AbstractMergerTree, ::Halo)`](@ref): if the tree represents `Halo`s
-- [`first_progenitor`](@ref)
-- [`first_progenitor_at`](@ref): optional for performance
-- [`descendant`](@ref)
-- [`next_progenitor_sibling`](@ref)
-- [`prev_progenitor_sibling`](@ref): optional for performance
-- [`first_progenitor_sibling`](@ref): optional for performance
-- [`first_progenitors`](@ref): optional for performance
-- [`first_progenitors_and_self`](@ref): optional for performance
-- [`descendants`](@ref): optional for performance
-- [`descendant_at`](@ref): optional for performance
-- [`descendants_and_self`](@ref): optional for performance
-- [`direct_progenitors`](@ref): optional for performance
-- [`progenitor_siblings`](@ref): optional for performance
-- [`get_tree(::AbstractMergerTreeNode)`](@ref): if `tree` is not a field
-- [`get_snapshot(::AbstractMergerTreeNode)`](@ref): if `snapshot` is not a field
-- [`Base.:(==)`](@extref): for some of the default traversal methods to work
+The methods that subtypes implement are listed in [Implementing a Reader](@ref).
 """
 abstract type AbstractMergerTreeNode end
 

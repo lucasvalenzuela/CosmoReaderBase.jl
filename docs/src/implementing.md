@@ -69,9 +69,12 @@ simulation output to read. The default methods of `get_nearest_snapshot` pass th
 | [`particle_properties(config)`](@ref particle_properties) |                                           | for [`CosmoSimulation`](@ref)s      |
 | [`halo_properties(config)`](@ref halo_properties)         |                                           | for [`CosmoSimulation`](@ref)s      |
 | [`subhalo_properties(config)`](@ref subhalo_properties)   |                                           | for [`CosmoSimulation`](@ref)s      |
-| [`get_config(sim)`](@ref get_config), [`get_dir(sim)`](@ref get_dir) |                                | if `config` and `dir` are not fields |
+| [`get_config(sim)`](@ref get_config), [`get_dir(sim)`](@ref get_dir) |                                | defaults only for [`CosmoSimulation`](@ref)s |
 
 ### Methods for snapshots
+
+Snapshot types that define [`==`](@extref Base.:(==)) also have to define a matching [`hash`](@extref Base.hash),
+since the equality and hashing of particle collections, halos, and halo lists use those of their snapshots.
 
 | Method                                                      | Keyword arguments                   | Notes                                |
 |:------------------------------------------------------------|:------------------------------------|:-------------------------------------|

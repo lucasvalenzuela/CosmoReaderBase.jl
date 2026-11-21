@@ -620,9 +620,7 @@ under keys beginning with an underscore, see [`AbstractSimulationParticleCollect
 
 Two `Halo`s are equal ([`==`](@extref Base.:(==))) if they have the same snapshot, id and particles; `props` is not compared.
 
-The following methods have to be implemented for `Halo{<:AbstractSnapshot}`:
-- [`get_subhalos`](@ref)
-- [`get_main_subhalo`](@ref)
+The methods that readers implement for their halos are listed in [Implementing a Reader](@ref).
 """
 struct Halo{AS<:AbstractSnapshot,AP<:AbstractParticles,T} <: AbstractHalo{AS,AP,T}
     snapshot::AS
@@ -648,10 +646,7 @@ under keys beginning with an underscore, see [`AbstractSimulationParticleCollect
 
 Two `Subhalo`s are equal ([`==`](@extref Base.:(==))) if they have the same snapshot, id and particles; `props` is not compared.
 
-The following methods have to be implemented for `Subhalo{<:AbstractSnapshot}`:
-- [`get_halo(::Subhalo)`](@ref)
-- [`is_main_subhalo`](@ref)
-- [`get_parent_subhalo`](@ref) if parent subhalos exist
+The methods that readers implement for their subhalos are listed in [Implementing a Reader](@ref).
 """
 struct Subhalo{AS<:AbstractSnapshot,AP<:AbstractParticles,T} <: AbstractHalo{AS,AP,T}
     snapshot::AS
