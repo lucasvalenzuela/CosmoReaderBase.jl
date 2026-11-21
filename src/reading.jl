@@ -934,7 +934,7 @@ julia> read_particle_ids(Halo(snapshot, 1))
 read_particle_ids(::AbstractHalo)
 
 """
-    read_prop(halo::AbstractHalo, prop::Symbol)
+    read_prop(halo::AbstractHalo, prop::Symbol; units=:physical, unitful=false, kwargs...)
 
 Returns the halo property.
 
@@ -946,7 +946,9 @@ If `halo.props` contains the property, that value in simulation units is used. O
   units, respectively
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`
-- `verbose::Bool=false`: whether the output should be verbose or not
+
+Further keyword arguments are reader-specific and passed on to
+[`read_prop_simunits`](@ref read_prop_simunits(::AbstractHalo, ::Symbol)) when the value is read.
 
 # Examples
 ```jldoctest
@@ -1000,12 +1002,13 @@ has_prop(::AbstractHalo, ::Symbol)
 function read_prop_simunits end
 
 """
-    CosmoReaderBase.read_prop_simunits(halo::AbstractHalo, prop::Symbol; verbose=false)
+    CosmoReaderBase.read_prop_simunits(halo::AbstractHalo, prop::Symbol; kwargs...)
 
 Returns the halo property in simulation units.
 
 Contrary to [`read_prop`](@ref), this function always reads in the value from the simulation.
-Packages implement this method for their halo types.
+Packages implement this method for their halo types. It can accept reader-specific keyword arguments, which
+[`read_prop`](@ref) passes on.
 
 # Examples
 ```jldoctest

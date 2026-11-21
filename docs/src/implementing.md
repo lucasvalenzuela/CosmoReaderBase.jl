@@ -111,7 +111,7 @@ The [`Halos`](@ref) and [`Subhalos`](@ref) returned by `read_halos` and `read_su
 | [`read_subhalos(snapshot, props[, ids])`](@ref read_subhalos)                  | `units`, `unitful` |                                          |
 | [`read_particle_ids(halo)`](@ref read_particle_ids)                            |                    | for `Halo`s and `Subhalo`s; returns a new array on each call |
 | [`has_prop(halo, prop)`](@ref has_prop(::AbstractHalo, ::Symbol))              |                    | for `Halo`s and `Subhalo`s               |
-| [`read_prop_simunits(halo, prop)`](@ref read_prop_simunits(::AbstractHalo, ::Symbol)) |             | for `Halo`s and `Subhalo`s               |
+| [`read_prop_simunits(halo, prop)`](@ref read_prop_simunits(::AbstractHalo, ::Symbol)) | reader-specific | for `Halo`s and `Subhalo`s; receives the further keyword arguments of `read_prop` |
 | [`convert_halo_prop(val, prop, halo)`](@ref convert_halo_prop)                 | `units`, `unitful` | for `Halo`s and `Subhalo`s, without defaults |
 | [`get_subhalos(halo)`](@ref get_subhalos)                                      |                    |                                          |
 | [`get_main_subhalo(halo)`](@ref get_main_subhalo)                              |                    |                                          |
