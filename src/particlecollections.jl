@@ -655,6 +655,15 @@ struct Subhalo{AS<:AbstractSnapshot,AP<:AbstractParticles,T} <: AbstractHalo{AS,
     particles::OrderedDict{Symbol,AP}
 end
 
+# The ID follows the snapshot in the constructors, so particles in its place are a missing ID.
+_assert_halo_id(id, H::Type) =
+    id isa Union{AbstractParticles,Pair} && throw(
+        ArgumentError(
+            "the ID of a $(nameof(H)) cannot be a $(nameof(typeof(id))); the ID follows the snapshot, " *
+            "e.g., $(nameof(H))(snapshot, id, particles...)",
+        ),
+    )
+
 for H in [:Halo, :Subhalo]
     quote
         """
@@ -682,6 +691,7 @@ for H in [:Halo, :Subhalo]
             id::T,
             props=Dict{Symbol,Any}(),
         ) where {AP<:AbstractParticles,AS<:AbstractSnapshot,T}
+            _assert_halo_id(id, $H)
             return $H{AS,AP,T}(snapshot, id, Dict{Symbol,Any}(props), OrderedDict{Symbol,AP}())
         end
         function $H(s::AS, id, props=Dict{Symbol,Any}()) where {AS<:AbstractSnapshot}
@@ -715,6 +725,7 @@ for H in [:Halo, :Subhalo]
             pair::Pair{Symbol,AP},
             pairs::Pair{Symbol,AP}...,
         ) where {AP<:AbstractParticles,AS<:AbstractSnapshot,T}
+            _assert_halo_id(id, $H)
             $H{AS,AP,T}(snapshot, id, Dict{Symbol,Any}(props), _particles_dict(AP, (pair, pairs...)))
         end
         function $H(
@@ -727,7 +738,7 @@ for H in [:Halo, :Subhalo]
         end
 
         """
-            $($(String(H)))(snapshot::AbstractSnapshot, [props,] p::Particles...)
+            $($(String(H)))(snapshot::AbstractSnapshot, id, [props,] p::Particles...)
 
         Create a $($(lowercase(String(H)))) particle collection for the given `snapshot` from multiple
         [`Particles`](@extref CosmoParticles.Particles).
@@ -752,6 +763,7 @@ for H in [:Halo, :Subhalo]
         ```
         """
         function $H(snapshot::AbstractSnapshot, id, props::AbstractDict, p::Particles, ps::Particles...)
+            _assert_halo_id(id, $H)
             particles = _particles_dict(Particles, (q.type => q for q in (p, ps...)))
             return $H(snapshot, id, Dict{Symbol,Any}(props), particles)
         end

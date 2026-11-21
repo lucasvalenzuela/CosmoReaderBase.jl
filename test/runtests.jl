@@ -227,6 +227,26 @@ end
             @test pc2.dm === pc.dm
         end
 
+        @testset "Halo constructors" begin
+            for H in (Halo, Subhalo)
+                h = H(s, 2, Particles(:dm), Particles(:gas))
+                @test h.id == 2
+                @test collect(keys(h)) == [:dm, :gas]
+                @test H(s, 2, Dict(:mvir => 1.0), Particles(:dm)).props[:mvir] == 1.0
+                @test collect(keys(H(s, 2, :dm => Particles(:dm)))) == [:dm]
+                msg = "the ID of a $(nameof(H)) cannot be a Particles; the ID follows the snapshot, e.g., $(nameof(H))(snapshot, id, particles...)"
+                @test_throws msg H(s, Particles(:dm))
+                @test_throws msg H(s, Particles(:dm), Particles(:gas))
+                @test_throws msg H(Particles, s, Particles(:dm))
+                @test_throws "the ID of a $(nameof(H)) cannot be a Pair" H(s, :dm => Particles(:dm))
+                @test_throws "the ID of a $(nameof(H)) cannot be a Pair" H(
+                    s,
+                    :dm => Particles(:dm),
+                    :gas => Particles(:gas),
+                )
+            end
+        end
+
         @testset "Transformations" begin
             @test translate(pc, [1.0, 0.0, 0.0]).dm.pos == pc.dm.pos .+ [1.0, 0.0, 0.0]
             @test rotate(pc, [0 1 0; -1 0 0; 0 0 1]).gas.pos_x == pc.gas.pos_y
