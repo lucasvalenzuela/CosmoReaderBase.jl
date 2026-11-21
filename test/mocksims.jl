@@ -252,10 +252,11 @@ function CRB.read_particles_in_cuboid(
     pc = read_particles(s, with_props(typeprops, posprop); units, unitful)
     center = (lowerleft .+ upperright) ./ 2
     lengths = boxlengths(s; units, unitful)
-    # the positions under each requested identifier are wrapped and shifted
+    # the positions under each requested identifier are wrapped in periodic boxes and shifted
     positions() =
         [(p, prop) for p in values(pc) for prop in CRB.property_identifiers(s, posprop) if haskey(p, prop)]
-    foreach(((p, prop),) -> translate_periodic!(p, center, lengths, prop), positions())
+    isperiodic(get_simulation(s)) &&
+        foreach(((p, prop),) -> translate_periodic!(p, center, lengths, prop), positions())
     filter!(pc, CosmoCuboid(lowerleft, upperright), posprop)
     shift_to_center && foreach(((p, prop),) -> translate!(p, -center, prop), positions())
     for (type, props) in typeprops

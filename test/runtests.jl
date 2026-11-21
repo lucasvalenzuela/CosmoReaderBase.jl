@@ -703,6 +703,10 @@ end
         @test translate_periodic_to_center!(read_particles(nonperiodic), center).dm.pos_x == x_box .- 2
         h = read_particles!(Halo(nonperiodic, 1), [:dm => [:id, :pos]])
         @test h.dm.pos_x == x_box[1:2]
+        # a volume across the border of an open box does not wrap the particles
+        cuboid = CosmoCuboid([-10.0, 90.0, 90.0], [10.0, 110.0, 110.0])
+        @test sort(read_particles(s, [:dm => [:id]], cuboid).dm.id) == [1, 2, 3]
+        @test sort(read_particles(nonperiodic, [:dm => [:id]], cuboid).dm.id) == [1, 3]
         msg = "no particle type in the collection has the property :pos"
         @test_throws msg translate_periodic(read_particles(nonperiodic, [:dm => [:mass]]), center)
         @test_throws msg translate_periodic!(read_particles(nonperiodic, [:dm => [:mass]]), center)
