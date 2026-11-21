@@ -919,7 +919,7 @@ function CosmoParticles.translate_periodic!(
     _assert_known_frame(pc, "it cannot be translated periodically")
     resolved = _resolve_units(pc, units, unitful)
     snapshot = get_snapshot(pc)
-    isperiodic(get_simulation(snapshot)) || return pc
+    isperiodic(get_simulation(snapshot)) || return translate!(pc, zero(centerpos), posprop)
 
     lengths = boxlengths(snapshot; resolved...)
     return _translate_periodic!(pc, centerpos, lengths, posprop)

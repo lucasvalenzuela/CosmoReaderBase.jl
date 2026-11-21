@@ -692,6 +692,9 @@ end
         @test translate_periodic_to_center!(read_particles(nonperiodic), center).dm.pos_x == x_box .- 2
         h = read_particles!(Halo(nonperiodic, 1), [:dm => [:id, :pos]])
         @test h.dm.pos_x == x_box[1:2]
+        msg = "no particle type in the collection has the property :pos"
+        @test_throws msg translate_periodic(read_particles(nonperiodic, [:dm => [:mass]]), center)
+        @test_throws msg translate_periodic!(read_particles(nonperiodic, [:dm => [:mass]]), center)
     end
 
     @testset "read_particles" begin
