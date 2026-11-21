@@ -187,7 +187,7 @@ julia> pc = read_particles(snapshot, [:dm => [:pos]], CosmoSphere([50.0, 50.0, 5
 julia> pc.dm.pos
 3×2 Matrix{Float64}:
  50.0  50.0
- 50.0  52.0
+ 52.0  50.0
  50.0  50.0
 ```
 """

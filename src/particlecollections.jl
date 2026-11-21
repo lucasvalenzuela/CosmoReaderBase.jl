@@ -351,8 +351,8 @@ julia> pc = read_particles(snapshot, [:dm => [:ParticleIDs, :Coordinates]], Cosm
 
 julia> pc.dm.ParticleIDs
 2-element Vector{Int64}:
- 4
  5
+ 4
 
 julia> filter(pc, CosmoSphere([100.0, 100.0, 100.0], 2.0)).dm.ParticleIDs
 1-element Vector{Int64}:
@@ -847,15 +847,15 @@ julia> pc = read_particles(snapshot, :dm, :pos);
 
 julia> pc.dm.pos
 3×6 Matrix{Float64}:
-   4.0  198.0    6.0  100.0  100.0  160.0
- 100.0  100.0  100.0  100.0  104.0   40.0
- 100.0  100.0  100.0  100.0  100.0   40.0
+ 198.0  160.0    4.0  100.0    6.0  100.0
+ 100.0   40.0  100.0  104.0  100.0  100.0
+ 100.0   40.0  100.0  100.0  100.0  100.0
 
 julia> translate_periodic(pc, [10.0, 100.0, 100.0]).dm.pos
 3×6 Matrix{Float64}:
-   4.0   -2.0    6.0  100.0  100.0  -40.0
- 100.0  100.0  100.0  100.0  104.0   40.0
- 100.0  100.0  100.0  100.0  100.0   40.0
+  -2.0  -40.0    4.0  100.0    6.0  100.0
+ 100.0   40.0  100.0  104.0  100.0  100.0
+ 100.0   40.0  100.0  100.0  100.0  100.0
 ```
 """
 function CosmoParticles.translate_periodic(
@@ -904,9 +904,9 @@ julia> translate_periodic!(pc, [10.0, 100.0, 100.0]);
 
 julia> pc.dm.pos
 3×6 Matrix{Float64}:
-   4.0   -2.0    6.0  100.0  100.0  -40.0
- 100.0  100.0  100.0  100.0  104.0   40.0
- 100.0  100.0  100.0  100.0  100.0   40.0
+  -2.0  -40.0    4.0  100.0    6.0  100.0
+ 100.0   40.0  100.0  104.0  100.0  100.0
+ 100.0   40.0  100.0  100.0  100.0  100.0
 ```
 """
 function CosmoParticles.translate_periodic!(
@@ -958,15 +958,15 @@ julia> pc = read_particles(snapshot, :dm, :pos);
 
 julia> pc.dm.pos
 3×6 Matrix{Float64}:
-   4.0  198.0    6.0  100.0  100.0  160.0
- 100.0  100.0  100.0  100.0  104.0   40.0
- 100.0  100.0  100.0  100.0  100.0   40.0
+ 198.0  160.0    4.0  100.0    6.0  100.0
+ 100.0   40.0  100.0  104.0  100.0  100.0
+ 100.0   40.0  100.0  100.0  100.0  100.0
 
 julia> translate_periodic_to_center(pc, [10.0, 100.0, 100.0]).dm.pos
 3×6 Matrix{Float64}:
- -6.0  -12.0  -4.0  90.0  90.0  -50.0
-  0.0    0.0   0.0   0.0   4.0  -60.0
-  0.0    0.0   0.0   0.0   0.0  -60.0
+ -12.0  -50.0  -6.0  90.0  -4.0  90.0
+   0.0  -60.0   0.0   4.0   0.0   0.0
+   0.0  -60.0   0.0   0.0   0.0   0.0
 ```
 """
 function CosmoParticles.translate_periodic_to_center(
@@ -1014,9 +1014,9 @@ julia> translate_periodic_to_center!(pc, [10.0, 100.0, 100.0]);
 
 julia> pc.dm.pos
 3×6 Matrix{Float64}:
- -6.0  -12.0  -4.0  90.0  90.0  -50.0
-  0.0    0.0   0.0   0.0   4.0  -60.0
-  0.0    0.0   0.0   0.0   0.0  -60.0
+ -12.0  -50.0  -6.0  90.0  -4.0  90.0
+   0.0  -60.0   0.0   4.0   0.0   0.0
+   0.0  -60.0   0.0   0.0   0.0   0.0
 ```
 """
 function CosmoParticles.translate_periodic_to_center!(

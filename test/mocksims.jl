@@ -39,22 +39,22 @@ const SIMUNITS = Dict{Symbol,Tuple}(
 )
 const PROPEXP = Dict(:pos => 1, :vel => 1, :rvir => 1)
 
-# particle data in simulation units
+# particle data in simulation units; the particles are not sorted by their IDs
 const PARTICLES = Dict(
     :dm => Dict(
-        :id => [1, 2, 3, 4, 5, 6],
+        :id => [2, 6, 1, 5, 3, 4],
         :pos => [
-            2.0 99.0 3.0 50.0 50.0 80.0
-            50.0 50.0 50.0 50.0 52.0 20.0
-            50.0 50.0 50.0 50.0 50.0 20.0
+            99.0 80.0 2.0 50.0 3.0 50.0
+            50.0 20.0 50.0 52.0 50.0 50.0
+            50.0 20.0 50.0 50.0 50.0 50.0
         ],
         :mass => [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
     ),
     :gas => Dict(
-        :id => [7, 8, 9],
+        :id => [9, 7, 8],
         :pos => [
-            0.5 50.0 98.0
-            51.0 51.0 50.0
+            98.0 0.5 50.0
+            50.0 51.0 51.0
             50.0 50.0 50.0
         ],
         :mass => [0.5, 0.5, 0.5],

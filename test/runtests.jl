@@ -329,13 +329,13 @@ end
     @testset "read_particles!" begin
         s = get_snapshot(mocksim(), 2)
         typeprops = [:dm => [:id, :pos], :gas => [:id, :pos]]
-        dmpos = [4.0 -2.0; 100.0 100.0; 100.0 100.0]
+        dmpos = [-2.0 4.0; 100.0 100.0; 100.0 100.0]
         gaspos = [1.0; 102.0; 100.0;;]
 
         @testset "Particles of the halo" begin
             for (units, factor) in ((:comoving, 1), (:physical, 1 / (1 + REDSHIFTS[2])))
                 h = read_particles!(Halo(s, 1), typeprops; units)
-                @test h.dm.id == [1, 2]
+                @test h.dm.id == [2, 1]
                 @test h.dm.pos ≈ dmpos * factor
                 @test h.gas.pos ≈ gaspos * factor
             end
@@ -655,13 +655,13 @@ end
         s = get_snapshot(mocksim(), 3)
         pc = read_particles(s)
         center = [2.0, 100.0, 100.0]
-        x = [4.0, -2.0, 6.0, 100.0, 100.0, -40.0]
+        x = [-2.0, -40.0, 4.0, 100.0, 6.0, 100.0]
 
         @test translate_periodic(pc, center).dm.pos_x == x
         @test translate_periodic_to_center(pc, center).dm.pos_x == x .- 2
         @test translate_periodic!(read_particles(s), center).dm.pos_x == x
         @test translate_periodic_to_center!(read_particles(s), center).dm.pos_y ==
-              [0.0, 0.0, 0.0, 0.0, 4.0, -60.0]
+              [0.0, -60.0, 0.0, 4.0, 0.0, 0.0]
 
         pc = read_particles(s; units=:sim)
         @test translate_periodic(pc, center / 2; units=:sim).dm.pos_x == x / 2
@@ -702,7 +702,7 @@ end
         @test translate_periodic!(read_particles(nonperiodic), center).dm.pos_x == x_box
         @test translate_periodic_to_center!(read_particles(nonperiodic), center).dm.pos_x == x_box .- 2
         h = read_particles!(Halo(nonperiodic, 1), [:dm => [:id, :pos]])
-        @test h.dm.pos_x == x_box[1:2]
+        @test h.dm.pos_x == x_box[[1, 3]]
         # a volume across the border of an open box does not wrap the particles
         cuboid = CosmoCuboid([-10.0, 90.0, 90.0], [10.0, 110.0, 110.0])
         @test sort(read_particles(s, [:dm => [:id]], cuboid).dm.id) == [1, 2, 3]
@@ -718,10 +718,10 @@ end
         center = [2.0, 100.0, 100.0]
 
         pc = read_particles(s, typeprops, CosmoSphere(center, 5.0))
-        @test pc.dm.id == [1, 2, 3]
-        @test pc.dm.pos_x == [4.0, -2.0, 6.0]
+        @test pc.dm.id == [2, 1, 3]
+        @test pc.dm.pos_x == [-2.0, 4.0, 6.0]
         pc = read_particles(s, typeprops, CosmoSphere(center, 5.0); shift_to_center=true)
-        @test pc.dm.pos_x == [2.0, -4.0, 4.0]
+        @test pc.dm.pos_x == [-4.0, 2.0, 4.0]
         cuboid = CosmoCuboid([0.0, 95.0, 95.0], [5.0, 105.0, 105.0])
         @test read_particles(s, typeprops, cuboid).dm.id == [1]
         pc = read_particles(s, typeprops, cuboid; shift_to_center=true)
@@ -758,13 +758,13 @@ end
 
         @testset "From the snapshot" begin
             h = read_particles!(Halo(s, 1), typeprops, :rvir)
-            @test h.dm.id == [1, 2]
+            @test h.dm.id == [2, 1]
             @test h.gas.id == [7]
             h = read_particles!(Halo(s, 1), typeprops, :rvir; readall=true)
-            @test h.dm.id == [1, 2, 3]
-            @test h.gas.id == [7, 9]
+            @test h.dm.id == [2, 1, 3]
+            @test h.gas.id == [9, 7]
             h = read_particles!(Halo(s, 1), typeprops, 10.0; shift_to_center=true)
-            @test h.dm.pos_x == [2.0, -4.0]
+            @test h.dm.pos_x == [-4.0, 2.0]
             h = read_particles!(Halo(s, 1), typeprops, CosmoSphere(3.0))
             @test h.dm.id == [1]
             @test h.gas.id == [7]
@@ -775,7 +775,7 @@ end
             @test collect(keys(read_particles!(Halo(s, 1), [:dm => [:mass]], :rvir; readall=true).dm)) ==
                   [:mass]
             h = read_particles!(Halo(s, 1), typeprops; shift_to_center=true)
-            @test h.dm.pos_x == [2.0, -4.0]
+            @test h.dm.pos_x == [-4.0, 2.0]
             @test h.props[:_origin] == [2.0, 100.0, 100.0]
 
             # without positions
@@ -788,10 +788,10 @@ end
 
         @testset "From a particle collection" begin
             h = read_particles!(Halo(s, 1), pc)
-            @test h.dm.id == [1, 2]
-            @test h.dm.pos_x == [4.0, -2.0]
+            @test h.dm.id == [2, 1]
+            @test h.dm.pos_x == [-2.0, 4.0]
             h = read_particles!(Halo(s, 1), pc; shift_to_center=true)
-            @test h.dm.pos_x == [2.0, -4.0]
+            @test h.dm.pos_x == [-4.0, 2.0]
             h = read_particles!(Halo(s, 1), pc, [:dm => [:id, :mass]])
             @test h.dm.mass == [2.0, 2.0]
             h = read_particles!(Halo(s, 1), read_particles(s, [:dm => [:id, :mass]]))
@@ -803,10 +803,10 @@ end
                 shift_to_center=true,
             )
             h = read_particles!(Halo(s, 1), pc, nothing, :rvir)
-            @test h.dm.id == [1, 2]
+            @test h.dm.id == [2, 1]
             h = read_particles!(Halo(s, 1), pc, :rvir; readall=true)
-            @test h.dm.id == [1, 2, 3]
-            @test h.gas.id == [7, 9]
+            @test h.dm.id == [2, 1, 3]
+            @test h.gas.id == [9, 7]
             h = read_particles!(Halo(s, 1), pc, nothing, CosmoSphere(3.0); shift_to_center=true)
             @test h.dm.id == [1]
             @test h.dm.pos_x == [2.0]
@@ -913,7 +913,7 @@ end
             @test sh.dm.id == [2]
             @test sh.dm.pos_x == [-2.0]
             sh = read_particles!(Subhalo(s, 1), h; shift_to_center=true)
-            @test sh.dm.pos_x == [2.0, -4.0]
+            @test sh.dm.pos_x == [-4.0, 2.0]
             sh = read_particles!(Subhalo(s, 1), h, nothing, 3.0)
             @test sh.dm.id == [1]
             @test sh.gas.id == [7]
@@ -1012,11 +1012,11 @@ end
             @test h.dm.x == [0.0; -2.0; 0.0;;]
             @test h.props[:_posprop] === :x
             @test h.props[:_origin] == [100.0, 102.0, 100.0]
-            @test read_particles!(Halo(s, 2), typeprops, 5.0; readall=true).dm.id == [4, 5]
+            @test read_particles!(Halo(s, 2), typeprops, 5.0; readall=true).dm.id == [5, 4]
             h = read_particles!(Halo(sx, 2), [:dm => [:id]], CosmoSphere(3.0); readall=true)
             @test h.dm.id == [4]
             @test collect(keys(h.dm)) == [:id]
-            @test read_particles!(Halo(s, 2), [:dm => [:id]], CosmoSphere(3.0); readall=true).dm.id == [4, 5]
+            @test read_particles!(Halo(s, 2), [:dm => [:id]], CosmoSphere(3.0); readall=true).dm.id == [5, 4]
             @test_throws msg read_particles!(Halo(sx, 2), typepropsx; posprop=:pos)
             @test_throws msg read_particles!(Halo(sx, 2), typepropsx, 5.0; posprop=:pos)
             @test_throws msg read_particles!(Halo(sx, 2), typepropsx, CosmoSphere(3.0); posprop=:pos)
@@ -1024,7 +1024,7 @@ end
             # from a collection
             pcx = read_particles(sx, typepropsx)
             @test translate_periodic(pcx, [10.0, 100.0, 100.0]).dm.x[1, :] ==
-                  [-4.0, 2.0, -6.0, 100.0, 100.0, 40.0]
+                  [2.0, 40.0, -4.0, 100.0, -6.0, 100.0]
             @test read_particles!(Halo(sx, 2), pcx; shift_to_center=true).dm.x == [0.0; -6.0; 0.0;;]
             @test read_particles!(Halo(sx, 2), pcx, nothing, 5.0; readall=true).dm.id == [4]
         end
@@ -1044,10 +1044,10 @@ end
             # from the snapshot
             typepropsr = [:dm => [:pid, :pos], :gas => [:pid, :pos]]
             h = read_particles!(Halo(sr, 1), typepropsr; shift_to_center=true)
-            @test h.dm.pid == [1, 2]
+            @test h.dm.pid == [2, 1]
             @test h.dm.pos == read_particles!(Halo(s, 1), typeprops; shift_to_center=true).dm.pos
             h = read_particles!(Halo(sr, 1), typepropsr, :rvir; shift_to_center=true)
-            @test h.dm.pid == [1, 2]
+            @test h.dm.pid == [2, 1]
             @test h.gas.pid == [7]
             @test h.dm.pos == read_particles!(Halo(s, 1), typeprops, :rvir; shift_to_center=true).dm.pos
             @test read_particles!(Halo(sr, 1), [:dm => [:pid]], CosmoSphere(3.0)).dm.pid ==
@@ -1056,17 +1056,17 @@ end
 
             # from a collection
             pcr = read_particles(sr)
-            @test read_particles!(Halo(sr, 1), pcr).dm.pid == [1, 2]
-            @test read_particles!(Halo(sr, 1), pcr, nothing, :rvir).dm.pid == [1, 2]
-            @test read_particles!(Halo(sr, 1), pcr, nothing, :rvir; readall=true).dm.pid == [1, 2, 3]
+            @test read_particles!(Halo(sr, 1), pcr).dm.pid == [2, 1]
+            @test read_particles!(Halo(sr, 1), pcr, nothing, :rvir).dm.pid == [2, 1]
+            @test read_particles!(Halo(sr, 1), pcr, nothing, :rvir; readall=true).dm.pid == [2, 1, 3]
             @test read_particles!(Subhalo(sr, 2), read_particles!(Halo(sr, 1), pcr)).dm.pid == [2]
             pcmyid = deepcopy(pc)
             for p in values(pcmyid)
                 p.myid = p.id
                 delete!(p, :id)
             end
-            @test read_particles!(Halo(s, 1), pcmyid; idprop=:myid).dm.myid == [1, 2]
-            @test read_particles!(Halo(s, 1), pcmyid, nothing, :rvir; idprop=:myid).dm.myid == [1, 2]
+            @test read_particles!(Halo(s, 1), pcmyid; idprop=:myid).dm.myid == [2, 1]
+            @test read_particles!(Halo(s, 1), pcmyid, nothing, :rvir; idprop=:myid).dm.myid == [2, 1]
 
             # halo collections are indexed by the halo ID property
             @test read_prop(Halo(sr, 2), :center) == read_prop(Halo(s, 2), :pos)
@@ -1109,8 +1109,8 @@ end
                 posprop=:pos,
             )
             pcsel = read_particles(s, typepropsc, [4, 5, 8], [100.0, 102.0, 100.0], 5.0; shift_to_center=true)
-            @test pcsel.dm.ParticleIDs == [4, 5]
-            @test pcsel.dm.Coordinates == [0.0 0.0; -2.0 2.0; 0.0 0.0]
+            @test pcsel.dm.ParticleIDs == [5, 4]
+            @test pcsel.dm.Coordinates == [0.0 0.0; 2.0 -2.0; 0.0 0.0]
             @test collect(keys(pcsel.dm)) == [:ParticleIDs, :Coordinates]
             @test pcsel.props[:_posprop] === :Coordinates
             for args in ((), (:rvir,), (CosmoSphere(3.0),))
@@ -1130,7 +1130,7 @@ end
                   translate_periodic(pc, centerpos).dm.pos
             @test read_particles!(Halo(s, 1), pcc; shift_to_center=true).dm.Coordinates ==
                   read_particles!(Halo(s, 1), pc; shift_to_center=true).dm.pos
-            @test read_particles!(Halo(s, 1), pcc, nothing, :rvir).dm.ParticleIDs == [1, 2]
+            @test read_particles!(Halo(s, 1), pcc, nothing, :rvir).dm.ParticleIDs == [2, 1]
             translate!(pcc, [1.0, 0.0, 0.0], :Coordinates)
             @test pcc.props[:_posprop] === :Coordinates
             @test pcc.props[:_origin] == [-1.0, 0.0, 0.0]
@@ -1152,7 +1152,7 @@ end
                 Halo(s, 1),
                 pcboth,
             )
-            @test read_particles!(Halo(s, 1), pcboth; posprop=:pos).dm.id == [1, 2]
+            @test read_particles!(Halo(s, 1), pcboth; posprop=:pos).dm.id == [2, 1]
 
             # selections by geometry and IDs use the position and ID properties of the collection
             sphere = CosmoSphere([100.0, 100.0, 100.0], 2.0)
@@ -1162,7 +1162,7 @@ end
                 CosmoSphere([100.0, 100.0, 100.0], 10.0),
             )
             pcsel = readsel()
-            @test pcsel.dm.ParticleIDs == [4, 5]
+            @test pcsel.dm.ParticleIDs == [5, 4]
             @test pcsel.props[:_idprop] === :ParticleIDs
             @test filter(pcsel, sphere).dm.ParticleIDs == [4]
             @test filter(pcsel; ids=[5]).dm.ParticleIDs == [5]
@@ -1235,16 +1235,16 @@ end
             # the box length in simulation units is 100
             pcsim = read_particles(s, :dm, :pos; units=:sim)
             @test translate_periodic(pcsim, [10.0, 50.0, 50.0]).dm.pos_x ==
-                  [2.0, -1.0, 3.0, 50.0, 50.0, -20.0]
+                  [-1.0, -20.0, 2.0, 50.0, 3.0, 50.0]
             @test translate_periodic!(copy(pcsim), [10.0, 50.0, 50.0]).dm.pos_x ==
-                  [2.0, -1.0, 3.0, 50.0, 50.0, -20.0]
+                  [-1.0, -20.0, 2.0, 50.0, 3.0, 50.0]
 
             # collections without recorded units use the keyword arguments
             pcplain = SimulationParticleCollection(s, values(read_particles(s; units=:sim))...)
             @test translate_periodic(pcplain, [10.0, 50.0, 50.0]).dm.pos_x ==
-                  [2.0, 99.0, 3.0, 50.0, 50.0, 80.0]
+                  [99.0, 80.0, 2.0, 50.0, 3.0, 50.0]
             @test translate_periodic(pcplain, [10.0, 50.0, 50.0]; units=:sim).dm.pos_x ==
-                  [2.0, -1.0, 3.0, 50.0, 50.0, -20.0]
+                  [-1.0, -20.0, 2.0, 50.0, 3.0, 50.0]
             h = read_particles!(Halo(s, 2), pcplain; units=:sim)
             @test CRB.get_units(h) == (units=:sim, unitful=false)
         end
@@ -1465,7 +1465,7 @@ end
             @test calls(alg -> read_particles!(Halo(s, 1), pc, nothing, :rvir; sortalg=alg)) > 0
             @test calls(alg -> read_particles!(Subhalo(s, 1), h; sortalg=alg)) > 0
             @test calls(alg -> read_particles!(Subhalo(s, 1), h, nothing, 3.0; sortalg=alg)) > 0
-            @test read_particles!(Halo(s, 1), pc; sortalg=CountingSort(Ref(0))).dm.id == [1, 2]
+            @test read_particles!(Halo(s, 1), pc; sortalg=CountingSort(Ref(0))).dm.id == [2, 1]
         end
     end
 
