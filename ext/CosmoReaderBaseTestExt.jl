@@ -168,6 +168,8 @@ function _test_halo(halo::Halo, haloprops, typeprops)
         ids = read_particle_ids(halo)
         @test ids isa AbstractVector
         @test !isempty(ids)
+        # the callers modify the returned array
+        @test read_particle_ids(halo) !== ids
         posprop = position_property(snapshot, Halo)
         @test has_prop(halo, posprop)
         @test length(read_prop(halo, posprop)) == 3
@@ -209,6 +211,7 @@ function _test_subhalo(subhalo::Subhalo, subhaloprops)
     snapshot = get_snapshot(subhalo)
     @testset "Subhalo" begin
         @test !isempty(read_particle_ids(subhalo))
+        @test read_particle_ids(subhalo) !== read_particle_ids(subhalo)
         posprop = position_property(snapshot, Subhalo)
         @test has_prop(subhalo, posprop)
         @test length(read_prop(subhalo, posprop)) == 3

@@ -914,7 +914,8 @@ function read_particle_ids end
 """
     read_particle_ids(halo::AbstractHalo) -> Vector
 
-Returns the particle IDs of the halo.
+Returns the particle IDs of the halo in a new array, which the caller can modify, e.g., sort in place. Implementations
+must not return an array that they keep, such as a cached one.
 
 # Examples
 ```jldoctest
