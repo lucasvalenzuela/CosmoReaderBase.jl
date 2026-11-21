@@ -129,7 +129,7 @@ for H in [:Halos, :Subhalos]
         [`AbstractParticles`](@extref CosmoParticles.AbstractParticles)
         for how to access and set the properties.
 
-        Indexing with an integer from `1` to `length(h)` returns a [`$($(String(H)[1:end-1]))`](@ref) with the ID at
+        The property arrays have 1-based indexing. Indexing with an integer from `1` to `length(h)` returns a [`$($(String(H)[1:end-1]))`](@ref) with the ID at
         that index, which `h` holds under one of the identifiers (see
         [`property_identifiers`](@ref CosmoReaderBase.property_identifiers)) of the ID property
         [`id_property`](@ref CosmoReaderBase.id_property), and iterating
@@ -139,7 +139,16 @@ for H in [:Halos, :Subhalos]
         struct $H{AS<:AbstractSnapshot} <: AbstractHalos
             snapshot::AS
             props::Dict{Symbol,Any}
+
+            function $H{AS}(snapshot, props) where {AS<:AbstractSnapshot}
+                props = convert(Dict{Symbol,Any}, props)
+                for (key, val) in props
+                    _assert_one_based(val, key, $H)
+                end
+                return new{AS}(snapshot, props)
+            end
         end
+        $H(snapshot::AS, props::AbstractDict) where {AS<:AbstractSnapshot} = $H{AS}(snapshot, props)
 
         """
             $($(String(H)))(snapshot::AbstractSnapshot[, pairs::Pair...])
@@ -172,6 +181,21 @@ for H in [:Halos, :Subhalos]
 
         CosmoParticles.particle_name(::$H) = $(String(H))
     end |> eval
+end
+
+# Halos are indexed from 1 to their number, so their property arrays have 1-based indexing.
+_assert_one_based(val, key::Symbol, H::Type) =
+    val isa AbstractArray &&
+    Base.has_offset_axes(val) &&
+    throw(
+        ArgumentError(
+            "the property :$key of $(nameof(H)) has to have 1-based indexing, but has axes $(axes(val))",
+        ),
+    )
+
+function Base.setindex!(h::AbstractHalos, val, sym::Symbol)
+    _assert_one_based(val, sym, typeof(h))
+    return @invoke setindex!(h::AbstractParticles, val, sym::Symbol)
 end
 
 Base.copy(h::AH) where {AH<:AbstractHalos} = AH(h.snapshot, copy(h.props))
