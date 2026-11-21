@@ -88,7 +88,9 @@ simulation output to read. The default methods of `get_nearest_snapshot` pass th
 ### Methods for particles
 
 The collections returned by these methods record their units with
-[`record_units!`](@ref CosmoReaderBase.record_units!).
+[`record_units!`](@ref CosmoReaderBase.record_units!). With `typeprops`, they hold exactly the requested properties:
+selecting the particles by their IDs or within a cuboid reads the ID or position property also if it is not
+requested, and then removes it again.
 
 | Method                                                                        | Keyword arguments                              |
 |:------------------------------------------------------------------------------|:-----------------------------------------------|
@@ -99,6 +101,9 @@ The collections returned by these methods record their units with
 | [`read_particles_in_cuboid(snapshot, typeprops, lowerleft, upperright)`](@ref read_particles_in_cuboid) | `units`, `unitful`, `shift_to_center=false` |
 
 ### Methods for halos and subhalos
+
+The [`Halos`](@ref) and [`Subhalos`](@ref) returned by `read_halos` and `read_subhalos` hold the ID property (see
+[`id_property`](@ref CosmoReaderBase.id_property)) also if it is not requested, since indexing them requires it.
 
 | Method                                                                         | Keyword arguments  | Notes                                    |
 |:-------------------------------------------------------------------------------|:-------------------|:-----------------------------------------|

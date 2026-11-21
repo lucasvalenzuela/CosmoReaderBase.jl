@@ -4,7 +4,8 @@ function read_halos end
     read_halos(snapshot::AbstractSnapshot, props::AbstractVector{Symbol}) -> Halos
     read_halos(snapshot::AbstractSnapshot, prop::Symbol) -> Halos
 
-Returns the halos in a snapshot with the specified properties.
+Returns the halos in a snapshot with the specified properties. The halos also hold the ID property (see
+[`id_property`](@ref CosmoReaderBase.id_property)) if it is not requested.
 
 # Keyword arguments
 For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
@@ -42,7 +43,8 @@ function read_subhalos end
     read_subhalos(snapshot::AbstractSnapshot, props::AbstractVector{Symbol}) -> Subhalos
     read_subhalos(snapshot::AbstractSnapshot, prop::Symbol) -> Subhalos
 
-Returns the subhalos in a snapshot with the specified properties.
+Returns the subhalos in a snapshot with the specified properties. The subhalos also hold the ID property (see
+[`id_property`](@ref CosmoReaderBase.id_property)) if it is not requested.
 
 # Keyword arguments
 For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).

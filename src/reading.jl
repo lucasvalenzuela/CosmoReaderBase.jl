@@ -63,13 +63,13 @@ end
 """
     read_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector{<:Union{Tuple,Pair}}, ids::AbstractVector[, centerpos, radius]) -> SimulationParticleCollection
 
-Returns the particles with the given IDs in a snapshot with the specified properties.
+Returns the particles with the given IDs in a snapshot with exactly the specified properties: the IDs used to select
+the particles are not added.
 
 With `centerpos` and `radius`, the particles are read within the cube of side length `2radius` around `centerpos`,
 or within a larger volume depending on the reader, and then selected by their IDs, so particles with the given IDs
 outside this volume are not returned. Particles are shifted across the box borders if the cube reaches across the
-borders and the box is periodic. The particles have exactly the requested properties: the IDs used to select them
-are not added.
+borders and the box is periodic.
 
 # Keyword arguments
 - `shift_to_center=false`: only with `centerpos` and `radius`. If `true`, the particle positions are shifted such
@@ -85,7 +85,7 @@ true
 
 julia> snapshot = get_snapshot(sim, 2);
 
-julia> pc = read_particles(snapshot, [:dm => [:mass], :gas => [:mass]], [1, 3, 8]);
+julia> pc = read_particles(snapshot, [:dm => [:id, :mass], :gas => [:id, :mass]], [1, 3, 8]);
 
 julia> pc.dm.id
 2-element Vector{Int64}:
@@ -412,8 +412,6 @@ function read_particles!(
     posprop = _resolve_posprop(get_snapshot(halo), typeprops, posprop)
     idprop = _resolve_idprop(get_snapshot(halo), typeprops)
     pc = read_particles(get_snapshot(halo), typeprops, read_particle_ids(halo); units, unitful, kwargs...)
-    # the reader may return the ID property also if it is not requested
-    _delete_unrequested_prop!(pc, typeprops, idprop)
     _copy_particles!(halo, pc, (; units, unitful), nothing, posprop, idprop)
     _translate_periodic_to_halo!(halo, posprop, shift_to_center)
     return halo

@@ -95,10 +95,7 @@ function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
         @test pc isa AbstractSimulationParticleCollection
         @test get_snapshot(pc) == snapshot
         @test get_units(pc) == (; units=:physical, unitful=false)
-        for (type, props) in typeprops
-            @test haskey(pc, type)
-            @test all(prop -> haskey(pc[type], prop), props)
-        end
+        _test_exact_props(pc, typeprops)
         for (units, unitful) in ((:sim, false), (:physical, true), (:comoving, false), (:comoving, true))
             @test get_units(read_particles(snapshot, typeprops; units, unitful)) == (; units, unitful)
         end
@@ -111,6 +108,10 @@ function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
         pcids = read_particles(snapshot, typeprops, ids)
         @test issetequal(pcids[type][idprop], ids)
         @test get_units(pcids) == (; units=:physical, unitful=false)
+        _test_exact_props(pcids, typeprops)
+        # the IDs that select the particles are removed if they are not requested
+        typeprops_noids = _without_identifiers(snapshot, typeprops, idprop)
+        _test_exact_props(read_particles(snapshot, typeprops_noids, ids), typeprops_noids)
 
         # cuboid around the first particle of the first particle type
         i = firstindex(p[idprop])
@@ -120,6 +121,13 @@ function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
         pccuboid = read_particles_in_cuboid(snapshot, typeprops, pos .- Δ, pos .+ Δ)
         @test p[idprop][i] in pccuboid[type][idprop]
         @test get_units(pccuboid) == (; units=:physical, unitful=false)
+        _test_exact_props(pccuboid, typeprops)
+        # the positions that select the particles are removed if they are not requested
+        typeprops_nopos = _without_identifiers(snapshot, typeprops, posprop)
+        _test_exact_props(
+            read_particles_in_cuboid(snapshot, typeprops_nopos, pos .- Δ, pos .+ Δ),
+            typeprops_nopos,
+        )
         pccuboid = read_particles_in_cuboid(snapshot, typeprops, pos .- Δ, pos .+ Δ; shift_to_center=true)
         j = findfirst(==(p[idprop][i]), pccuboid[type][idprop])
         @test !isnothing(j)
@@ -139,6 +147,17 @@ function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
         end
     end
 end
+
+# Tests that `pc` holds exactly the particle types and properties of `typeprops`.
+function _test_exact_props(pc, typeprops)
+    @test issetequal(keys(pc), [type for (type, _) in typeprops])
+    for (type, props) in typeprops
+        haskey(pc, type) && @test issetequal(keys(pc[type]), props)
+    end
+end
+
+_without_identifiers(snapshot, typeprops, prop) =
+    [type => setdiff(props, property_identifiers(snapshot, prop)) for (type, props) in typeprops]
 
 _flatten(a::AbstractArray) = vec(a)
 _flatten(a) = [a]

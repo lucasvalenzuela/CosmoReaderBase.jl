@@ -199,7 +199,11 @@ function CRB.read_particles(
     kwargs...,
 )
     idprop = config(s).idprop
-    return filter(read_particles(s, with_props(typeprops, idprop); kwargs...); ids, idprop)
+    pc = filter(read_particles(s, with_props(typeprops, idprop); kwargs...); ids, idprop)
+    for (type, props) in typeprops
+        idprop in props || delete!(pc[type], idprop)
+    end
+    return pc
 end
 
 function CRB.read_particles_in_cuboid(
