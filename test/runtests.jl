@@ -1379,6 +1379,22 @@ end
             pcm = read_particles(s, [:dm => [:mass]])
             @test rotate(pcm, R).dm.mass == pcm.dm.mass
             @test !haskey(rotate(pcm, R).props, :_origin)
+
+            # without properties, the velocity property of the reader is rotated
+            sv = get_snapshot(mocksim(; velprop=:v), 2)
+            v = [1.0 0.0; 0.0 1.0; 0.0 0.0]
+            pcv = SimulationParticleCollection(sv, :dm => Particles(:dm, :v => v, :vel => v))
+            @test rotate(pcv, R).dm.v == R * v
+            @test rotate(pcv, R).dm.vel == v
+            @test rotate!(deepcopy(pcv), R).dm.v == R * v
+            @test rotate(SimulationParticleCollection(s, :dm => Particles(:dm, :vel => v)), R).dm.vel == R * v
+            # the identifier of the velocities that the collection holds is rotated
+            pcvel = SimulationParticleCollection(s, :dm => Particles(:dm, :Velocities => v))
+            @test rotate(pcvel, R).dm.Velocities == R * v
+            @test rotate!(deepcopy(pcvel), R).dm.Velocities == R * v
+            pcboth = SimulationParticleCollection(s, :dm => Particles(:dm, :Velocities => v, :vel => v))
+            msg = "the collection holds the velocities under several identifiers (:Velocities, :vel), so the one to use has to be given"
+            @test_throws msg rotate(pcboth, R)
         end
 
         @testset "Repeated particle types" begin

@@ -800,6 +800,31 @@ julia> CosmoReaderBase.id_property(get_snapshot(sim, 2), Subhalo)
 id_property(::AbstractSnapshot, ::Type{<:Union{AbstractParticles,AbstractHalo}}=AbstractParticles) = :id
 
 """
+    CosmoReaderBase.velocity_property(snapshot::AbstractSnapshot, T::Type=AbstractParticles) -> Symbol
+
+Returns the name of the property that holds the velocities in the snapshot: of the particles for
+`T<:AbstractParticles`, and of the halos or subhalos for `T<:Halo` or `T<:Subhalo`.
+
+[`rotate`](@extref CosmoParticles.rotate) and [`rotate!`](@extref CosmoParticles `LinearAlgebra.rotate!`) of
+[`SimulationParticleCollection`](@ref)s without properties rotate the velocity property of the particles together
+with the position property, under the identifier that the collection holds (see
+[`property_identifiers`](@ref CosmoReaderBase.property_identifiers)).
+
+The default methods return `:vel`, and readers whose velocities have another name implement this method.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> CosmoReaderBase.velocity_property(get_snapshot(sim, 2))
+:vel
+```
+"""
+velocity_property(::AbstractSnapshot, ::Type{<:Union{AbstractParticles,AbstractHalo}}=AbstractParticles) =
+    :vel
+
+"""
     CosmoReaderBase.property_identifiers(snapshot::AbstractSnapshot, prop::Symbol, T::Type=AbstractParticles) -> Vector{Symbol}
 
 Returns all identifiers that refer to the same property as `prop` in the snapshot, including `prop`: of the

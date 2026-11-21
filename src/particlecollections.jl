@@ -27,7 +27,8 @@ updates the recorded frame. A period passed to the periodic translations has to 
 the particles. `translate` and `translate!` without a property translate the position property. Rotating the
 position property with [`rotate`](@extref CosmoParticles.rotate) or
 [`rotate!`](@extref CosmoParticles `LinearAlgebra.rotate!`) records the origin `:rotated`, after which reading halo
-particles from the collection and periodic translations throw. Selecting particles by a geometry or by their IDs with
+particles from the collection and periodic translations throw. `rotate` and `rotate!` without properties rotate
+the position and velocity properties (see [`velocity_property`](@ref CosmoReaderBase.velocity_property)). Selecting particles by a geometry or by their IDs with
 [`filter`](@ref Base.filter(::AbstractSimulationParticleCollection, ::CosmoParticles.AbstractCosmoGeometry)),
 [`delete`](@extref CosmoParticles.delete), and their in-place versions uses the position and ID properties by default.
 """
@@ -163,6 +164,12 @@ function _idprop(pc::AbstractSimulationParticleCollection)
     return _present_identifier(pc, snapshot, id_property(snapshot), AbstractParticles, "IDs")
 end
 
+# Returns the identifier of the velocities of the snapshot that `pc` holds.
+function _velprop(pc::AbstractSimulationParticleCollection)
+    snapshot = get_snapshot(pc)
+    return _present_identifier(pc, snapshot, velocity_property(snapshot), AbstractParticles, "velocities")
+end
+
 # Returns the identifier of the property `prop` of type `T` that `c` holds, or `prop` if it holds none of them.
 # `kind` describes the property in error messages.
 function _present_identifier(c, snapshot::AbstractSnapshot, prop::Symbol, T::Type, kind::String)
@@ -280,8 +287,8 @@ function CosmoParticles.translate!(pc::AbstractSimulationParticleCollection, Δx
     return _holds(pc, posprop) ? translate!(pc, Δx, posprop) : pc
 end
 
-# Rotations of the position property make the frame unknown. Without properties, the position property and the
-# velocities are rotated.
+# Rotations of the position property make the frame unknown. Without properties, the position and velocity
+# properties are rotated.
 function CosmoParticles.rotate(
     pc::AbstractSimulationParticleCollection,
     rotmat::AbstractMatrix{<:Real},
@@ -296,7 +303,7 @@ CosmoParticles.rotate(
     prop::Symbol,
 ) = rotate(pc, rotmat, (prop,))
 CosmoParticles.rotate(pc::AbstractSimulationParticleCollection, rotmat::AbstractMatrix{<:Real}) =
-    rotate(pc, rotmat, _held_props(pc, (_posprop(pc), :vel)))
+    rotate(pc, rotmat, _held_props(pc, (_posprop(pc), _velprop(pc))))
 
 function CosmoParticles.rotate!(
     pc::AbstractSimulationParticleCollection,
@@ -312,7 +319,7 @@ CosmoParticles.rotate!(
     prop::Symbol,
 ) = rotate!(pc, rotmat, (prop,))
 CosmoParticles.rotate!(pc::AbstractSimulationParticleCollection, rotmat::AbstractMatrix{<:Real}) =
-    rotate!(pc, rotmat, _held_props(pc, (_posprop(pc), :vel)))
+    rotate!(pc, rotmat, _held_props(pc, (_posprop(pc), _velprop(pc))))
 
 _held_props(pc::AbstractParticleCollection, props) = Tuple(prop for prop in props if _holds(pc, prop))
 

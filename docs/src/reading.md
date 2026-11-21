@@ -30,6 +30,7 @@ be implemented to improve performance.
 CosmoReaderBase.read_particles_in_cuboid
 CosmoReaderBase.position_property
 CosmoReaderBase.id_property
+CosmoReaderBase.velocity_property
 CosmoReaderBase.property_identifiers
 read_prop_simunits(::AbstractHalo, ::Symbol)
 convert_halo_prop

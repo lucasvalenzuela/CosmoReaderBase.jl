@@ -4,8 +4,9 @@ Minimal implementation of the CosmoReaderBase interface for the tests.
 `mocksim()` is a periodic cosmological box with three snapshots at the redshifts `REDSHIFTS`, halos,
 subhalos, and a merger tree; `mocksim(; cosmological=false)` is a non-cosmological simulation with the
 same data. The keyword arguments `posprop`, `idprop`, `halo_posprop`, and `halo_idprop` of `mocksim` rename the
-positions and IDs of the particles and of the halos and subhalos; renamed particle positions are mirrored at the box
-center. The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and
+positions and IDs of the particles and of the halos and subhalos, and `velprop` names the velocity property, which
+can also be named `:Velocities` and which the particle data does not hold; renamed particle positions are mirrored at
+the box center. The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and
 subhalo IDs as `:HaloID`. Simulation units are `kpc/h` for lengths, `M⊙/h` for masses, and `km/s` for velocities, as in
 GADGET; comoving lengths are in `kpc`.
 """
@@ -78,6 +79,7 @@ struct MockConfig <: CRB.AbstractCosmoReaderConfig
     idprop::Symbol
     halo_posprop::Symbol
     halo_idprop::Symbol
+    velprop::Symbol
 end
 
 const MockSimulation = CosmoSimulation{MockConfig}
@@ -94,8 +96,9 @@ mocksim(;
     idprop::Symbol=:id,
     halo_posprop::Symbol=:pos,
     halo_idprop::Symbol=:id,
+    velprop::Symbol=:vel,
 ) = CosmoSimulation(
-    MockConfig(cosmological, periodic, posprop, idprop, halo_posprop, halo_idprop),
+    MockConfig(cosmological, periodic, posprop, idprop, halo_posprop, halo_idprop, velprop),
     "path/to/simulation",
 )
 
@@ -228,11 +231,13 @@ CRB.position_property(s::MockSnapshot, ::Type{<:AbstractParticles}) = config(s).
 CRB.position_property(s::MockSnapshot, ::Type{<:AbstractHalo}) = config(s).halo_posprop
 CRB.id_property(s::MockSnapshot, ::Type{<:AbstractParticles}) = config(s).idprop
 CRB.id_property(s::MockSnapshot, ::Type{<:AbstractHalo}) = config(s).halo_idprop
+CRB.velocity_property(s::MockSnapshot, ::Type{<:AbstractParticles}) = config(s).velprop
 
 function CRB.property_identifiers(s::MockSnapshot, prop::Symbol, ::Type{<:AbstractParticles})
     c = config(s)
     prop in (c.posprop, :Coordinates) && return sort!([c.posprop, :Coordinates])
     prop in (c.idprop, :ParticleIDs) && return sort!([c.idprop, :ParticleIDs])
+    prop in (c.velprop, :Velocities) && return sort!([c.velprop, :Velocities])
     return [prop]
 end
 CRB.property_identifiers(s::MockSnapshot, prop::Symbol, ::Type{<:AbstractHalo}) =
