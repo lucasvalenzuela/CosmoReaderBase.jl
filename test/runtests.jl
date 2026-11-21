@@ -1738,6 +1738,8 @@ end
             @test c[:zs] == :Zs
             @test_throws KeyError c[:Zs]
             @test propertyidentifier(c, :Zs) == :zs
+            add_identifier!(c, :Zs, :metals)
+            @test propertyidentifier(c, :metals) == :zs
             delete!(c, :Zs)
             @test !hasname(c, :Zs) && !haskey(c, :zs)
         end

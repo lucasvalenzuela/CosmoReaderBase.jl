@@ -406,8 +406,9 @@ end
 """
     Base.delete!(config::PropertyConfig, prop)
 
-Deletes the property in the configuration if it exists, else assumes it is an identifier and deletes the
-identifier for another property (but only if `prop` is a `Symbol`).
+Deletes the property with all its identifiers and settings from the configuration and returns `config`. The property
+is given by its name `prop` in the simulation output, or by one of its identifiers if `prop` is a `Symbol` that is
+not the name of a property. Nothing is deleted if the configuration has no such property.
 
 # Examples
 ```jldoctest
@@ -469,9 +470,10 @@ julia> c[:Coordinates]
 Base.getindex(c::PropertyConfig, prop::Symbol) = getindex(c.identifiers, prop)
 
 """
-    propertyidentifier(config::PropertyConfig, prop)
+    propertyidentifier(config::PropertyConfig, prop) -> Symbol
 
-Returns the default identifier of the property `prop`, which is the name in the simulation output.
+Returns the default identifier of the property, given by its name `prop` in the simulation output or by one of its
+identifiers.
 
 # Examples
 ```jldoctest
@@ -483,12 +485,12 @@ julia> add_property!(c, "POS", (p -> 1 / p.h0, u"kpc"), 1, :pos, :Coordinates);
 
 julia> propertyidentifier(c, "POS")
 :pos
+
+julia> propertyidentifier(c, :Coordinates)
+:pos
 ```
 """
-function propertyidentifier(c::PropertyConfig, prop)
-    _check_property(c, prop)
-    return c.props[prop]
-end
+propertyidentifier(c::PropertyConfig, prop) = c.props[_property_name(c, prop)]
 
 """
     propertyidentifiers(config::PropertyConfig, prop) -> Vector{Symbol}
@@ -757,8 +759,9 @@ end
 """
     Base.delete!(config::ParticleTypeConfig, prop)
 
-Deletes the particle in the configuration if it exists, else assumes it is an identifier and deletes the
-identifier for another particle (but only if `prop` is a `Symbol`).
+Deletes the particle type with its identifier and index from the configuration and returns `config`. The particle
+type is given by its name `prop` in the simulation output, or by its identifier if `prop` is a `Symbol` that is not
+the name of a particle type. Nothing is deleted if the configuration has no such particle type.
 
 # Examples
 ```jldoctest
