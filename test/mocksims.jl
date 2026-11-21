@@ -14,6 +14,7 @@ module MockSims
 
 using CosmoReaderBase
 using CosmoReaderBase: AbstractHalo, AbstractMergerTree, AbstractMergerTreeNode, SnapParams
+using CosmoReaderBase.ConfigManager: ConfigManager, PropertyConfig, add_property!
 using CosmoParticles
 using Cosmology: Cosmology
 using Unitful
@@ -126,6 +127,38 @@ params(s::MockSnapshot) = SnapParams(H0, is_cosmological(get_simulation(s)) ? re
 
 convert_prop(val, prop, s::MockSnapshot; units=:physical, unitful=false) =
     CRB.convert_sim_to(val, prop, SIMUNITS, params(s); units, unitful, propexp=PROPEXP)
+
+# Property tables: the names in the data, their identifiers, and whether the data holds them.
+function propertyconfig(names)
+    c = PropertyConfig()
+    for (name, identifiers) in names
+        units = get(SIMUNITS, Symbol(name), (nothing, nothing))
+        add_property!(c, name, units, get(PROPEXP, Symbol(name), 0), nothing, identifiers...)
+    end
+    return c
+end
+CRB.particle_properties(c::MockConfig) = ConfigManager.properties(
+    propertyconfig([
+        "id" => (c.idprop, :ParticleIDs),
+        "pos" => (c.posprop, :Coordinates),
+        "vel" => (c.velprop, :Velocities),
+        "mass" => (:mass,),
+    ]),
+    ["id", "pos", "mass"],
+)
+CRB.halo_properties(c::MockConfig) = ConfigManager.properties(
+    propertyconfig([
+        "id" => (c.halo_idprop, :HaloID),
+        "pos" => (c.halo_posprop,),
+        "rvir" => (:rvir,),
+        "mvir" => (:mvir,),
+    ]),
+    ["id", "pos", "rvir", "mvir"],
+)
+CRB.subhalo_properties(c::MockConfig) = ConfigManager.properties(
+    propertyconfig(["id" => (c.halo_idprop, :HaloID), "pos" => (c.halo_posprop,), "msub" => (:msub,)]),
+    ["id", "pos", "msub"],
+)
 
 # simulation
 CRB.get_name(::MockSimulation) = "Box"

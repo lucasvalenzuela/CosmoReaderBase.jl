@@ -29,6 +29,24 @@ The table has the following column names:
   current simulation at hand
 
 Packages implement the method for their configuration type.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> table = particle_properties(sim);
+
+julia> sort([row.prop for row in table])
+4-element Vector{String}:
+ "id"
+ "mass"
+ "pos"
+ "vel"
+
+julia> only(row for row in table if row.prop == "vel").available
+false
+```
 """
 particle_properties(config::AbstractCosmoReaderConfig) =
     throw(ArgumentError("particle_properties is not implemented for $(typeof(config))"))
@@ -51,6 +69,17 @@ The table has the following column names:
   current simulation at hand
 
 Packages implement the method for their configuration type.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> table = halo_properties(get_snapshot(sim, 2));
+
+julia> only(row for row in table if row.prop == "rvir").unit
+kpc
+```
 """
 halo_properties(config::AbstractCosmoReaderConfig) =
     throw(ArgumentError("halo_properties is not implemented for $(typeof(config))"))
@@ -73,6 +102,19 @@ The table has the following column names:
   current simulation at hand
 
 Packages implement the method for their configuration type.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> table = subhalo_properties(sim);
+
+julia> sort(only(row for row in table if row.prop == "id").identifiers)
+2-element Vector{Symbol}:
+ :HaloID
+ :id
+```
 """
 subhalo_properties(config::AbstractCosmoReaderConfig) =
     throw(ArgumentError("subhalo_properties is not implemented for $(typeof(config))"))

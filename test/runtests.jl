@@ -554,6 +554,12 @@ end
         s = get_snapshot(sim, 2)
         c = cosmology(sim)
         @test CRB.get_config(sim) === sim.config
+        for f in (particle_properties, halo_properties, subhalo_properties)
+            @test f(sim) == f(s) == f(sim.config)
+        end
+        @test sort(
+            only(row for row in particle_properties(mocksim(; posprop=:x)) if row.prop == "pos").identifiers,
+        ) == [:Coordinates, :x]
         @test CRB.get_dir(sim) == "path/to/simulation"
         @test CRB.get_config(s) === sim.config
         @test get_simulation(s) === sim
