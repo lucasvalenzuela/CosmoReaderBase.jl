@@ -63,19 +63,17 @@ end
 """
     read_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector{<:Union{Tuple,Pair}}, ids::AbstractVector[, centerpos, radius]) -> SimulationParticleCollection
 
+Returns the particles with the given IDs in a snapshot with the specified properties.
 
-Returns the particles with the given IDs in a snapshot with the specified properties. With `centerpos` and `radius`,
-the particles have exactly the requested properties: the IDs used to select them are not added.
-
-If a center position and radius are given, only the particles in at least the volume of such a surrounding cube
-are read and filtered by their IDs. Particles are shifted across the box borders if the volume reaches across the
-borders and the box is periodic. Depending on the implementation it is also possible that a larger volume is
-read in first and particles outside the radius are read in.
-
+With `centerpos` and `radius`, the particles are read within the cube of side length `2radius` around `centerpos`,
+or within a larger volume depending on the reader, and then selected by their IDs, so particles with the given IDs
+outside this volume are not returned. Particles are shifted across the box borders if the cube reaches across the
+borders and the box is periodic. The particles have exactly the requested properties: the IDs used to select them
+are not added.
 
 # Keyword arguments
-- `shift_to_center=false`: if `true`, the particle positions are shifted such that `centerpos` becomes the
-  origin. Particles are shifted across the box borders if the box is periodic. This requires `centerpos`, and
+- `shift_to_center=false`: only with `centerpos` and `radius`. If `true`, the particle positions are shifted such
+  that `centerpos` becomes the origin. Particles are shifted across the box borders if the box is periodic.
   `typeprops` has to request the positions for at least one particle type.
 
 For the format of `typeprops` and further possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref).
@@ -308,7 +306,7 @@ end
     read_particles!(halo::AbstractHalo, pc::AbstractSimulationParticleCollection[, typeprops][, minradius])
     read_particles!(halo::AbstractHalo, pc::AbstractSimulationParticleCollection, typeprops, sphere::CosmoSphere)
 
-Returns the particles within the given halo with the specified properties.
+Reads the particles of the given halo with the specified properties into `halo` and returns `halo`.
 
 The first method reads out the particles including at least all the particles within the
 given `minradius` (times the scaling factor `rscale`, see the keyword arguments), depending on

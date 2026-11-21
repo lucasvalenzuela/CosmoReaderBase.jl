@@ -178,7 +178,7 @@ Taking a subhalo as argument:
 ### Properties of Multiple Halos
 
 Halo data can be read with [`read_halos`](@ref) and [`read_subhalos`](@ref). The resulting `Halos` and `Subhalos`
-objects or `AbstractParticles` and can be worked with as documented in
+objects are `AbstractParticles` and can be worked with as documented in
 [`CosmoParticles.jl`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/).
 
 ```julia
@@ -190,7 +190,7 @@ halos isa AbstractParticles  # = true
 halos.pos
 
 
-# invidiual Halo objects can be obtained in the following ways:
+# individual Halo objects can be obtained in the following ways:
 halo = halos[1]
 
 for halo in halos
@@ -214,7 +214,7 @@ with [`get_tree(sim)`](@ref).
 Each subhalo (and/or halo) of a simulation has a counterpart halo node in the merger tree. To switch between the
 two types, use [`get_halo(::AbstractMergerTreeNode)`](@ref), [`get_subhalo(::AbstractMergerTreeNode)`](@ref), and
 [`get_tree_node`](@ref). Generally, a limited set of properties are available for halo nodes, which can be
-checked with [`has_prop(::AbstractMergerTreeNode, prop)`](@ref) and loaded with [`read_prop(::AbstractMergerTreeNode, prop)`].
+checked with [`has_prop(::AbstractMergerTreeNode, prop)`](@ref) and loaded with [`read_prop(::AbstractMergerTreeNode, prop)`](@ref).
 
 The following methods can be used to traverse the merger tree, using either the halo/subhalo objects or the halo
 nodes as arguments (see [Traversing](@ref) for more details):

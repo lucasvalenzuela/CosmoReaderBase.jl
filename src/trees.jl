@@ -20,7 +20,7 @@ Abstract type representing a halo in the merger tree of a simulation.
 This type is not exported; it is accessible as `CosmoReaderBase.AbstractMergerTreeNode`.
 
 Subtypes have to implement the following methods:
-- [`has_prop(::AbstractMergerTreeNode)`](@ref)
+- [`has_prop(::AbstractMergerTreeNode, prop)`](@ref)
 - [`read_prop_simunits(::AbstractMergerTreeNode, ::Symbol)`](@ref)
 - [`convert_halonode_prop`](@ref)
 - [`get_halo(::AbstractMergerTreeNode)`](@ref)
