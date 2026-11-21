@@ -747,8 +747,8 @@ function _closest_to_redshift(start, nodes, z::Real, isbeyond)
 end
 
 # Returns the node in `nodes` at the snapshot with the given id, or `nothing`.
-function _node_at(halonode::AbstractMergerTreeNode, nodes, id)
-    snapshot = get_snapshot(get_simulation(get_snapshot(halonode)), id)
+function _node_at(halonode::AbstractMergerTreeNode, nodes, snapid)
+    snapshot = get_snapshot(get_simulation(get_snapshot(halonode)), snapid)
     for node in nodes
         snapshot == get_snapshot(node) && return node
     end
@@ -785,12 +785,12 @@ first_progenitor_at(halo::AbstractHalo, z::Real; kwargs...) =
     _halo_of_node(halo, first_progenitor_at(get_tree_node(halo; kwargs...), z))
 
 """
-    first_progenitor_at(halo::AbstractHalo; id, kwargs...)
+    first_progenitor_at(halo::AbstractHalo; snapid, kwargs...)
     first_progenitor_at(halo::AbstractHalo, snapshot::AbstractSnapshot; kwargs...)
-    first_progenitor_at(halonode::AbstractMergerTreeNode; id)
+    first_progenitor_at(halonode::AbstractMergerTreeNode; snapid)
     first_progenitor_at(halonode::AbstractMergerTreeNode, snapshot::AbstractSnapshot)
 
-Returns the first progenitor at the snapshot (of the given ID), which can be the passed halo itself, or `nothing`
+Returns the first progenitor at the snapshot `snapshot` or of the snapshot ID `snapid`, which can be the passed halo itself, or `nothing`
 if there is no progenitor at the snapshot.
 
 The keyword arguments are passed on to [`get_tree`](@ref).
@@ -803,18 +803,18 @@ true
 
 julia> subhalo = Subhalo(get_last_snapshot(sim), 1);
 
-julia> first_progenitor_at(subhalo; id=1)
+julia> first_progenitor_at(subhalo; snapid=1)
 Subhalo 1 at z = 2.0 in Box
 ```
 """
-first_progenitor_at(halonode::AbstractMergerTreeNode; id) =
-    _node_at(halonode, first_progenitors_and_self(halonode), id)
-first_progenitor_at(halo::AbstractHalo; id, kwargs...) =
-    _halo_of_node(halo, first_progenitor_at(get_tree_node(halo; kwargs...); id))
+first_progenitor_at(halonode::AbstractMergerTreeNode; snapid) =
+    _node_at(halonode, first_progenitors_and_self(halonode), snapid)
+first_progenitor_at(halo::AbstractHalo; snapid, kwargs...) =
+    _halo_of_node(halo, first_progenitor_at(get_tree_node(halo; kwargs...); snapid))
 first_progenitor_at(halonode::AbstractMergerTreeNode, snapshot::AbstractSnapshot) =
-    first_progenitor_at(halonode; id=get_snapshotid(snapshot))
+    first_progenitor_at(halonode; snapid=get_snapshotid(snapshot))
 first_progenitor_at(halo::AbstractHalo, snapshot::AbstractSnapshot; kwargs...) =
-    first_progenitor_at(halo; id=get_snapshotid(snapshot), kwargs...)
+    first_progenitor_at(halo; snapid=get_snapshotid(snapshot), kwargs...)
 
 
 """
@@ -844,12 +844,12 @@ descendant_at(halo::AbstractHalo, z::Real; kwargs...) =
     _halo_of_node(halo, descendant_at(get_tree_node(halo; kwargs...), z))
 
 """
-    descendant_at(halo::AbstractHalo; id, kwargs...)
+    descendant_at(halo::AbstractHalo; snapid, kwargs...)
     descendant_at(halo::AbstractHalo, snapshot::AbstractSnapshot; kwargs...)
-    descendant_at(halonode::AbstractMergerTreeNode; id)
+    descendant_at(halonode::AbstractMergerTreeNode; snapid)
     descendant_at(halonode::AbstractMergerTreeNode, snapshot::AbstractSnapshot)
 
-Returns the descendant at the snapshot (of the given ID), which can be the passed halo itself, or `nothing` if
+Returns the descendant at the snapshot `snapshot` or of the snapshot ID `snapid`, which can be the passed halo itself, or `nothing` if
 there is no descendant at the snapshot.
 
 The keyword arguments are passed on to [`get_tree`](@ref).
@@ -866,10 +866,11 @@ julia> descendant_at(subhalo, get_snapshot(sim, 2))
 Subhalo 1 at z = 1.0 in Box
 ```
 """
-descendant_at(halonode::AbstractMergerTreeNode; id) = _node_at(halonode, descendants_and_self(halonode), id)
-descendant_at(halo::AbstractHalo; id, kwargs...) =
-    _halo_of_node(halo, descendant_at(get_tree_node(halo; kwargs...); id))
+descendant_at(halonode::AbstractMergerTreeNode; snapid) =
+    _node_at(halonode, descendants_and_self(halonode), snapid)
+descendant_at(halo::AbstractHalo; snapid, kwargs...) =
+    _halo_of_node(halo, descendant_at(get_tree_node(halo; kwargs...); snapid))
 descendant_at(halonode::AbstractMergerTreeNode, snapshot::AbstractSnapshot) =
-    descendant_at(halonode; id=get_snapshotid(snapshot))
+    descendant_at(halonode; snapid=get_snapshotid(snapshot))
 descendant_at(halo::AbstractHalo, snapshot::AbstractSnapshot; kwargs...) =
-    descendant_at(halo; id=get_snapshotid(snapshot), kwargs...)
+    descendant_at(halo; snapid=get_snapshotid(snapshot), kwargs...)

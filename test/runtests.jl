@@ -1504,18 +1504,18 @@ end
 
         @test first_progenitor_at(sub(s3, 1), 1.9) == sub(s1, 1)
         @test first_progenitor_at(sub(s3, 1), 0.9) == sub(s2, 1)
-        @test first_progenitor_at(sub(s3, 1); id=1) == sub(s1, 1)
+        @test first_progenitor_at(sub(s3, 1); snapid=1) == sub(s1, 1)
         @test first_progenitor_at(sub(s3, 1), s2) == sub(s2, 1)
         @test descendant_at(sub(s1, 1), 0.1) == sub(s3, 1)
-        @test descendant_at(sub(s1, 1); id=2) == sub(s2, 1)
+        @test descendant_at(sub(s1, 1); snapid=2) == sub(s2, 1)
         @test descendant_at(Halo(s1, 1), s3) == Halo(s3, 1)
         # the halo itself is at its own snapshot
         @test first_progenitor_at(sub(s2, 1), 1.0) == sub(s2, 1)
         @test first_progenitor_at(sub(s2, 1), s2) == sub(s2, 1)
-        @test first_progenitor_at(sub(s2, 1); id=2) == sub(s2, 1)
+        @test first_progenitor_at(sub(s2, 1); snapid=2) == sub(s2, 1)
         @test descendant_at(sub(s2, 1), 1.0) == sub(s2, 1)
         @test descendant_at(sub(s2, 1), s2) == sub(s2, 1)
-        @test descendant_at(sub(s2, 1); id=2) == sub(s2, 1)
+        @test descendant_at(sub(s2, 1); snapid=2) == sub(s2, 1)
         @test first_progenitor_at(get_tree_node(sub(s2, 1)), s2) == get_tree_node(sub(s2, 1))
         @test descendant_at(Halo(s2, 1), s2) == Halo(s2, 1)
 
@@ -1540,8 +1540,8 @@ end
         @test eltype(direct_progenitors(node)) === typeof(node)
 
         @testset "Missing relations" begin
-            @test first_progenitor_at(sub(s2, 2); id=1) === nothing
-            @test descendant_at(sub(s3, 1); id=2) === nothing
+            @test first_progenitor_at(sub(s2, 2); snapid=1) === nothing
+            @test descendant_at(sub(s3, 1); snapid=2) === nothing
             @test descendant_at(Halo(s2, 1), s1) === nothing
             @test first_progenitor_sibling(sub(s3, 1)) === nothing
             @test prev_progenitor_sibling(sub(s3, 1)) === nothing
@@ -1553,10 +1553,10 @@ end
             @test first_progenitor_at(node, 0.9) == get_tree_node(sub(s2, 1))
             @test first_progenitor_at(node, s1) == get_tree_node(sub(s1, 1))
             @test descendant_at(get_tree_node(sub(s1, 1)), 0.1) == node
-            @test descendant_at(get_tree_node(sub(s1, 1)); id=3) == node
+            @test descendant_at(get_tree_node(sub(s1, 1)); snapid=3) == node
             @test descendant_at(get_tree_node(sub(s1, 1)), s3) == node
             @test first_progenitor_at(sub(s3, 1), 0.9; verbose=true) == sub(s2, 1)
-            @test first_progenitor_at(sub(s3, 1); id=1, verbose=true) == sub(s1, 1)
+            @test first_progenitor_at(sub(s3, 1); snapid=1, verbose=true) == sub(s1, 1)
             @test descendant_at(sub(s1, 1), s3; verbose=true) == sub(s3, 1)
             @test first_progenitor(sub(s3, 1); verbose=true) == sub(s2, 1)
             @test get_tree_node(sub(s3, 1); verbose=true) == node
