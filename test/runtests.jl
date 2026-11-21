@@ -30,6 +30,15 @@ function Test.finish(ts::CollectingTestSet)
 end
 results(ts::CollectingTestSet) = reduce(vcat, (results(r) for r in ts.results); init=[])
 results(result) = [result]
+# descriptions of the test sets in `ts` that directly hold failed or erroring tests
+function failing_testsets(ts::CollectingTestSet)
+    names = String[]
+    for r in ts.results
+        r isa CollectingTestSet && append!(names, failing_testsets(r))
+        r isa Union{Test.Fail,Test.Error} && push!(names, ts.description)
+    end
+    return unique!(names)
+end
 
 # sorting algorithm that counts how often it is used
 struct CountingSort <: Base.Sort.Algorithm
@@ -1647,6 +1656,28 @@ end
             CRB.test_interface(baresim(); snapid=1, typeprops=[:dm => [:mass]])
         end
         @test any(r -> r isa Test.Error, results(ts))
+
+        # each defect of a reader fails the tests of the affected part
+        for (defect, failing) in (
+            :units => ["Particles"],
+            :nowrap => ["Particles"],
+            :cuboid_units => ["Particles"],
+            :halo_center => ["Halo", "Subhalo", "Merger tree"],
+            :cached_halo_prop => ["Halo"],
+            :node_units => ["Merger tree"],
+        )
+            ts = @testset CollectingTestSet "$defect" begin
+                CRB.test_interface(
+                    mocksim(; defect);
+                    snapid=2,
+                    typeprops=[:dm => [:mass]],
+                    haloid=1,
+                    subhaloid=1,
+                    subhaloprops=[:msub],
+                )
+            end
+            @test failing_testsets(ts) == failing
+        end
 
         # the method is defined by the extension for Test
         @test hasmethod(CRB.test_interface, Tuple{CRB.AbstractCosmoSimulation})

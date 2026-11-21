@@ -15,6 +15,11 @@ properties of the halos and subhalos are added. If the simulation has a merger t
 subhalo, which then has to be in the merger tree. Reading particles in a cuboid is tested with each identifier of
 the position property (see [`property_identifiers`](@ref CosmoReaderBase.property_identifiers)).
 
+Besides the types and the presence of the returned values, the tests check values that depend on a correct
+implementation: positions in the requested units (physical, comoving, unitful), cuboids in the requested units and
+wrapped across the border of periodic boxes, the halo center within the extent of the halo particles, new arrays from
+[`read_particle_ids`](@ref) and [`read_prop`](@ref), and node properties equal to those of the subhalo.
+
 The particles of the halo are read from the snapshot, so a halo with few particles keeps the tests fast.
 
 # Examples

@@ -17,7 +17,7 @@ using CosmoReaderBase:
     simulation_time_isolated
 using Cosmology: Cosmology
 using Test: @test, @test_throws, @testset
-using Unitful: Quantity, Unitful
+using Unitful: Quantity, Unitful, unit, ustrip
 
 function CosmoReaderBase.test_interface(
     sim::AbstractCosmoSimulation;
@@ -40,7 +40,7 @@ function CosmoReaderBase.test_interface(
         if !isnothing(subhaloid)
             subhalo = Subhalo(snapshot, subhaloid)
             _test_subhalo(subhalo, subhaloprops)
-            has_tree(sim) && _test_tree(sim, subhalo)
+            has_tree(sim) && _test_tree(sim, subhalo, subhaloprops)
         end
     end
 end
@@ -108,6 +108,17 @@ function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
         p = pc[type]
         @test !isempty(p)
         idprop = id_property(snapshot)
+        posprop = position_property(snapshot)
+
+        # the positions are converted to the requested units
+        pcunitful = read_particles(snapshot, typeprops; unitful=true)
+        lengthunit = unit(first(boxlengths(snapshot; unitful=true)))
+        @test pcunitful[type][posprop] isa AbstractArray{<:Quantity}
+        @test ustrip.(lengthunit, pcunitful[type][posprop]) ≈ p[posprop]
+        pccomoving = read_particles(snapshot, typeprops; units=:comoving)
+        if is_cosmological(get_simulation(snapshot))
+            @test pccomoving[type][posprop] ./ (1 + redshift(snapshot)) ≈ p[posprop]
+        end
         ids = p[idprop][begin:min(begin + 2, end)]
         pcids = read_particles(snapshot, typeprops, ids)
         @test issetequal(pcids[type][idprop], ids)
@@ -119,12 +130,30 @@ function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
 
         # cuboid around the first particle of the first particle type
         i = firstindex(p[idprop])
-        posprop = position_property(snapshot)
         pos = p[posprop][:, i]
         Δ = minimum(boxlengths(snapshot)) / 100
         pccuboid = read_particles_in_cuboid(snapshot, typeprops, pos .- Δ, pos .+ Δ)
         @test p[idprop][i] in pccuboid[type][idprop]
         @test get_units(pccuboid) == (; units=:physical, unitful=false)
+        # the corners and the returned positions are in the requested units
+        k = findfirst(==(p[idprop][i]), pccomoving[type][idprop])
+        poscomoving = pccomoving[type][posprop][:, k]
+        Δcomoving = minimum(boxlengths(snapshot; units=:comoving)) / 100
+        pccuboid = read_particles_in_cuboid(
+            snapshot,
+            typeprops,
+            poscomoving .- Δcomoving,
+            poscomoving .+ Δcomoving;
+            units=:comoving,
+        )
+        @test get_units(pccuboid) == (; units=:comoving, unitful=false)
+        _test_position_of(pccuboid[type], idprop, p[idprop][i], posprop, poscomoving, Δcomoving / 1000)
+        # in periodic boxes, a cuboid around a periodic image of the particle wraps the positions around its center
+        if isperiodic(get_simulation(snapshot))
+            image = pos .+ boxlengths(snapshot) .* [1; zeros(length(pos) - 1)]
+            pccuboid = read_particles_in_cuboid(snapshot, typeprops, image .- Δ, image .+ Δ)
+            _test_position_of(pccuboid[type], idprop, p[idprop][i], posprop, image, Δ / 1000)
+        end
         _test_exact_props(pccuboid, typeprops)
         # the positions that select the particles are removed if they are not requested
         typeprops_nopos = _without_identifiers(snapshot, typeprops, posprop)
@@ -150,6 +179,13 @@ function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
             isnothing(j) || @test isapprox(pccuboid[type][ident][:, j], zero(pos); atol=Δ / 1000)
         end
     end
+end
+
+# Tests that the particles `p` contain the particle with the ID `id` at the position `pos`.
+function _test_position_of(p, idprop, id, posprop, pos, atol)
+    j = findfirst(==(id), p[idprop])
+    @test !isnothing(j)
+    isnothing(j) || @test isapprox(p[posprop][:, j], pos; atol)
 end
 
 # Tests that `pc` holds exactly the particle types and properties of `typeprops`.
@@ -178,6 +214,11 @@ function _test_halo(halo::Halo, haloprops, typeprops)
         @test has_prop(halo, posprop)
         @test length(read_prop(halo, posprop)) == 3
         @test read_prop(Halo(snapshot, get_id(halo)), posprop; unitful=true) isa AbstractVector{<:Quantity}
+        # the callers can modify the returned arrays, also the ones of values kept in `halo.props`
+        h = Halo(snapshot, get_id(halo))
+        for units in (:sim, :physical)
+            @test read_prop(h, posprop; units) !== read_prop(h, posprop; units)
+        end
 
         haloprops = union(haloprops, [posprop])
         halos = read_halos(snapshot, haloprops)
@@ -208,6 +249,15 @@ function _test_halo(halo::Halo, haloprops, typeprops)
         for p in values(h)
             @test issubset(p[idprop], ids)
         end
+        # the halo center lies within the extent of its particles
+        particleposprop = position_property(snapshot)
+        h = read_particles!(
+            Halo(snapshot, get_id(halo)),
+            _add_prop(typeprops, particleposprop);
+            shift_to_center=true,
+        )
+        positions = reduce(hcat, (p[particleposprop] for p in values(h) if !isempty(p)))
+        @test all(minimum(positions; dims=2) .≤ 0 .≤ maximum(positions; dims=2))
     end
 end
 
@@ -237,7 +287,7 @@ function _test_subhalo(subhalo::Subhalo, subhaloprops)
     end
 end
 
-function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo)
+function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, subhaloprops)
     @testset "Merger tree" begin
         tree = get_tree(sim)
         @test tree isa AbstractMergerTree
@@ -255,6 +305,13 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo)
         sibling = next_progenitor_sibling(node)
         isnothing(sibling) || @test descendant(sibling) == desc
         @test has_prop(node, position_property(get_snapshot(subhalo), Subhalo)) isa Bool
+        # the properties of the node are those of the subhalo
+        for prop in union(subhaloprops, [position_property(get_snapshot(subhalo), Subhalo)])
+            has_prop(node, prop) || continue
+            @test _flatten(read_prop(node, prop)) ≈ _flatten(read_prop(subhalo, prop))
+            @test _flatten(read_prop(node, prop; unitful=true)) ≈
+                  _flatten(read_prop(subhalo, prop; unitful=true))
+        end
     end
 end
 

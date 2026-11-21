@@ -9,6 +9,14 @@ can also be named `:Velocities` and which the particle data does not hold; renam
 the box center. The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and
 subhalo IDs as `:HaloID`. Simulation units are `kpc/h` for lengths, `M⊙/h` for masses, and `km/s` for velocities, as in
 GADGET; comoving lengths are in `kpc`.
+
+The keyword argument `defect` of `mocksim` breaks one part of the implementation, for the tests of `test_interface`:
+- `:units`: `read_particles` returns the values in simulation units, whatever units are requested.
+- `:nowrap`: `read_particles_in_cuboid` does not wrap the positions in periodic boxes.
+- `:cuboid_units`: `read_particles_in_cuboid` reads the positions in physical units, whatever units are requested.
+- `:halo_center`: the halo and subhalo positions are in comoving units, whatever units are requested.
+- `:cached_halo_prop`: `convert_halo_prop` returns the passed array for `units=:sim`.
+- `:node_units`: `convert_halonode_prop` returns the values in simulation units.
 """
 module MockSims
 
@@ -81,6 +89,7 @@ struct MockConfig <: CRB.AbstractCosmoReaderConfig
     halo_posprop::Symbol
     halo_idprop::Symbol
     velprop::Symbol
+    defect::Symbol
 end
 
 const MockSimulation = CosmoSimulation{MockConfig}
@@ -98,12 +107,14 @@ mocksim(;
     halo_posprop::Symbol=:pos,
     halo_idprop::Symbol=:id,
     velprop::Symbol=:vel,
+    defect::Symbol=:none,
 ) = CosmoSimulation(
-    MockConfig(cosmological, periodic, posprop, idprop, halo_posprop, halo_idprop, velprop),
+    MockConfig(cosmological, periodic, posprop, idprop, halo_posprop, halo_idprop, velprop, defect),
     "path/to/simulation",
 )
 
 config(s::MockSnapshot) = s.sim.config
+hasdefect(s::MockSnapshot, defect::Symbol) = config(s).defect === defect
 
 # Name of `prop` in the data, where `posprop` and `idprop` are the names of `:pos` and `:id`. Returns `nothing` for
 # `:pos` and `:id` if they are renamed.
@@ -209,7 +220,7 @@ function CRB.read_particles(
         for prop in props
             name = dataname(s, prop)
             val = name === :pos && config(s).posprop !== :pos ? BOX .- data[:pos] : data[name]
-            p[prop] = convert_prop(val, name, s; units, unitful)
+            p[prop] = hasdefect(s, :units) ? val : convert_prop(val, name, s; units, unitful)
         end
         setproperty!(pc, type, p)
     end
@@ -249,13 +260,19 @@ function CRB.read_particles_in_cuboid(
     shift_to_center::Bool=false,
 )
     posprop = CRB.position_property(s)
-    pc = read_particles(s, with_props(typeprops, posprop); units, unitful)
+    readunits = hasdefect(s, :cuboid_units) ? :physical : units
+    pc = CRB.record_units!(
+        read_particles(s, with_props(typeprops, posprop); units=readunits, unitful),
+        units,
+        unitful,
+    )
     center = (lowerleft .+ upperright) ./ 2
     lengths = boxlengths(s; units, unitful)
     # the positions under each requested identifier are wrapped in periodic boxes and shifted
     positions() =
         [(p, prop) for p in values(pc) for prop in CRB.property_identifiers(s, posprop) if haskey(p, prop)]
     isperiodic(get_simulation(s)) &&
+        !hasdefect(s, :nowrap) &&
         foreach(((p, prop),) -> translate_periodic!(p, center, lengths, prop), positions())
     filter!(pc, CosmoCuboid(lowerleft, upperright), posprop)
     shift_to_center && foreach(((p, prop),) -> translate!(p, -center, prop), positions())
@@ -293,8 +310,19 @@ function CRB.read_prop_simunits(h::AbstractHalo{<:MockSnapshot}, prop::Symbol)
     return val isa AbstractMatrix ? val[:, h.id] : val[h.id]
 end
 CRB.has_prop(h::AbstractHalo{<:MockSnapshot}, prop::Symbol) = haskey(halodata(h), dataname(h, prop))
-CRB.convert_halo_prop(val, prop::Symbol, h::AbstractHalo{<:MockSnapshot}; kwargs...) =
-    convert_prop(val, dataname(h, prop), get_snapshot(h); kwargs...)
+function CRB.convert_halo_prop(
+    val,
+    prop::Symbol,
+    h::AbstractHalo{<:MockSnapshot};
+    units::Symbol=:physical,
+    unitful::Bool=false,
+)
+    s = get_snapshot(h)
+    hasdefect(s, :cached_halo_prop) && units === :sim && return val
+    name = dataname(h, prop)
+    hasdefect(s, :halo_center) && name === :pos && (units = :comoving)
+    return convert_prop(val, name, s; units, unitful)
+end
 
 CRB.get_subhalos(h::Halo{<:MockSnapshot}) = [Subhalo(h.snapshot, id) for id in HALO_SUBHALOS[h.id]]
 CRB.get_halo(s::Subhalo{<:MockSnapshot}) = Halo(s.snapshot, SUBHALO_HALO[s.id])
@@ -366,7 +394,7 @@ CRB.descendant(n::MockNode) = node(n.tree, TREE[key(n)][3])
 CRB.has_prop(::MockNode, prop) = prop in keys(SUBHALOS)
 CRB.read_prop_simunits(n::MockNode, prop::Symbol) = CRB.read_prop_simunits(get_subhalo(n), prop)
 CRB.convert_halonode_prop(val, prop::Symbol, n::MockNode; units::Symbol, unitful::Bool) =
-    convert_prop(val, prop, n.snapshot; units, unitful)
+    hasdefect(n.snapshot, :node_units) ? val : convert_prop(val, prop, n.snapshot; units, unitful)
 
 # types that implement none of the interface functions
 struct BareConfig <: CRB.AbstractCosmoReaderConfig end
