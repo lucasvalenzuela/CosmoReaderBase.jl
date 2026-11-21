@@ -309,7 +309,8 @@ function snapshots end
 """
     snapshots(sim::AbstractCosmoSimulation)
 
-Returns an iterator over the snapshots from earliest to latest in time.
+Returns an iterator over the snapshots from earliest to latest in time. The order is required, e.g., by
+[`get_nearest_snapshot`](@ref), which searches the snapshots by their times.
 
 # Keyword Arguments
 - `rev::Bool=false`: if `true`, the latest snapshots will be iterated over first
@@ -608,9 +609,9 @@ get_config(s::AbstractSnapshot) = get_config(get_simulation(s))
 function prev_snapshot end
 
 """
-    prev_snapshot(snapshot::AbstractSnapshot) -> AbstractSnapshot
+    prev_snapshot(snapshot::AbstractSnapshot) -> Union{AbstractSnapshot,Nothing}
 
-Returns the previous existing snapshot.
+Returns the previous existing snapshot in time, or `nothing` if `snapshot` is the first snapshot of the simulation.
 
 # Examples
 ```jldoctest
@@ -621,6 +622,9 @@ julia> snapshot = get_snapshot(sim, 2);
 
 julia> get_snapshotid(prev_snapshot(snapshot))
 1
+
+julia> isnothing(prev_snapshot(get_first_snapshot(sim)))
+true
 ```
 """
 prev_snapshot(::AbstractSnapshot)
@@ -628,9 +632,9 @@ prev_snapshot(::AbstractSnapshot)
 function next_snapshot end
 
 """
-    next_snapshot(snapshot::AbstractSnapshot) -> AbstractSnapshot
+    next_snapshot(snapshot::AbstractSnapshot) -> Union{AbstractSnapshot,Nothing}
 
-Returns the next existing snapshot.
+Returns the next existing snapshot in time, or `nothing` if `snapshot` is the last snapshot of the simulation.
 
 # Examples
 ```jldoctest
@@ -641,6 +645,9 @@ julia> snapshot = get_snapshot(sim, 2);
 
 julia> get_snapshotid(next_snapshot(snapshot))
 3
+
+julia> isnothing(next_snapshot(get_last_snapshot(sim)))
+true
 ```
 """
 next_snapshot(::AbstractSnapshot)

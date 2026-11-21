@@ -68,6 +68,10 @@ function _test_snapshot(sim::AbstractCosmoSimulation, snapshot::AbstractSnapshot
         firstsnap, lastsnap = get_first_snapshot(sim), get_last_snapshot(sim)
         @test first(snapshots(sim)) == firstsnap
         @test first(snapshots(sim; rev=true)) == lastsnap
+        # the snapshots are in chronological order
+        times = [simulation_time(s) for s in snapshots(sim)]
+        @test all(diff(times) .> 0)
+        @test collect(snapshots(sim; rev=true)) == reverse(collect(snapshots(sim)))
         @test isnothing(prev_snapshot(firstsnap))
         @test isnothing(next_snapshot(lastsnap))
         prev, next = prev_snapshot(snapshot), next_snapshot(snapshot)

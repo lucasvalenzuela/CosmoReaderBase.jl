@@ -63,7 +63,7 @@ simulation output to read. The default methods of `get_nearest_snapshot` pass th
 | [`get_nearest_snapshot(sim; time)`](@ref get_nearest_snapshot(::AbstractCosmoSimulation)) | `units`, reader-specific | optional for performance |
 | [`get_first_snapshot(sim)`](@ref get_first_snapshot)      | reader-specific                           |                                     |
 | [`get_last_snapshot(sim)`](@ref get_last_snapshot)        | reader-specific                           |                                     |
-| [`snapshots(sim)`](@ref snapshots)                        | `rev=false`, reader-specific              |                                     |
+| [`snapshots(sim)`](@ref snapshots)                        | `rev=false`, reader-specific              | in chronological order              |
 | [`has_tree(sim)`](@ref has_tree)                          |                                           | defaults to `false`                 |
 | [`get_tree(sim)`](@ref get_tree(::AbstractCosmoSimulation)) | reader-specific                         | if the simulation has a merger tree |
 | [`particle_properties(config)`](@ref particle_properties) |                                           | for [`CosmoSimulation`](@ref)s      |
@@ -75,8 +75,8 @@ simulation output to read. The default methods of `get_nearest_snapshot` pass th
 
 | Method                                                      | Keyword arguments                   | Notes                                |
 |:------------------------------------------------------------|:------------------------------------|:-------------------------------------|
-| [`prev_snapshot(snapshot)`](@ref prev_snapshot)             | reader-specific                     |                                      |
-| [`next_snapshot(snapshot)`](@ref next_snapshot)             | reader-specific                     |                                      |
+| [`prev_snapshot(snapshot)`](@ref prev_snapshot)             | reader-specific                     | `nothing` for the first snapshot     |
+| [`next_snapshot(snapshot)`](@ref next_snapshot)             | reader-specific                     | `nothing` for the last snapshot      |
 | [`redshift(snapshot)`](@ref CosmoParticles.redshift)        |                                     | for cosmological simulations         |
 | [`simulation_time_isolated(snapshot)`](@ref simulation_time_isolated) | `units`, `unitful`        | for non-cosmological simulations     |
 | [`position_property(snapshot, T)`](@ref CosmoReaderBase.position_property) |                      | defaults to `:pos`                   |
