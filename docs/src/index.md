@@ -5,7 +5,7 @@ CurrentModule = CosmoReaderBase
 # CosmoReaderBase
 
 [`CosmoReaderBase`](https://github.com/lucasvalenzuela/CosmoReaderBase.jl) provides an API for reading in
-cosmological simulations and uses the [`CosmoParticles.jl`](https://github.com/lucasvalenzuela/CosmoParticles.jl)
+simulations, cosmological or not, and uses the [`CosmoParticles.jl`](https://github.com/lucasvalenzuela/CosmoParticles.jl)
 package for working with particle data.
 
 ## Implementing Packages

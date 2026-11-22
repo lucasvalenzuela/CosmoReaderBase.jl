@@ -6,8 +6,8 @@
 [![Coverage](https://codecov.io/gh/lucasvalenzuela/CosmoReaderBase.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/lucasvalenzuela/CosmoReaderBase.jl)
 [![Aqua](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 
-CosmoReaderBase is a Julia package that provides an API for reading data from cosmological
-simulations, with the particle data represented by CosmoParticles.jl.
+CosmoReaderBase is a Julia package that provides an API for reading data from simulations, cosmological or
+not, with the particle data represented by CosmoParticles.jl.
 
 ## Installation
 
