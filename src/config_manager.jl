@@ -662,6 +662,7 @@ function properties(
     if !isnothing(avail)
         additional_props = setdiff(avail, keys(c.props))
         for prop in additional_props
+            private(prop) && continue
             push!(arr, (; prop, unit=nothing, identifiers=Symbol[], rownames=nothing, available=true))
         end
     end

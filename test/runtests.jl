@@ -1806,6 +1806,11 @@ end
             @test_throws "The property config object :mass is not defined" set_rownames!(c, :mass, nothing)
             add_property!(c, :_hidden, (nothing, nothing), :hidden)
             @test [row.prop for row in CosmoReaderBase.ConfigManager.properties(c)] == [:Zs]
+            # private properties are left out whether they are configured or not
+            table = CosmoReaderBase.ConfigManager.properties(c, [:Zs, :_hidden, :_raw, :mass])
+            @test Set(row.prop for row in table) == Set([:Zs, :mass])
+            table = CosmoReaderBase.ConfigManager.properties(c, [:_raw, :mass]; private=Returns(false))
+            @test Set(row.prop for row in table) == Set([:Zs, :_hidden, :_raw, :mass])
             # indexing and haskey with a Symbol refer to the identifiers
             @test hasname(c, :Zs) && haskey(c, :zs) && !haskey(c, :Zs)
             @test c[:zs] == :Zs
