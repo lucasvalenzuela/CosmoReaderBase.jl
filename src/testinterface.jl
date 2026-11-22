@@ -22,6 +22,10 @@ wrapped across the border of periodic boxes, the halo center within the extent o
 
 The particles of the halo are read from the snapshot, so a halo with few particles keeps the tests fast.
 
+Each part of the interface is tested in its own `@testset`, so an error stops only the tests of that part. Parts that
+are not tested, the halo without `haloid`, the subhalo without `subhaloid`, and the merger tree without `subhaloid` or
+without a merger tree, are recorded as skipped tests, which the test summary counts as broken.
+
 # Examples
 ```jldoctest; filter = r"Test Summary:[\\s\\S]*"
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation

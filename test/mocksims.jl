@@ -18,6 +18,8 @@ The keyword argument `defect` of `mocksim` breaks one part of the implementation
 - `:halo_center`: the halo and subhalo positions are in comoving units, whatever units are requested.
 - `:cached_halo_prop`: `convert_halo_prop` returns the passed array for `units=:sim`.
 - `:node_units`: `convert_halonode_prop` returns the values in simulation units.
+- `:halo_ids`: `read_particle_ids` of halos throws an error.
+- `:notree`: the simulation has no merger tree, and `get_tree` throws an `ArgumentError`.
 """
 module MockSims
 
@@ -189,8 +191,11 @@ CRB.get_name(::MockSimulation) = "Box"
 CRB.is_cosmological(sim::MockSimulation) = sim.config.cosmological
 CRB.isperiodic(sim::MockSimulation) = sim.config.periodic
 CRB.cosmology(::MockSimulation) = Cosmology.cosmology(; h=H0, OmegaM=0.3)
-CRB.has_tree(::MockSimulation) = true
-CRB.get_tree(sim::MockSimulation; verbose::Bool=false) = MockTree(sim)
+CRB.has_tree(sim::MockSimulation) = sim.config.defect !== :notree
+function CRB.get_tree(sim::MockSimulation; verbose::Bool=false)
+    has_tree(sim) || throw(ArgumentError("the simulation has no merger tree"))
+    return MockTree(sim)
+end
 
 function CRB.get_snapshot(sim::MockSimulation, id)
     id in eachindex(REDSHIFTS) || throw(ArgumentError("snapshot $id does not exist"))
@@ -314,7 +319,10 @@ CRB.property_identifiers(s::MockSnapshot, prop::Symbol, ::Type{<:AbstractHalo}) 
     prop in (config(s).halo_idprop, :HaloID) ? sort!([config(s).halo_idprop, :HaloID]) : [prop]
 
 # halos and subhalos
-CRB.read_particle_ids(h::Halo{<:MockSnapshot}) = copy(HALO_PARTICLE_IDS[h.id])
+function CRB.read_particle_ids(h::Halo{<:MockSnapshot})
+    hasdefect(h.snapshot, :halo_ids) && error("the particle IDs of the halo cannot be read")
+    return copy(HALO_PARTICLE_IDS[h.id])
+end
 CRB.read_particle_ids(h::Subhalo{<:MockSnapshot}) =
     h.id == 2 ? [2] : copy(HALO_PARTICLE_IDS[SUBHALO_HALO[h.id]])
 

@@ -30,12 +30,12 @@ function Test.finish(ts::CollectingTestSet)
 end
 results(ts::CollectingTestSet) = reduce(vcat, (results(r) for r in ts.results); init=[])
 results(result) = [result]
-# descriptions of the test sets in `ts` that directly hold failed or erroring tests
-function failing_testsets(ts::CollectingTestSet)
+# paths of the test sets below `ts`, such as "Halo/Position", that directly hold failed or erroring tests
+function failing_testsets(ts::CollectingTestSet, path=String[])
     names = String[]
     for r in ts.results
-        r isa CollectingTestSet && append!(names, failing_testsets(r))
-        r isa Union{Test.Fail,Test.Error} && push!(names, ts.description)
+        r isa CollectingTestSet && append!(names, failing_testsets(r, [path; r.description]))
+        r isa Union{Test.Fail,Test.Error} && push!(names, join(path, "/"))
     end
     return unique!(names)
 end
@@ -1734,12 +1734,19 @@ end
 
         # each defect of a reader fails the tests of the affected part
         for (defect, failing) in (
-            :units => ["Particles"],
-            :nowrap => ["Particles"],
-            :cuboid_units => ["Particles"],
-            :halo_center => ["Halo", "Subhalo", "Merger tree"],
-            :cached_halo_prop => ["Halo"],
-            :node_units => ["Merger tree"],
+            :units => ["Particles/Units"],
+            :nowrap => ["Particles/Cuboid across the box border"],
+            :cuboid_units => ["Particles/Cuboid in comoving units"],
+            :halo_center => [
+                "Halo/read_halos",
+                "Halo/Particles of the halo",
+                "Subhalo/read_subhalos",
+                "Merger tree/Properties",
+            ],
+            :cached_halo_prop => ["Halo/Position"],
+            :node_units => ["Merger tree/Properties"],
+            # an error stops only the tests of the part that throws it
+            :halo_ids => ["Halo/Particle IDs", "Halo/Particles of the halo"],
         )
             ts = @testset CollectingTestSet "$defect" begin
                 CRB.test_interface(
@@ -1751,8 +1758,35 @@ end
                     subhaloprops=[:msub],
                 )
             end
-            @test failing_testsets(ts) == failing
+            @test failing_testsets(only(ts.results)) == failing
         end
+
+        # the parts that are not tested are recorded as skipped
+        skipped(ts) = [
+            r.description for r in only(ts.results).results if
+            r isa CollectingTestSet && contains(r.description, "not tested")
+        ]
+        ts = @testset CollectingTestSet "skipped" begin
+            CRB.test_interface(mocksim(); snapid=2, typeprops=[:dm => [:mass]])
+        end
+        @test skipped(ts) == [
+            "Halo (not tested: no haloid given)",
+            "Subhalo (not tested: no subhaloid given)",
+            "Merger tree (not tested: no subhaloid given)",
+        ]
+        @test all(r -> r isa Union{Test.Pass,Test.Broken}, results(ts))
+        @test count(r -> r isa Test.Broken, results(ts)) == 3
+        ts = @testset CollectingTestSet "no tree" begin
+            CRB.test_interface(
+                mocksim(; defect=:notree);
+                snapid=2,
+                typeprops=[:dm => [:mass]],
+                haloid=1,
+                subhaloid=1,
+            )
+        end
+        @test skipped(ts) == ["Merger tree (not tested: the simulation has no merger tree)"]
+        @test all(r -> r isa Union{Test.Pass,Test.Broken}, results(ts))
 
         # the method is defined by the extension for Test
         @test hasmethod(CRB.test_interface, Tuple{CRB.AbstractCosmoSimulation})
