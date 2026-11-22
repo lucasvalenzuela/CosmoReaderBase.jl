@@ -6,7 +6,8 @@ subhalos, and a merger tree; `mocksim(; cosmological=false)` is a non-cosmologic
 same data. The keyword arguments `posprop`, `idprop`, `halo_posprop`, and `halo_idprop` of `mocksim` rename the
 positions and IDs of the particles and of the halos and subhalos, and `velprop` names the velocity property, which
 can also be named `:Velocities` and which the particle data does not hold; renamed particle positions are mirrored at
-the box center. The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and
+the box center. With `keepselection=true`, reading particles by their IDs or within a cuboid also returns the IDs or
+positions used for the selection if they are not requested, which readers are allowed to do. The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and
 subhalo IDs as `:HaloID`. Simulation units are `kpc/h` for lengths, `M⊙/h` for masses, and `km/s` for velocities, as in
 GADGET; comoving lengths are in `kpc`.
 
@@ -89,6 +90,7 @@ struct MockConfig <: CRB.AbstractCosmoReaderConfig
     halo_posprop::Symbol
     halo_idprop::Symbol
     velprop::Symbol
+    keepselection::Bool
     defect::Symbol
 end
 
@@ -107,9 +109,20 @@ mocksim(;
     halo_posprop::Symbol=:pos,
     halo_idprop::Symbol=:id,
     velprop::Symbol=:vel,
+    keepselection::Bool=false,
     defect::Symbol=:none,
 ) = CosmoSimulation(
-    MockConfig(cosmological, periodic, posprop, idprop, halo_posprop, halo_idprop, velprop, defect),
+    MockConfig(
+        cosmological,
+        periodic,
+        posprop,
+        idprop,
+        halo_posprop,
+        halo_idprop,
+        velprop,
+        keepselection,
+        defect,
+    ),
     "path/to/simulation",
 )
 
@@ -244,6 +257,7 @@ function CRB.read_particles(
 )
     idprop = config(s).idprop
     pc = filter(read_particles(s, with_props(typeprops, idprop); kwargs...); ids, idprop)
+    config(s).keepselection && return pc
     for (type, props) in typeprops
         idprop in props || delete!(pc[type], idprop)
     end
@@ -276,6 +290,7 @@ function CRB.read_particles_in_cuboid(
         foreach(((p, prop),) -> translate_periodic!(p, center, lengths, prop), positions())
     filter!(pc, CosmoCuboid(lowerleft, upperright), posprop)
     shift_to_center && foreach(((p, prop),) -> translate!(p, -center, prop), positions())
+    config(s).keepselection && return pc
     for (type, props) in typeprops
         posprop in props || delete!(pc[type], posprop)
     end

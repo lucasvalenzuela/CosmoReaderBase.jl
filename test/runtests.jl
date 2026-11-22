@@ -1715,6 +1715,8 @@ end
             subhaloprops=[:msub],
         )
         CRB.test_interface(mocksim(; cosmological=false, periodic=false); snapid=1, typeprops=[:dm => [:id]])
+        # readers may return the IDs and positions used for the selection
+        CRB.test_interface(mocksim(; keepselection=true); snapid=3, typeprops=[:dm => [:mass]], haloid=1)
         CRB.test_interface(
             mocksim(; posprop=:x, idprop=:pid, halo_posprop=:center, halo_idprop=:hid);
             snapid=3,

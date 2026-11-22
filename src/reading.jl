@@ -63,8 +63,8 @@ end
 """
     read_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector{<:Union{Tuple,Pair}}, ids::AbstractVector[, centerpos, radius]) -> SimulationParticleCollection
 
-Returns the particles with the given IDs in a snapshot with exactly the specified properties: the IDs used to select
-the particles are not added.
+Returns the particles with the given IDs in a snapshot with the specified properties. Readers may return further
+properties; with `centerpos` and `radius`, the IDs used to select the particles are not added.
 
 With `centerpos` and `radius`, the particles are read within the cube of side length `2radius` around `centerpos`,
 or within a larger volume depending on the reader, and then selected by their IDs, so particles with the given IDs

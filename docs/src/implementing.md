@@ -91,9 +91,9 @@ since the equality and hashing of particle collections, halos, and halo lists us
 ### Methods for particles
 
 The collections returned by these methods record their units with
-[`record_units!`](@ref CosmoReaderBase.record_units!). With `typeprops`, they hold exactly the requested properties:
-selecting the particles by their IDs or within a cuboid reads the ID or position property also if it is not
-requested, and then removes it again.
+[`record_units!`](@ref CosmoReaderBase.record_units!). With `typeprops`, they hold at least the requested particle
+types and properties. Readers may return further ones, such as the ID or position property used to select the
+particles by their IDs or within a cuboid.
 
 | Method                                                                        | Keyword arguments                              |
 |:------------------------------------------------------------------------------|:-----------------------------------------------|
