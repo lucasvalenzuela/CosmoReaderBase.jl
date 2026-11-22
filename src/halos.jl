@@ -142,9 +142,7 @@ for H in [:Halos, :Subhalos]
 
             function $H{AS}(snapshot, props) where {AS<:AbstractSnapshot}
                 props = convert(Dict{Symbol,Any}, props)
-                for (key, val) in props
-                    _assert_one_based(val, key, $H)
-                end
+                foreach(_require_one_based, values(props))
                 return new{AS}(snapshot, props)
             end
         end
@@ -184,17 +182,11 @@ for H in [:Halos, :Subhalos]
 end
 
 # Halos are indexed from 1 to their number, so their property arrays have 1-based indexing.
-_assert_one_based(val, key::Symbol, H::Type) =
-    val isa AbstractArray &&
-    Base.has_offset_axes(val) &&
-    throw(
-        ArgumentError(
-            "the property :$key of $(nameof(H)) has to have 1-based indexing, but has axes $(axes(val))",
-        ),
-    )
+_require_one_based(val::AbstractArray) = Base.require_one_based_indexing(val)
+_require_one_based(_) = nothing
 
 function Base.setindex!(h::AbstractHalos, val, sym::Symbol)
-    _assert_one_based(val, sym, typeof(h))
+    _require_one_based(val)
     return @invoke setindex!(h::AbstractParticles, val, sym::Symbol)
 end
 

@@ -386,12 +386,11 @@ end
                 @test h.mvir == [2.0, 2.0]
 
                 # the property arrays have 1-based indexing
-                msg = "the property :id of $(nameof(H)) has to have 1-based indexing, but has axes (OffsetArrays.IdOffsetRange(values=0:1, indices=0:1),)"
+                msg = "offset arrays are not supported"
                 @test_throws msg H(s, :id => OffsetVector([1, 2], 0:1))
                 @test_throws msg H(s, Dict{Symbol,Any}(:id => OffsetVector([1, 2], 0:1)))
                 h1 = H(s, :id => [1, 2])
-                @test_throws "the property :pos of $(nameof(H)) has to have 1-based indexing" h1.pos =
-                    OffsetArray([1.0 2.0; 3.0 4.0; 5.0 6.0], 1:3, 0:1)
+                @test_throws msg h1.pos = OffsetArray([1.0 2.0; 3.0 4.0; 5.0 6.0], 1:3, 0:1)
                 @test !haskey(h1, :pos)
                 @test H(s, :id => view([1, 2, 3], 2:3)).id == [2, 3]
                 @test h.mvir isa AbstractVector
