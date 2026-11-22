@@ -1598,6 +1598,13 @@ end
         @test get_halo(node) == Halo(s3, 1)
         @test has_prop(node, :msub)
         @test read_prop(node, :msub) == 4.0
+        # renamed halo properties
+        sr = get_snapshot(mocksim(; halo_posprop=:center), 3)
+        noder = get_tree_node(sub(sr, 1))
+        @test has_prop(noder, :center) && !has_prop(noder, :pos)
+        for kwargs in ((; units=:comoving), (; unitful=true))
+            @test read_prop(noder, :center; kwargs...) == read_prop(sub(sr, 1), :center; kwargs...)
+        end
         @test read_prop(node, :msub; units=:sim) == 2.0
         @test read_prop(node, :msub; unitful=true) == 4.0u"Msun"
         @test get_tree(sub(s3, 1)) == get_tree(sim)
