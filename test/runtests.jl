@@ -737,6 +737,7 @@ end
         pc = read_particles(nonperiodic)
         pc_translated = translate_periodic(pc, center)
         @test pc_translated !== pc
+        @test pc_translated.dm.mass === pc.dm.mass
         pc_translated.dm.pos[1] = -1.0
         @test pc.dm.pos_x == x_box
         @test translate_periodic!(read_particles(nonperiodic), center).dm.pos_x == x_box
@@ -747,8 +748,9 @@ end
         cuboid = CosmoCuboid([-10.0, 90.0, 90.0], [10.0, 110.0, 110.0])
         @test sort(read_particles(s, [:dm => [:id]], cuboid).dm.id) == [1, 2, 3]
         @test sort(read_particles(nonperiodic, [:dm => [:id]], cuboid).dm.id) == [1, 3]
-        msg = "no particle type in the collection has the property :pos"
-        @test_throws msg translate_periodic(read_particles(nonperiodic, [:dm => [:mass]]), center)
+        pcmass = read_particles(nonperiodic, [:dm => [:mass]])
+        @test translate_periodic(pcmass, center) == pcmass
+        @test translate_periodic(pcmass, center).dm.mass === pcmass.dm.mass
     end
 
     @testset "read_particles" begin

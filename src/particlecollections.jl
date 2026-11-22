@@ -811,7 +811,7 @@ end
 Translates the particles periodically along the simulation box borders to minimize the distances to `centerpos`.
 
 The particle positions are not shifted if the simulation box is not periodic. In both cases, the returned
-collection is a copy as returned by [`translate`](@extref CosmoParticles.translate).
+collection holds new arrays of the positions and shares the other properties with `pc`.
 
 `centerpos` is given in the units of the particles. These are the units recorded in the collection (see
 [`get_units`](@ref CosmoReaderBase.get_units)), and otherwise the units given by the keyword arguments.
@@ -868,7 +868,7 @@ function CosmoParticles.translate_periodic(
     _assert_known_frame(pc, "it cannot be translated periodically")
     resolved = _resolve_units(pc, units, unitful)
     snapshot = get_snapshot(pc)
-    isperiodic(get_simulation(snapshot)) || return translate(pc, zero(centerpos), posprop)
+    isperiodic(get_simulation(snapshot)) || return _copy_prop(pc, posprop)
 
     lengths = boxlengths(snapshot; resolved...)
     return _translate_periodic(pc, centerpos, lengths, posprop)
@@ -1062,6 +1062,18 @@ end
 function CosmoParticles.translate_periodic!(pc::AbstractSimulationParticleCollection, centerpos, period)
     posprop = _posprop(pc)
     return _holds(pc, posprop) ? translate_periodic!(pc, centerpos, period, posprop) : pc
+end
+
+# Copy of `pc` with new arrays of the property `prop`, sharing the other properties.
+function _copy_prop(pc::AbstractSimulationParticleCollection, prop::Symbol)
+    pcnew = copy(pc)
+    for (type, p) in pairs(pcnew)
+        haskey(p, prop) || continue
+        pnew = copy(p)
+        pnew[prop] = copy(p[prop])
+        pcnew[type] = pnew
+    end
+    return pcnew
 end
 
 function _translate_periodic(pc::AbstractSimulationParticleCollection, centerpos, period, prop::Symbol)
