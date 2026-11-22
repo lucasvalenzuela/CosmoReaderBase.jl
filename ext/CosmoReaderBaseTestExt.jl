@@ -73,8 +73,10 @@ function _test_simulation(sim::AbstractCosmoSimulation, snapshot::AbstractSnapsh
         is_cosmological(sim) && @test cosmology(sim) isa Cosmology.AbstractCosmology
         for units in (:sim, :comoving)
             lowerleft, upperright = boxcorners(sim; units)
-            @testset let units = units, lowerleft = lowerleft, upperright = upperright
-                @test all(lowerleft .< upperright)
+            @testset "boxcorners with units=$(repr(units))" begin
+                for d in eachindex(lowerleft, upperright)
+                    @test lowerleft[d] < upperright[d]
+                end
             end
         end
         @test boxlengths(snapshot; unitful=true) isa AbstractVector{<:Quantity}
@@ -222,7 +224,7 @@ end
 
 # Tests that the particles `p` contain the particle with the ID `id` at the position `pos` of the property `posprop`.
 function _test_position_of(p, idprop, id, posprop, pos, atol)
-    @testset let id = id, posprop = posprop
+    @testset "particle $(repr(id)) under $(repr(posprop))" begin
         @test id in p[idprop]
         j = findfirst(==(id), p[idprop])
         isnothing(j) || @test isapprox(p[posprop][:, j], pos; atol)
@@ -247,7 +249,7 @@ _flatten(a) = [a]
 # or `read_subhalos`.
 function _test_halo_props(h, hs, props)
     for prop in props
-        @testset let prop = prop
+        @testset "property $(repr(prop))" begin
             @test has_prop(h, prop)
             @test _flatten(hs[prop]) ≈ _flatten(read_prop(h, prop))
         end
@@ -308,7 +310,7 @@ function _test_halo(halo::Halo, haloprops, typeprops)
             h = read_particles!(Halo(snapshot, get_id(halo)), _add_prop(typeprops, idprop))
             @test get_units(h) == (; units=:physical, unitful=false)
             for (type, p) in pairs(h)
-                @testset let type = type
+                @testset "particle type $(repr(type))" begin
                     @test issubset(p[idprop], ids)
                 end
             end
@@ -321,8 +323,8 @@ function _test_halo(halo::Halo, haloprops, typeprops)
             )
             positions = reduce(hcat, (p[particleposprop] for p in values(h) if !isempty(p)))
             lower, upper = vec(minimum(positions; dims=2)), vec(maximum(positions; dims=2))
-            @testset let lower = lower, upper = upper
-                @test all(lower .≤ 0 .≤ upper)
+            for d in eachindex(lower, upper)
+                @test lower[d] ≤ 0 ≤ upper[d]
             end
         end
     end
@@ -386,7 +388,7 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, subhaloprops
             # the properties of the node are those of the subhalo
             for prop in union(subhaloprops, [posprop])
                 has_prop(node, prop) || continue
-                @testset let prop = prop
+                @testset "property $(repr(prop))" begin
                     @test _flatten(read_prop(node, prop)) ≈ _flatten(read_prop(subhalo, prop))
                     @test _flatten(read_prop(node, prop; unitful=true)) ≈
                           _flatten(read_prop(subhalo, prop; unitful=true))

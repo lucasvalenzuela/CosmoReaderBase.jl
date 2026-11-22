@@ -57,6 +57,9 @@ end
         @test check_no_self_qualified_accesses(CosmoReaderBase) === nothing
         if JET.JET_AVAILABLE
             JET.test_package(CosmoReaderBase; target_modules=(CosmoReaderBase,))
+            # the package analysis does not include the extensions
+            testext = Base.get_extension(CosmoReaderBase, :CosmoReaderBaseTestExt)
+            JET.test_package(testext; target_modules=(testext,))
         end
     end
 
@@ -347,24 +350,6 @@ end
                 @test_throws msg H(s, 1, Dict{Symbol,Any}(), dm1, dm2)
                 @test_throws msg H(s, 1, Dict{Symbol,Any}(), :dm => dm1, :dm => dm2)
             end
-        end
-    end
-
-    @testset "read_particles!" begin
-        s = get_snapshot(mocksim(), 2)
-        typeprops = [:dm => [:id, :pos], :gas => [:id, :pos]]
-        dmpos = [-2.0 4.0; 100.0 100.0; 100.0 100.0]
-        gaspos = [1.0; 102.0; 100.0;;]
-
-        @testset "Particles of the halo" begin
-            for (units, factor) in ((:comoving, 1), (:physical, 1 / (1 + REDSHIFTS[2])))
-                h = read_particles!(Halo(s, 1), typeprops; units)
-                @test h.dm.id == [2, 1]
-                @test h.dm.pos ≈ dmpos * factor
-                @test h.gas.pos ≈ gaspos * factor
-            end
-            h = read_particles!(Halo(s, 1), typeprops; units=:comoving, unitful=true)
-            @test h.dm.pos ≈ dmpos * u"kpc"
         end
     end
 
@@ -810,7 +795,7 @@ end
         @test collect(keys(read_particles(s, :dm, [:id, :mass]).dm)) == [:id, :mass]
     end
 
-    @testset "read_particles! variants" begin
+    @testset "read_particles!" begin
         s = get_snapshot(mocksim(), 3)
         typeprops = [:dm => [:id, :pos], :gas => [:id, :pos]]
         pc = read_particles(s)
@@ -1053,6 +1038,54 @@ end
             @test sh.dm.x == [0.0; 0.0; 0.0;;]
         end
 
+        @testset "Repeated particle types" begin
+            tp = [:dm => [:id, :pos], :gas => [:id], :dm => [:mass]]
+            msg = "the particle type :dm appears more than once in typeprops"
+            pcall = read_particles(s, [:dm => [:id, :pos, :mass], :gas => [:id, :pos, :mass]])
+            @test_throws msg read_particles(s, tp, CosmoSphere([100.0, 102.0, 100.0], 10.0))
+            @test_throws msg read_particles(s, tp, CosmoCuboid([90.0, 92.0, 90.0], [110.0, 112.0, 110.0]))
+            @test_throws msg read_particles(s, tp, [5], [100.0, 104.0, 100.0], 3.0)
+            @test_throws msg read_particles!(Halo(s, 2), tp)
+            @test_throws msg read_particles!(Halo(s, 2), tp, :rvir)
+            @test_throws msg read_particles!(Halo(s, 2), tp, CosmoSphere(3.0))
+            @test_throws msg read_particles!(Halo(s, 2), pcall, tp)
+            @test_throws msg read_particles!(Halo(s, 2), pcall, tp, :rvir)
+            @test_throws msg read_particles!(Halo(s, 2), pcall, tp, CosmoSphere(3.0))
+        end
+
+        @testset "Sorting algorithm" begin
+            h = read_particles!(Halo(s, 1), typeprops, :rvir; readall=true)
+            calls(f) = (alg=CountingSort(Ref(0)); f(alg); alg.calls[])
+            @test calls(alg -> read_particles!(Halo(s, 1), typeprops, :rvir; sortalg=alg)) > 0
+            @test calls(alg -> read_particles!(Halo(s, 1), typeprops, CosmoSphere(3.0); sortalg=alg)) > 0
+            @test calls(alg -> read_particles!(Halo(s, 1), pc; sortalg=alg)) > 0
+            @test calls(alg -> read_particles!(Halo(s, 1), pc, nothing, :rvir; sortalg=alg)) > 0
+            @test calls(alg -> read_particles!(Subhalo(s, 1), h; sortalg=alg)) > 0
+            @test calls(alg -> read_particles!(Subhalo(s, 1), h, nothing, 3.0; sortalg=alg)) > 0
+            @test read_particles!(Halo(s, 1), pc; sortalg=CountingSort(Ref(0))).dm.id == [2, 1]
+        end
+
+        @testset "Units of the halo particles" begin
+            s2 = get_snapshot(mocksim(), 2)
+            dmpos = [-2.0 4.0; 100.0 100.0; 100.0 100.0]
+            gaspos = [1.0; 102.0; 100.0;;]
+
+            for (units, factor) in ((:comoving, 1), (:physical, 1 / (1 + REDSHIFTS[2])))
+                h = read_particles!(Halo(s2, 1), typeprops; units)
+                @test h.dm.id == [2, 1]
+                @test h.dm.pos ≈ dmpos * factor
+                @test h.gas.pos ≈ gaspos * factor
+            end
+            h = read_particles!(Halo(s2, 1), typeprops; units=:comoving, unitful=true)
+            @test h.dm.pos ≈ dmpos * u"kpc"
+        end
+    end
+
+    @testset "Position and ID properties of the reader" begin
+        s = get_snapshot(mocksim(), 3)
+        typeprops = [:dm => [:id, :pos], :gas => [:id, :pos]]
+        pc = read_particles(s)
+
         @testset "Position property of the reader" begin
             # the positions of this reader are `:x`, the positions mirrored at the box center
             sx = get_snapshot(mocksim(; posprop=:x), 3)
@@ -1268,6 +1301,12 @@ end
                 :HaloID => [1],
             )[1]
         end
+    end
+
+    @testset "Recorded units and frames" begin
+        s = get_snapshot(mocksim(), 3)
+        typeprops = [:dm => [:id, :pos], :gas => [:id, :pos]]
+        pc = read_particles(s)
 
         @testset "Recorded units" begin
             @test CRB.get_units(pc) == (units=:physical, unitful=false)
@@ -1515,33 +1554,6 @@ end
             msg = "the collection holds the velocities under several identifiers (:Velocities, :vel), so the one to use has to be given"
             @test_throws msg rotate(pcboth, R)
         end
-
-        @testset "Repeated particle types" begin
-            tp = [:dm => [:id, :pos], :gas => [:id], :dm => [:mass]]
-            msg = "the particle type :dm appears more than once in typeprops"
-            pcall = read_particles(s, [:dm => [:id, :pos, :mass], :gas => [:id, :pos, :mass]])
-            @test_throws msg read_particles(s, tp, CosmoSphere([100.0, 102.0, 100.0], 10.0))
-            @test_throws msg read_particles(s, tp, CosmoCuboid([90.0, 92.0, 90.0], [110.0, 112.0, 110.0]))
-            @test_throws msg read_particles(s, tp, [5], [100.0, 104.0, 100.0], 3.0)
-            @test_throws msg read_particles!(Halo(s, 2), tp)
-            @test_throws msg read_particles!(Halo(s, 2), tp, :rvir)
-            @test_throws msg read_particles!(Halo(s, 2), tp, CosmoSphere(3.0))
-            @test_throws msg read_particles!(Halo(s, 2), pcall, tp)
-            @test_throws msg read_particles!(Halo(s, 2), pcall, tp, :rvir)
-            @test_throws msg read_particles!(Halo(s, 2), pcall, tp, CosmoSphere(3.0))
-        end
-
-        @testset "Sorting algorithm" begin
-            h = read_particles!(Halo(s, 1), typeprops, :rvir; readall=true)
-            calls(f) = (alg=CountingSort(Ref(0)); f(alg); alg.calls[])
-            @test calls(alg -> read_particles!(Halo(s, 1), typeprops, :rvir; sortalg=alg)) > 0
-            @test calls(alg -> read_particles!(Halo(s, 1), typeprops, CosmoSphere(3.0); sortalg=alg)) > 0
-            @test calls(alg -> read_particles!(Halo(s, 1), pc; sortalg=alg)) > 0
-            @test calls(alg -> read_particles!(Halo(s, 1), pc, nothing, :rvir; sortalg=alg)) > 0
-            @test calls(alg -> read_particles!(Subhalo(s, 1), h; sortalg=alg)) > 0
-            @test calls(alg -> read_particles!(Subhalo(s, 1), h, nothing, 3.0; sortalg=alg)) > 0
-            @test read_particles!(Halo(s, 1), pc; sortalg=CountingSort(Ref(0))).dm.id == [2, 1]
-        end
     end
 
     @testset "Halo properties and relations" begin
@@ -1735,16 +1747,16 @@ end
         # each defect of a reader fails the tests of the affected part
         for (defect, failing) in (
             :units => ["Particles/Units"],
-            :nowrap => ["Particles/Cuboid across the box border"],
-            :cuboid_units => ["Particles/Cuboid in comoving units"],
+            :nowrap => ["Particles/Cuboid across the box border/particle 2 under :pos"],
+            :cuboid_units => ["Particles/Cuboid in comoving units/particle 2 under :pos"],
             :halo_center => [
-                "Halo/read_halos",
+                "Halo/read_halos/property :pos",
                 "Halo/Particles of the halo",
-                "Subhalo/read_subhalos",
-                "Merger tree/Properties",
+                "Subhalo/read_subhalos/property :pos",
+                "Merger tree/Properties/property :pos",
             ],
             :cached_halo_prop => ["Halo/Position"],
-            :node_units => ["Merger tree/Properties"],
+            :node_units => ["Merger tree/Properties/property :msub", "Merger tree/Properties/property :pos"],
             # an error stops only the tests of the part that throws it
             :halo_ids => ["Halo/Particle IDs", "Halo/Particles of the halo"],
         )
