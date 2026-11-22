@@ -128,8 +128,8 @@ end
         @test CRB.convert_by_factor!(auc, nothing, u) == ustrip.(u, au)
         @test ustrip.(auc) == ustrip.(uconvert.(u, au))
 
-        @test_throws MethodError CRB.convert_by_factor!(au, f, nothing) == a * f
-        @test_throws MethodError CRB.convert_by_factor!(au, nothing, nothing) == a * f
+        @test_throws MethodError CRB.convert_by_factor!(au, f, nothing)
+        @test_throws MethodError CRB.convert_by_factor!(au, nothing, nothing)
 
 
         ffunc = par -> 1 / par.h0
@@ -410,7 +410,11 @@ end
                 @test !haskey(h1, :pos)
                 @test H(s, :id => view([1, 2, 3], 2:3)).id == [2, 3]
                 @test h.mvir isa AbstractVector
-                @test_throws DimensionMismatch H(s, :id => [1, 2], :mvir => [1.0, 2.0, 3.0])
+                @test_throws DimensionMismatch("property :mvir has 3 particles, but the particles have 2") H(
+                    s,
+                    :id => [1, 2],
+                    :mvir => [1.0, 2.0, 3.0],
+                )
                 @test isempty(H(s))
             end
         end
@@ -459,7 +463,7 @@ end
         end
     end
 
-    @testset "hash" begin
+    @testset "Equality and hash" begin
         s = get_snapshot(mocksim(), 3)
         dm, gas = Particles(:dm, :id => [1]), Particles(:gas, :id => [2])
         objects = [
@@ -476,6 +480,24 @@ end
         end
         @test hash(Halo(s, 1, dm, gas)) != hash(Halo(s, 2, dm, gas))
         @test hash(Halo(s, 1, dm, gas)) != hash(Subhalo(s, 1, dm, gas))
+
+        # objects that differ in one part are not equal
+        s2 = get_snapshot(mocksim(), 2)
+        dm2 = Particles(:dm, :id => [3])
+        for H in (Halo, Subhalo)
+            @test H(s, 1, dm, gas) != H(s, 2, dm, gas)
+            @test H(s, 1, dm, gas) != H(s2, 1, dm, gas)
+            @test H(s, 1, dm, gas) != H(s, 1, dm2, gas)
+            @test H(s, 1, dm, gas) != H(s, 1, dm)
+        end
+        @test Halo(s, 1, dm, gas) != Subhalo(s, 1, dm, gas)
+        @test SimulationParticleCollection(s, dm, gas) != SimulationParticleCollection(s2, dm, gas)
+        @test SimulationParticleCollection(s, dm, gas) != SimulationParticleCollection(s, dm2, gas)
+        @test SimulationParticleCollection(s, dm, gas) != SimulationParticleCollection(s, dm)
+        @test Halos(s, :id => [1, 2]) != Halos(s2, :id => [1, 2])
+        @test Halos(s, :id => [1, 2]) != Halos(s, :id => [2, 1])
+        @test Halos(s, :id => [1, 2]) != Halos(s, :id => [1, 2], :mvir => [1.0, 2.0])
+        @test Halos(s, :id => [1, 2]) != Subhalos(s, :id => [1, 2])
     end
 
     @testset "boxcorners and boxlengths" begin
@@ -562,10 +584,12 @@ end
     end
 
     @testset "Invalid arguments" begin
-        @test_throws ArgumentError CRB.assert_unit_type(:kpc)
-        @test_throws ArgumentError CRB.assert_pos_of_unit_type([1.0, 2.0], :physical, true)
-        @test_throws ArgumentError CRB.assert_pos_of_unit_type([1.0, 2.0]u"km", :physical, false)
-        @test_throws ArgumentError CRB.assert_pos_of_unit_type(1.0u"km", :sim, true)
+        @test_throws "Invalid units value `:kpc` passed" CRB.assert_unit_type(:kpc)
+        msg = "When `unitful === true`, unitful values such as `10u\"kpc\"` are necessary"
+        @test_throws msg CRB.assert_pos_of_unit_type([1.0, 2.0], :physical, true)
+        msg = "When `unitful === false` or `units === :sim`, unitful values such as `10u\"kpc\"` are not possible"
+        @test_throws msg CRB.assert_pos_of_unit_type([1.0, 2.0]u"km", :physical, false)
+        @test_throws msg CRB.assert_pos_of_unit_type(1.0u"km", :sim, true)
         @test_throws "Invalid units value `:foo` passed" CRB.assert_pos_of_unit_type([1.0u"kpc"], :foo, true)
         @test_throws "Invalid units value `:foo` passed" CRB.assert_pos_of_unit_type(1.0, :foo, false)
 
@@ -582,9 +606,9 @@ end
         )
         @test_throws msg add_identifier!(c, "MASS", :m)
         @test_throws msg set_units!(c, "MASS", (nothing, u"kg"))
-        @test_throws ArgumentError set_units!(c, :mass, (nothing, u"kg"))
+        @test_throws "The property config object :mass is not defined" set_units!(c, :mass, (nothing, u"kg"))
         @test_throws msg set_rownames!(c, "MASS", (:a,))
-        @test_throws ArgumentError set_rownames!(c, :mass, (:a,))
+        @test_throws "The property config object :mass is not defined" set_rownames!(c, :mass, (:a,))
     end
 
     @testset "Simulations and snapshots" begin
@@ -644,7 +668,11 @@ end
         # further keyword arguments are passed on to snapshots
         @test get_snapshotid(get_nearest_snapshot(isosim; time=2.6, rev=true)) == 3
         @test_throws MethodError get_nearest_snapshot(isosim; time=2.6, foo=1)
-        @test_throws ArgumentError get_nearest_snapshot(isosim; time=2.6u"Myr", units=:sim)
+        @test_throws "values in simulation units cannot be unitful" get_nearest_snapshot(
+            isosim;
+            time=2.6u"Myr",
+            units=:sim,
+        )
         @test_throws "Invalid units value `:foo` passed" get_nearest_snapshot(isosim; time=2.0, units=:foo)
         cosmosim = get_simulation(s)
         ages = [simulation_time(t) for t in snapshots(cosmosim)]
@@ -759,6 +787,10 @@ end
             @test_throws msg read_particles(s, [:dm => [:id, :mass]], geo; shift_to_center=true)
         end
         @test_throws msg read_particles(s, [:dm => [:id, :mass]], cuboid; exact=true, shift_to_center=true)
+        pc = read_particles(s, typeprops, cuboid; exact=true, shift_to_center=true)
+        @test pc.dm.id == [1]
+        @test pc.dm.pos == [1.5; 0.0; 0.0;;]
+        @test pc.props[:_origin] == [2.5, 100.0, 100.0]
 
         # positions are read for the selection, but returned only if requested
         pc = read_particles(s, [:dm => [:mass], :gas => [:pos]], CosmoSphere(center, 5.0))
@@ -820,7 +852,23 @@ end
             h = read_particles!(Halo(s, 1), pc; shift_to_center=true)
             @test h.dm.pos_x == [-4.0, 2.0]
             h = read_particles!(Halo(s, 1), pc, [:dm => [:id, :mass]])
+            @test collect(keys(h)) == [:dm]
+            @test collect(keys(h.dm)) == [:id, :mass]
             @test h.dm.mass == [2.0, 2.0]
+            h = read_particles!(Halo(s, 1), pc, [:dm => [:mass]])
+            @test collect(keys(h)) == [:dm]
+            @test collect(keys(h.dm)) == [:mass]
+            @test h.dm.mass == [2.0, 2.0]
+
+            # collections without a snapshot
+            plain = ParticleCollection(pc.dm, pc.gas)
+            h = read_particles!(Halo(s, 1), plain)
+            @test h.dm.id == [2, 1]
+            @test h.dm.pos_x == [-2.0, 4.0]
+            @test read_particles!(Halo(s, 1), plain; shift_to_center=true).dm.pos_x == [-4.0, 2.0]
+            h = read_particles!(Halo(s, 1), plain, [:gas => [:mass]])
+            @test collect(keys(h)) == [:gas]
+            @test collect(keys(h.gas)) == [:mass]
             h = read_particles!(Halo(s, 1), read_particles(s, [:dm => [:id, :mass]]))
             @test h.dm.mass == [2.0, 2.0]
             msg = "shift_to_center=true requires the position property :pos, but no particle type has it"
