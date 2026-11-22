@@ -85,6 +85,38 @@ end
         @test eltype(CRB.convert_to_sim([1, 3]u"kpc", :pos, simunits, params; units=:comoving)) == Float64
         @test CRB.convert_to_sim([1, 3]u"kpc", :pos, simunits, params; units=:comoving) == [2.0, 6.0]
         @test CRB.convert_sim_to(Float32[1, 3], :pos, simunits, params; units=:comoving) isa Vector{Float32}
+        # factors outside the range of Float32 give Float64 arrays, or throw for in-place conversions
+        bigunits = Dict(:mass => (p -> 1e45, u"g"))
+        a32 = Float32[1, 2]
+        @test CRB.convert_sim_to(a32, :mass, bigunits, params; units=:comoving) == [1e45, 2e45]
+        @test eltype(CRB.convert_sim_to(a32, :mass, bigunits, params; units=:comoving)) == Float64
+        @test CRB.convert_sim_to(a32, :mass, bigunits, params; units=:comoving, unitful=true) ==
+              [1e45, 2e45]u"g"
+        @test CRB.convert_to_sim(Float32[1e30, 2e30], :mass, bigunits, params; units=:comoving) ≈
+              [1e-15, 2e-15] rtol = 1e-6
+        @test eltype(
+            CRB.convert_to_sim(Float32[1, 2]u"Gpc", :pos, Dict(:pos => (p -> 1.0, u"fm")), params),
+        ) == Float64
+        msg = "the conversion factor 1.0e45 is outside the range of Float32, so the values cannot be converted in place"
+        @test_throws msg CRB.convert_sim_to!(copy(a32), :mass, bigunits, params; units=:comoving)
+        @test_throws msg CRB.convert_sim_to!(
+            copy(a32),
+            :mass,
+            bigunits,
+            params;
+            units=:comoving,
+            unitful=true,
+        )
+        @test_throws "the conversion factor" CRB.convert_to_sim!(
+            Float32[1, 2]u"Gpc",
+            :pos,
+            Dict(:pos => (p -> 1.0, u"fm")),
+            params,
+        )
+        @test eltype(
+            CRB.convert_sim_to(a32, :mass, Dict(:mass => (p -> 2.0, u"g")), params; units=:comoving),
+        ) == Float32
+
         # values of properties without a unit cannot be unitful
         msg = "the property :mass has no unit, so its values cannot be unitful"
         @test_throws msg CRB.convert_to_sim(2.0u"kpc", :mass, simunits, params)

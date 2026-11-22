@@ -128,8 +128,43 @@ end
 _float_if_integer(a::AbstractArray{<:Union{Integer,Quantity{<:Integer}}}) = float.(a)
 _float_if_integer(a::AbstractArray) = a
 
+# A factor outside the finite, normal range of the floating-point type of an array turns the converted values into
+# infinities or zeros. The non-in-place conversions then return arrays of the type of the factor, and the in-place
+# conversions throw.
+_representable(factor::Real, ::Type{T}) where {T<:AbstractFloat} =
+    iszero(factor) || floatmin(T) <= abs(factor) <= floatmax(T)
+_representable(::Real, ::Type) = true
+
+_numtype(::Type{T}) where {T<:Real} = T
+_numtype(::Type{<:Quantity{T}}) where {T} = T
+
+function _float_for_factor(a::AbstractArray, factor::Real)
+    a = _float_if_integer(a)
+    T = _numtype(eltype(a))
+    _representable(factor, T) && return a
+    return _with_numtype(promote_type(T, typeof(float(factor))), a)
+end
+
+_with_numtype(::Type{F}, a::AbstractArray{<:Real}) where {F} = F.(a)
+_with_numtype(::Type{F}, a::AbstractArray{<:Quantity}) where {F} = (x -> F(ustrip(x)) * unit(x)).(a)
+
+function _assert_representable(a::AbstractArray, factor::Real)
+    T = _numtype(eltype(a))
+    _representable(factor, T) || throw(
+        ArgumentError(
+            "the conversion factor $factor is outside the range of $T, so the values cannot be converted in place; " *
+            "the non-in-place conversion returns an array of $(promote_type(T, typeof(float(factor))))",
+        ),
+    )
+    return nothing
+end
+
+# Factor of the conversion of the values of `a` to the unit `u`, including the factor between their units.
+_unit_factor(a::AbstractArray{Q}, factor::Real, u::Unitful.Units) where {Q<:Quantity} =
+    factor * Unitful.convfact(u, unit(Q))
+
 function convert_by_factor(a::AbstractArray{T}, factor::Real, _::Nothing) where {T<:Real}
-    CosmoParticles.product_preserve_type(_float_if_integer(a), factor)
+    CosmoParticles.product_preserve_type(_float_for_factor(a, factor), factor)
 end
 
 function convert_by_factor(a::AbstractArray{T}, _::Nothing, _::Nothing) where {T<:Real}
@@ -137,6 +172,7 @@ function convert_by_factor(a::AbstractArray{T}, _::Nothing, _::Nothing) where {T
 end
 
 function convert_by_factor!(a::AbstractArray{T}, factor::Real, _::Nothing) where {T<:Real}
+    _assert_representable(a, factor)
     CosmoParticles.product_preserve_type!(a, factor)
 end
 
@@ -154,7 +190,7 @@ function convert_by_factor(a::Real, _::Nothing, u::U) where {U<:Unitful.Units}
 end
 
 function convert_by_factor(a::AbstractArray{T}, factor::Real, u::U) where {T<:Real,U<:Unitful.Units}
-    a = CosmoParticles.product_preserve_type(_float_if_integer(a), factor)
+    a = CosmoParticles.product_preserve_type(_float_for_factor(a, factor), factor)
     Q = Quantity{eltype(a),dimension(u),U}
     return reinterpret(Q, a)
 end
@@ -166,6 +202,7 @@ function convert_by_factor(a::AbstractArray{T}, _::Nothing, u::U) where {T<:Real
 end
 
 function convert_by_factor!(a::AbstractArray{T}, factor::Real, u::U) where {T<:Real,U<:Unitful.Units}
+    _assert_representable(a, factor)
     CosmoParticles.product_preserve_type!(a, factor)
     Q = Quantity{T,dimension(u),U}
     return reinterpret(Q, a)
@@ -186,21 +223,24 @@ function convert_by_factor(a::Quantity, _::Nothing, u::U) where {U<:Unitful.Unit
 end
 
 function convert_by_factor(a::AbstractArray{Q}, factor::Real, u::U) where {Q<:Quantity,U<:Unitful.Units}
-    a = CosmoParticles.product_preserve_type(_float_if_integer(a), factor)
+    a = CosmoParticles.product_preserve_type(_float_for_factor(a, _unit_factor(a, factor, u)), factor)
     return CosmoParticles.ustrip_lazy!(u, a)
 end
 
 function convert_by_factor(a::AbstractArray{Q}, _::Nothing, u::U) where {Q<:Quantity,U<:Unitful.Units}
-    a = copy(a)
+    b = _float_for_factor(a, _unit_factor(a, 1, u))
+    a = b === a ? copy(a) : b
     return CosmoParticles.ustrip_lazy!(u, a)
 end
 
 function convert_by_factor!(a::AbstractArray{Q}, factor::Real, u::U) where {Q<:Quantity,U<:Unitful.Units}
+    _assert_representable(a, _unit_factor(a, factor, u))
     a = CosmoParticles.product_preserve_type!(a, factor)
     return CosmoParticles.ustrip_lazy!(u, a)
 end
 
 function convert_by_factor!(a::AbstractArray{Q}, _::Nothing, u::U) where {Q<:Quantity,U<:Unitful.Units}
+    _assert_representable(a, _unit_factor(a, 1, u))
     return CosmoParticles.ustrip_lazy!(u, a)
 end
 
@@ -210,6 +250,10 @@ end
     CosmoReaderBase.convert_sim_to!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, unitful=false, propexp)
 
 Returns the (in-place) property array converted from simulation to other units given by `units`.
+
+Arrays of floating-point numbers keep their type, unless the conversion factor lies outside the range of that type:
+then the non-in-place version returns an array of the type of the factor, and the in-place version throws. Integer
+arrays are converted to floating-point arrays by the non-in-place version.
 
 # Arguments
 - `prop::Symbol`: property name to be converted, this is used to look up conversion information from `simunits`
@@ -245,6 +289,10 @@ function convert_sim_to end
     CosmoReaderBase.convert_to_sim!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, propexp)
 
 Returns the (in-place) property array converted from the units given by `units` to simulation units.
+
+Arrays of floating-point numbers keep their type, unless the conversion factor lies outside the range of that type:
+then the non-in-place version returns an array of the type of the factor, and the in-place version throws. Integer
+arrays are converted to floating-point arrays by the non-in-place version.
 
 # Arguments
 - `prop::Symbol`: property name to be converted, this is used to look up conversion information from `simunits`
