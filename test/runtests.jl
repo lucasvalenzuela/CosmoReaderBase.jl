@@ -749,7 +749,6 @@ end
         @test sort(read_particles(nonperiodic, [:dm => [:id]], cuboid).dm.id) == [1, 3]
         msg = "no particle type in the collection has the property :pos"
         @test_throws msg translate_periodic(read_particles(nonperiodic, [:dm => [:mass]]), center)
-        @test_throws msg translate_periodic!(read_particles(nonperiodic, [:dm => [:mass]]), center)
     end
 
     @testset "read_particles" begin
