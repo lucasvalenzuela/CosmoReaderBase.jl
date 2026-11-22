@@ -17,7 +17,6 @@ The keyword argument `defect` of `mocksim` breaks one part of the implementation
 - `:cuboid_units`: `read_particles_in_cuboid` reads the positions in physical units, whatever units are requested.
 - `:halo_center`: the halo and subhalo positions are in comoving units, whatever units are requested.
 - `:cached_halo_prop`: `convert_halo_prop` returns the passed array for `units=:sim`.
-- `:node_units`: `convert_halonode_prop` returns the values in simulation units.
 - `:halo_ids`: `read_particle_ids` of halos throws an error.
 - `:notree`: the simulation has no merger tree, and `get_tree` throws an `ArgumentError`.
 """
@@ -418,7 +417,6 @@ CRB.descendant(n::MockNode) = node(n.tree, TREE[key(n)][3])
 CRB.has_prop(n::MockNode, prop::Symbol) = CRB.has_prop(get_subhalo(n), prop)
 CRB.read_prop_simunits(n::MockNode, prop::Symbol) = CRB.read_prop_simunits(get_subhalo(n), prop)
 CRB.convert_halonode_prop(val, prop::Symbol, n::MockNode; units::Symbol, unitful::Bool) =
-    hasdefect(n.snapshot, :node_units) ? val :
     convert_prop(val, dataname(get_subhalo(n), prop), n.snapshot; units, unitful)
 
 # types that implement none of the interface functions

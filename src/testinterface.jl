@@ -18,7 +18,8 @@ the position property (see [`property_identifiers`](@ref CosmoReaderBase.propert
 Besides the types and the presence of the returned values, the tests check values that depend on a correct
 implementation: positions in the requested units (physical, comoving, unitful), cuboids in the requested units and
 wrapped across the border of periodic boxes, the halo center within the extent of the halo particles, new arrays from
-[`read_particle_ids`](@ref) and [`read_prop`](@ref), and node properties equal to those of the subhalo.
+[`read_particle_ids`](@ref) and [`read_prop`](@ref). The properties of merger tree nodes are not compared with those
+of the subhalos, since a merger tree can store different values.
 
 The particles of the halo are read from the snapshot, so a halo with few particles keeps the tests fast.
 

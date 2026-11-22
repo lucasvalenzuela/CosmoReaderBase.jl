@@ -1748,10 +1748,8 @@ end
                 "Halo/read_halos/property :pos",
                 "Halo/Particles of the halo",
                 "Subhalo/read_subhalos/property :pos",
-                "Merger tree/Properties/property :pos",
             ],
             :cached_halo_prop => ["Halo/Position"],
-            :node_units => ["Merger tree/Properties/property :msub", "Merger tree/Properties/property :pos"],
             # an error stops only the tests of the part that throws it
             :halo_ids => ["Halo/Particle IDs", "Halo/Particles of the halo"],
         )

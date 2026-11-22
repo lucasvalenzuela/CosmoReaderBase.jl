@@ -48,7 +48,7 @@ function CosmoReaderBase.test_interface(
             subhalo = Subhalo(snapshot, subhaloid)
             _test_subhalo(subhalo, subhaloprops)
             if has_tree(sim)
-                _test_tree(sim, subhalo, subhaloprops)
+                _test_tree(sim, subhalo)
             else
                 _skip("Merger tree", "the simulation has no merger tree")
             end
@@ -362,7 +362,7 @@ function _test_subhalo(subhalo::Subhalo, subhaloprops)
     end
 end
 
-function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, subhaloprops)
+function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo)
     @testset "Merger tree" begin
         tree = get_tree(sim)
         @test tree isa AbstractMergerTree
@@ -382,19 +382,7 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, subhaloprops
             isnothing(sibling) || @test descendant(sibling) == desc
         end
 
-        @testset "Properties" begin
-            posprop = position_property(get_snapshot(subhalo), Subhalo)
-            @test has_prop(node, posprop) isa Bool
-            # the properties of the node are those of the subhalo
-            for prop in union(subhaloprops, [posprop])
-                has_prop(node, prop) || continue
-                @testset "property $(repr(prop))" begin
-                    @test _flatten(read_prop(node, prop)) ≈ _flatten(read_prop(subhalo, prop))
-                    @test _flatten(read_prop(node, prop; unitful=true)) ≈
-                          _flatten(read_prop(subhalo, prop; unitful=true))
-                end
-            end
-        end
+        @test has_prop(node, position_property(get_snapshot(subhalo), Subhalo)) isa Bool
     end
 end
 
