@@ -11,16 +11,12 @@ julia> CosmoReaderBase.assert_unit_type(:comoving)
 true
 
 julia> CosmoReaderBase.assert_unit_type(:km)
-ERROR: ArgumentError: Invalid units value `:km` passed - only the following values are supported: :physical, :comoving, :sim
+ERROR: ArgumentError: invalid units :km, which have to be :physical, :comoving, or :sim
 ```
 """
 function assert_unit_type(units::Symbol)
     if units !== :physical && units !== :comoving && units !== :sim
-        throw(
-            ArgumentError(
-                "Invalid units value `:$units` passed - only the following values are supported: :physical, :comoving, :sim",
-            ),
-        )
+        throw(ArgumentError("invalid units :$units, which have to be :physical, :comoving, or :sim"))
     end
 
     return true
@@ -53,13 +49,13 @@ function assert_pos_of_unit_type(T::Type, units::Symbol, unitful::Bool)
     if (units === :physical || units === :comoving) && unitful && !(T <: Unitful.Length)
         throw(
             ArgumentError(
-                "The passed position vector or the radius is of the wrong unit type. When `unitful === true`, unitful values such as `10u\"kpc\"` are necessary.",
+                "the position and radius have to be unitful lengths such as 10u\"kpc\" with unitful=true",
             ),
         )
     elseif (!unitful || units === :sim) && !(T <: Real)
         throw(
             ArgumentError(
-                "The passed position vector or the radius is of the wrong unit type. When `unitful === false` or `units === :sim`, unitful values such as `10u\"kpc\"` are not possible, instead pass the value as a real value, such as `10`.",
+                "the position and radius cannot be unitful with unitful=false or units=:sim, pass real values such as 10 instead",
             ),
         )
     end

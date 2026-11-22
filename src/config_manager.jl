@@ -50,7 +50,7 @@ Configuration struct to manage the properties in a simulation file.
 It is recommended to create this configuration object with `PropertyConfig()` (where `T` is `String`) and to
 add the properties with [`add_property!`](@ref), as shown in the example below.
 
-# Attributes
+# Fields
 - `props`: `Dict` of the property names saved in the simulation output pointing to the default `Symbol`
   identifier, e.g. `"POS" => :pos`
 - `identifiers`: `Dict` of all possible `Symbol` identifiers pointing to the property name in the simulation
@@ -240,7 +240,7 @@ function add_property!(
 end
 
 function _undefined_property_message(prop)
-    return "The property config object $(repr(prop)) is not defined, you can define it yourself using `add_property!`."
+    return "the property $(repr(prop)) is not in the configuration, add it first with `add_property!`"
 end
 
 _check_property(c::PropertyConfig, prop) =
@@ -710,7 +710,7 @@ julia> c[:stars], particleindex(c, :stars)
 (4, 5)
 ```
 
-# Attributes
+# Fields
 - `props`: `Dict` of the particle type names saved in the simulation output pointing to the default `Symbol`
   identifier, e.g. `0 => :gas` or `"PartType0" => :gas`
 - `identifiers`: `Dict` of the `Symbol` identifiers pointing to the particle type name in the simulation output,

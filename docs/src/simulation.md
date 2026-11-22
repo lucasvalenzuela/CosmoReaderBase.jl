@@ -4,7 +4,7 @@ CurrentModule = CosmoReaderBase
 
 # Simulation
 
-A cosmological simulation of type [`CosmoSimulation`](@ref) will generally consist of the path it is
+A simulation of type [`CosmoSimulation`](@ref), cosmological or not, will generally consist of the path it is
 located at and of a configuration struct of type [`AbstractCosmoReaderConfig`](@ref), which typically contains the
 information on the snapshot naming system, on the available particle types, and on the property names and units.
 Different backends for concrete simulation types implement this API individually.

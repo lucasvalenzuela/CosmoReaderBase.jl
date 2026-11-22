@@ -416,7 +416,7 @@ end
         particles::OrderedDict{Symbol,AP}
     end
 
-Particle collection belonging to a snapshot of a cosmological simulation.
+Particle collection belonging to a snapshot of a simulation.
 
 The reading routines record the units and the frame of the positions in `props`, see
 [`AbstractSimulationParticleCollection`](@ref).
@@ -611,7 +611,7 @@ get_id(halo::AbstractHalo) = halo.id
         particles::OrderedDict{Symbol,AP}
     end
 
-A halo's particle collection belonging to a snapshot of a cosmological simulation.
+A halo's particle collection belonging to a snapshot of a simulation.
 
 Individual properties of the halo can be saved in `props`. The reading routines
 will use `props` to save properties in simulation units. To get the values converted to units,
@@ -637,7 +637,7 @@ end
         particles::OrderedDict{Symbol,AP}
     end
 
-A subhalo's particle collection belonging to a snapshot of a cosmological simulation.
+A subhalo's particle collection belonging to a snapshot of a simulation.
 
 Individual properties of the subhalo can be saved in `props`. The reading routines
 will use `props` to save properties in simulation units. To get the values converted to units,

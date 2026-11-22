@@ -43,7 +43,7 @@ Halo 2 at z = 1.0 in Box
 get_halo(::Subhalo)
 
 """
-    get_parent_subhalo(subhalo::Subhalo) -> Subhalo
+    get_parent_subhalo(subhalo::Subhalo) -> Union{Subhalo,Nothing}
 
 Returns the parent subhalo of the subhalo, or `nothing` if it does not have a parent subhalo.
 
@@ -63,7 +63,7 @@ get_parent_subhalo(::Subhalo) = nothing
 function get_main_subhalo end
 
 """
-    get_main_subhalo(halo::Halo) -> Subhalo
+    get_main_subhalo(halo::Halo) -> Union{Subhalo,Nothing}
 
 Returns the main subhalo of the halo, or `nothing` if the halo has no subhalos.
 

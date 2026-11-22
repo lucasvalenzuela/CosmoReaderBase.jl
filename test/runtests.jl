@@ -492,7 +492,7 @@ end
         @test boxcorners(s) == (zeros(3), fill(a * L, 3))
         @test boxcorners(s; units=:comoving) == (zeros(3), fill(L, 3))
         @test boxcorners(s; units=:sim) == (zeros(3), fill(BOX, 3))
-        msg = "Invalid units value `:Physical` passed - only the following values are supported: :physical, :comoving, :sim"
+        msg = "invalid units :Physical, which have to be :physical, :comoving, or :sim"
         @test_throws msg boxcorners(s; units=:Physical)
         @test_throws msg boxlengths(s; units=:Physical)
         @test boxlengths(s) == fill(a * L, 3)
@@ -569,18 +569,18 @@ end
     end
 
     @testset "Invalid arguments" begin
-        @test_throws "Invalid units value `:kpc` passed" CRB.assert_unit_type(:kpc)
-        msg = "When `unitful === true`, unitful values such as `10u\"kpc\"` are necessary"
+        @test_throws "invalid units :kpc" CRB.assert_unit_type(:kpc)
+        msg = "the position and radius have to be unitful lengths such as 10u\"kpc\" with unitful=true"
         @test_throws msg CRB.assert_pos_of_unit_type([1.0, 2.0], :physical, true)
-        msg = "When `unitful === false` or `units === :sim`, unitful values such as `10u\"kpc\"` are not possible"
+        msg = "the position and radius cannot be unitful with unitful=false or units=:sim, pass real values such as 10 instead"
         @test_throws msg CRB.assert_pos_of_unit_type([1.0, 2.0]u"km", :physical, false)
         @test_throws msg CRB.assert_pos_of_unit_type(1.0u"km", :sim, true)
-        @test_throws "Invalid units value `:foo` passed" CRB.assert_pos_of_unit_type([1.0u"kpc"], :foo, true)
-        @test_throws "Invalid units value `:foo` passed" CRB.assert_pos_of_unit_type(1.0, :foo, false)
+        @test_throws "invalid units :foo" CRB.assert_pos_of_unit_type([1.0u"kpc"], :foo, true)
+        @test_throws "invalid units :foo" CRB.assert_pos_of_unit_type(1.0, :foo, false)
 
         c = PropertyConfig()
         add_property!(c, "POS", (nothing, u"km"), 1, :pos)
-        msg = "The property config object \"MASS\" is not defined"
+        msg = "the property \"MASS\" is not in the configuration"
         @test_throws "row names must be Symbols" add_property!(
             c,
             "ZS",
@@ -591,9 +591,9 @@ end
         )
         @test_throws msg add_identifier!(c, "MASS", :m)
         @test_throws msg set_units!(c, "MASS", (nothing, u"kg"))
-        @test_throws "The property config object :mass is not defined" set_units!(c, :mass, (nothing, u"kg"))
+        @test_throws "the property :mass is not in the configuration" set_units!(c, :mass, (nothing, u"kg"))
         @test_throws msg set_rownames!(c, "MASS", (:a,))
-        @test_throws "The property config object :mass is not defined" set_rownames!(c, :mass, (:a,))
+        @test_throws "the property :mass is not in the configuration" set_rownames!(c, :mass, (:a,))
     end
 
     @testset "Simulations and snapshots" begin
@@ -628,7 +628,7 @@ end
         @test simulation_time(iso) == 2.0
         @test simulation_time(iso; unitful=true) == 2.0u"Myr"
 
-        msg = "Invalid units value `:foo` passed"
+        msg = "invalid units :foo"
         @test_throws msg lookback_time(s; units=:foo)
         @test_throws msg simulation_time(s; units=:foo)
         @test_throws msg lookback_time(iso; units=:foo)
@@ -658,7 +658,7 @@ end
             time=2.6u"Myr",
             units=:sim,
         )
-        @test_throws "Invalid units value `:foo` passed" get_nearest_snapshot(isosim; time=2.0, units=:foo)
+        @test_throws "invalid units :foo" get_nearest_snapshot(isosim; time=2.0, units=:foo)
         cosmosim = get_simulation(s)
         ages = [simulation_time(t) for t in snapshots(cosmosim)]
         @test get_snapshotid(get_nearest_snapshot(cosmosim; time=ages[2] + 0.1)) == 2
@@ -1311,11 +1311,7 @@ end
             @test CRB.get_units(pc) == (units=:physical, unitful=false)
             @test CRB.get_units(read_particles(s; units=:sim, unitful=true)) == (units=:sim, unitful=false)
             @test isnothing(CRB.get_units(SimulationParticleCollection(s)))
-            @test_throws "Invalid units value `:foo` passed" CRB.record_units!(
-                SimulationParticleCollection(s),
-                :foo,
-                false,
-            )
+            @test_throws "invalid units :foo" CRB.record_units!(SimulationParticleCollection(s), :foo, false)
             h = read_particles!(Halo(s, 1), typeprops; units=:comoving, unitful=true)
             @test CRB.get_units(h) == (units=:comoving, unitful=true)
             @test CRB.get_units(read_particles!(Halo(s, 1), typeprops, 10.0; units=:sim)) ==
@@ -1816,7 +1812,7 @@ end
         add_property!(c, "ZG", nothing, nothing, (:H, :He), :zg, :GasMetals)
 
         @test propertyidentifier(c, "POS") == :pos
-        @test_throws "The property config object \"MASS\" is not defined" propertyidentifier(c, "MASS")
+        @test_throws "the property \"MASS\" is not in the configuration" propertyidentifier(c, "MASS")
         @test c[:Coordinates] == "POS"
         @test_throws MethodError c["POS"]
         @test haskey(c, :pos) && hasname(c, "ID") && !hasname(c, "MASS")
@@ -1905,7 +1901,7 @@ end
             @test c.units[:zs] == (nothing, u"m")
             set_units!(c, :zs, nothing, u"km")
             @test c.units[:zs] == (nothing, u"km")
-            @test_throws "The property config object :mass is not defined" set_rownames!(c, :mass, nothing)
+            @test_throws "the property :mass is not in the configuration" set_rownames!(c, :mass, nothing)
             add_property!(c, :_hidden, (nothing, nothing), :hidden)
             @test [row.prop for row in CosmoReaderBase.ConfigManager.properties(c)] == [:Zs]
             # private properties are left out whether they are configured or not

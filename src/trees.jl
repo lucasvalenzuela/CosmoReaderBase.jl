@@ -322,8 +322,8 @@ end
 function first_progenitor end
 
 """
-    first_progenitor(halo::AbstractHalo) -> AbstractHalo
-    first_progenitor(halonode::AbstractMergerTreeNode) -> AbstractMergerTreeNode
+    first_progenitor(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
+    first_progenitor(halonode::AbstractMergerTreeNode) -> Union{AbstractMergerTreeNode,Nothing}
 
 Returns the first or main progenitor of the halo, or `nothing` if it does not exist.
 
@@ -345,8 +345,8 @@ first_progenitor(::AbstractMergerTreeNode)
 function descendant end
 
 """
-    descendant(halo::AbstractHalo) -> AbstractHalo
-    descendant(halonode::AbstractMergerTreeNode) -> AbstractMergerTreeNode
+    descendant(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
+    descendant(halonode::AbstractMergerTreeNode) -> Union{AbstractMergerTreeNode,Nothing}
 
 Returns the descendant of the halo, or `nothing` if it does not exist.
 
@@ -368,8 +368,8 @@ descendant(::AbstractMergerTreeNode)
 function next_progenitor_sibling end
 
 """
-    next_progenitor_sibling(halo::AbstractHalo) -> AbstractHalo
-    next_progenitor_sibling(halonode::AbstractMergerTreeNode) -> AbstractMergerTreeNode
+    next_progenitor_sibling(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
+    next_progenitor_sibling(halonode::AbstractMergerTreeNode) -> Union{AbstractMergerTreeNode,Nothing}
 
 Returns the next progenitor sibling of the halo, or `nothing` if it does not exist.
 
@@ -390,8 +390,8 @@ Subhalo 2 at z = 1.0 in Box
 next_progenitor_sibling(::AbstractMergerTreeNode)
 
 """
-    prev_progenitor_sibling(halo::AbstractHalo) -> AbstractHalo
-    prev_progenitor_sibling(halonode::AbstractMergerTreeNode) -> AbstractMergerTreeNode
+    prev_progenitor_sibling(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
+    prev_progenitor_sibling(halonode::AbstractMergerTreeNode) -> Union{AbstractMergerTreeNode,Nothing}
 
 Returns the previous progenitor sibling of the halo, or `nothing` if it does not exist.
 
@@ -422,8 +422,8 @@ function prev_progenitor_sibling(node::AbstractMergerTreeNode)
 end
 
 """
-    first_progenitor_sibling(halo::AbstractHalo) -> AbstractHalo
-    first_progenitor_sibling(halonode::AbstractMergerTreeNode) -> AbstractMergerTreeNode
+    first_progenitor_sibling(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
+    first_progenitor_sibling(halonode::AbstractMergerTreeNode) -> Union{AbstractMergerTreeNode,Nothing}
 
 Returns the first or main progenitor sibling of the halo, or `nothing` if it does not exist.
 

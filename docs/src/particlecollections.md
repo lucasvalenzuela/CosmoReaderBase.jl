@@ -13,9 +13,19 @@ SimulationParticleCollection(::AS, ::AbstractDict, ::Pair{Symbol,AP}, ::Pair{Sym
 SimulationParticleCollection(::AS, ::AbstractDict, ::Particles, ::Particles...) where {AS<:AbstractSnapshot}
 ```
 
-# Halos and Subhalos
+## Transformations
 
-## Particle Data
+```@docs
+CosmoParticles.translate_periodic
+CosmoParticles.translate_periodic!
+CosmoParticles.translate_periodic_to_center
+CosmoParticles.translate_periodic_to_center!
+Base.filter(::AbstractSimulationParticleCollection, ::CosmoParticles.AbstractCosmoGeometry)
+```
+
+## Halos and Subhalos
+
+### Particle data
 
 Any [`AbstractHalo`](@ref) contains the particles belonging to a halo and the corresponding snapshot.
 A `Halo` can be created if its ID is known or from reading [`AbstractHalos`](@ref) from the simulation.
@@ -33,11 +43,6 @@ Subhalo
 Subhalo(::Type{AP}, ::AS, ::T, props=Dict{Symbol,Any}()) where {AP<:AbstractParticles,AS<:AbstractSnapshot,T}
 Subhalo(::AS, ::T, ::Dict, ::Pair{Symbol,AP}, ::Pair{Symbol,AP}...) where {AP<:AbstractParticles,AS<:AbstractSnapshot,T}
 Subhalo(snapshot::AbstractSnapshot, id, props::Dict, p::Particles, ps::Particles...)
-CosmoParticles.translate_periodic
-CosmoParticles.translate_periodic!
-CosmoParticles.translate_periodic_to_center
-CosmoParticles.translate_periodic_to_center!
-Base.filter(::AbstractSimulationParticleCollection, ::CosmoParticles.AbstractCosmoGeometry)
 get_subhalos
 get_halo(::Subhalo)
 get_parent_subhalo
@@ -45,7 +50,7 @@ get_main_subhalo
 is_main_subhalo
 ```
 
-## Halo/Subhalo Properties
+### Halo and subhalo properties
 
 [`AbstractHalos`](@ref) are an
 [`AbstractParticles`](@extref CosmoParticles.AbstractParticles) subtype to provide a

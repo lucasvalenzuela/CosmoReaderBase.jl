@@ -1,7 +1,7 @@
 """
     abstract type AbstractCosmoReaderConfig end
 
-Abstract type for representing different configurations for cosmological simulations.
+Abstract type for representing different configurations for simulations, cosmological or not.
 
 This type is not exported; it is accessible as `CosmoReaderBase.AbstractCosmoReaderConfig`.
 
@@ -122,7 +122,7 @@ subhalo_properties(config::AbstractCosmoReaderConfig) =
 """
     abstract type AbstractCosmoSimulation end
 
-Abstract type for representing a cosmological simulation.
+Abstract type for representing a simulation, cosmological or not.
 
 This type is not exported; it is accessible as `CosmoReaderBase.AbstractCosmoSimulation`.
 
@@ -338,7 +338,7 @@ function snapshots end
 Returns an iterator over the snapshots from earliest to latest in time. The order is required, e.g., by
 [`get_nearest_snapshot`](@ref), which searches the snapshots by their times.
 
-# Keyword Arguments
+# Keyword arguments
 - `rev::Bool=false`: if `true`, the latest snapshots will be iterated over first
 
 # Examples
@@ -406,7 +406,7 @@ function boxcorners end
 
 Returns a tuple of the lower left and upper right corners.
 
-# Keyword Arguments
+# Keyword arguments
 - `units::Symbol=:comoving`: has to be `:sim` or `:comoving` for simulation or comoving
   units, respectively
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
@@ -434,7 +434,7 @@ boxcorners(::AbstractCosmoSimulation)
 
 Returns a vector of the side lengths along the three axes.
 
-# Keyword Arguments
+# Keyword arguments
 - `units::Symbol=:comoving`: has to be `:sim` or `:comoving` for simulation or comoving
   units, respectively
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
@@ -513,7 +513,7 @@ subhalo_properties(sim::AbstractCosmoSimulation) = subhalo_properties(get_config
         dir::T
     end
 
-Cosmological simulation with an associated configuration object and a main directory.
+Simulation, cosmological or not, with an associated configuration object and a main directory.
 
 The methods defined for [`AbstractCosmoSimulation`](@ref) need to be implemented for concrete types of
 configuration types, e.g., by `has_tree(::CosmoSimulation{ConcreteCosmoReaderConfig})`.
@@ -697,7 +697,7 @@ Returns the lookback time of the snapshot in Gyr, or 0 if the simulation is not 
 
 See [Cosmology.jl](https://github.com/JuliaAstro/Cosmology.jl).
 
-# Keyword Arguments
+# Keyword arguments
 - `units::Symbol=:physical`: has to be `:sim`, `:physical`, or `:comoving` for simulation, physical, or comoving
   units, respectively (physical and comoving are the same for times). The lookback time is computed from the
   redshift, so `units=:sim` returns the same value as `units=:physical`.
@@ -718,7 +718,7 @@ julia> round(u"Gyr", lookback_time(snapshot; unitful=true); digits=2)
 10.8 Gyr
 ```
 """
-function lookback_time(s::AbstractSnapshot; units=:physical, unitful=false)
+function lookback_time(s::AbstractSnapshot; units::Symbol=:physical, unitful::Bool=false)
     assert_unit_type(units)
     sim = get_simulation(s)
     if is_cosmological(sim)
@@ -739,7 +739,7 @@ For cosmological simulations, this is the age of the universe in Gyr computed fr
 non-cosmological simulations, this is the time saved in the simulation output, as returned by
 [`simulation_time_isolated`](@ref).
 
-# Keyword Arguments
+# Keyword arguments
 - `units::Symbol=:physical`: has to be `:sim`, `:physical`, or `:comoving` for simulation, physical, or comoving
   units, respectively (physical and comoving are the same for times). For non-cosmological simulations,
   `units=:sim` returns the time as saved in the simulation output. For cosmological simulations, the time is
@@ -761,7 +761,7 @@ julia> round(u"Gyr", simulation_time(snapshot; unitful=true); digits=2)
 18.84 Gyr
 ```
 """
-function simulation_time(s::AbstractSnapshot; units=:physical, unitful=false)
+function simulation_time(s::AbstractSnapshot; units::Symbol=:physical, unitful::Bool=false)
     assert_unit_type(units)
     sim = get_simulation(s)
     if is_cosmological(sim)
@@ -779,7 +779,7 @@ function simulation_time_isolated end
 
 Returns the time of the snapshot for an isolated simulation.
 
-# Keyword Arguments
+# Keyword arguments
 - `units::Symbol=:physical`: has to be `:sim`, `:physical`, or `:comoving` for simulation, physical, or comoving
   units, respectively (physical and comoving are the same for times). With `units=:sim`, the time is returned
   as saved in the simulation output.
@@ -829,7 +829,7 @@ cosmology(s::AbstractSnapshot) = cosmology(get_simulation(s))
 
 Returns a tuple of the lower left and upper right corners.
 
-# Keyword Arguments
+# Keyword arguments
 - `units::Symbol=:physical`: has to be `:sim`, `:physical`, or `:comoving` for simulation, physical, or comoving
   units, respectively
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
@@ -869,7 +869,7 @@ end
 
 Returns a vector of the side lengths along the three axes.
 
-# Keyword Arguments
+# Keyword arguments
 - `units::Symbol=:physical`: has to be `:sim`, `:physical`, or `:comoving` for simulation, physical, or comoving
   units, respectively
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
