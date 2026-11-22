@@ -28,3 +28,30 @@ The package requires Julia 1.12 or newer and can then be installed with:
 ```julia
 Pkg.add("CosmoReaderBase")
 ```
+
+## Usage
+
+CosmoReaderBase defines the interface; a package for a specific simulation format, such as GadgetReader,
+provides the simulation object. With a simulation `sim` loaded by such a package:
+```julia
+using CosmoReaderBase
+using CosmoParticles: redshift
+
+snapshot = get_nearest_snapshot(sim, 0.5)   # the snapshot closest to redshift 0.5
+redshift(snapshot)
+
+# dark matter and gas particles in comoving units
+pc = read_particles(snapshot, [:dm => [:id, :pos, :mass], :gas => [:id, :mass]]; units=:comoving)
+pc.dm.mass
+
+# halo properties, and the particles within the virial radius of the first halo, centered on the halo
+halos = read_halos(snapshot, [:mvir, :rvir])
+halo = halos[1]                             # a Halo
+read_prop(halo, :mvir; unitful=true)
+read_particles!(halo, [:dm => [:pos, :mass]], :rvir; shift_to_center=true)
+halo.dm.pos
+
+# the main subhalo of the halo and its first progenitor at redshift 1, via the merger tree
+subhalo = get_main_subhalo(halo)
+first_progenitor_at(subhalo, 1.0)
+```
