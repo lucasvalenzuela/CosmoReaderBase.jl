@@ -128,8 +128,12 @@ function convert_by_factor(a::Real, _::Nothing, _::Nothing)
     a
 end
 
+# The non-in-place conversions return floating-point arrays for integer arrays, like the scalar conversions.
+_float_if_integer(a::AbstractArray{<:Union{Integer,Quantity{<:Integer}}}) = float.(a)
+_float_if_integer(a::AbstractArray) = a
+
 function convert_by_factor(a::AbstractArray{T}, factor::Real, _::Nothing) where {T<:Real}
-    CosmoParticles.product_preserve_type(a, factor)
+    CosmoParticles.product_preserve_type(_float_if_integer(a), factor)
 end
 
 function convert_by_factor(a::AbstractArray{T}, _::Nothing, _::Nothing) where {T<:Real}
@@ -154,8 +158,8 @@ function convert_by_factor(a::Real, _::Nothing, u::U) where {U<:Unitful.Units}
 end
 
 function convert_by_factor(a::AbstractArray{T}, factor::Real, u::U) where {T<:Real,U<:Unitful.Units}
-    a = CosmoParticles.product_preserve_type(a, factor)
-    Q = Quantity{T,dimension(u),U}
+    a = CosmoParticles.product_preserve_type(_float_if_integer(a), factor)
+    Q = Quantity{eltype(a),dimension(u),U}
     return reinterpret(Q, a)
 end
 
@@ -186,7 +190,7 @@ function convert_by_factor(a::Quantity, _::Nothing, u::U) where {U<:Unitful.Unit
 end
 
 function convert_by_factor(a::AbstractArray{Q}, factor::Real, u::U) where {Q<:Quantity,U<:Unitful.Units}
-    a = CosmoParticles.product_preserve_type(a, factor)
+    a = CosmoParticles.product_preserve_type(_float_if_integer(a), factor)
     return CosmoParticles.ustrip_lazy!(u, a)
 end
 
@@ -277,10 +281,11 @@ _assert_not_unitful(_) = nothing
 _assert_not_unitful(::Union{Quantity,AbstractArray{<:Quantity}}) =
     throw(ArgumentError("values in simulation units cannot be unitful, but a unitful value was passed"))
 
-_to_sim_unit(a::Real, u) = nothing
-_to_sim_unit(a::Quantity, u) = u
-_to_sim_unit(a::AbstractArray{<:Real}, u) = nothing
-_to_sim_unit(a::AbstractArray{<:Quantity}, u) = u
+# The unit to strip from `a`, which is the unit of the property `prop` in simulation units.
+_to_sim_unit(::Union{Real,AbstractArray{<:Real}}, u, ::Symbol) = nothing
+_to_sim_unit(::Union{Quantity,AbstractArray{<:Quantity}}, u, ::Symbol) = u
+_to_sim_unit(::Union{Quantity,AbstractArray{<:Quantity}}, ::Nothing, prop::Symbol) =
+    throw(ArgumentError("the property :$prop has no unit, so its values cannot be unitful"))
 
 for (excl, sim_return) in zip(["", "!"], [:(copy(a)), :a])
     quote
@@ -348,7 +353,7 @@ for (excl, sim_return) in zip(["", "!"], [:(copy(a)), :a])
                 end
             end
 
-            u = _to_sim_unit(a, u)
+            u = _to_sim_unit(a, u, prop)
             return $(Symbol("convert_by_factor", excl))(a, factor, u)
         end
     end |> eval

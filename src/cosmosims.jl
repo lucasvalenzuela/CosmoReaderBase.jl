@@ -853,6 +853,7 @@ julia> boxcorners(snapshot; units=:comoving)
 ```
 """
 function boxcorners(s::AbstractSnapshot; units::Symbol=:physical, unitful::Bool=false)
+    assert_unit_type(units)
     sim = get_simulation(s)
     if units === :physical && is_cosmological(sim)
         a = 1 / (1 + redshift(s))
@@ -898,6 +899,7 @@ julia> boxlengths(snapshot; units=:comoving)
 ```
 """
 function boxlengths(s::AbstractSnapshot; units::Symbol=:physical, unitful::Bool=false)
+    assert_unit_type(units)
     sim = get_simulation(s)
     if units === :physical && is_cosmological(sim)
         a = 1 / (1 + redshift(s))

@@ -73,6 +73,21 @@ end
         @test CRB.convert_by_factor(s, f, nothing) == s * f
         @test CRB.convert_by_factor(s, nothing, nothing) == s
 
+        # integer arrays are converted to floating-point arrays, like integer scalars
+        params = CRB.SnapParams(2.0, 1.0)
+        simunits = Dict(:pos => (p -> 1 / p.h0, u"kpc"))
+        @test CRB.convert_sim_to([1, 3], :pos, simunits, params; units=:comoving) == [0.5, 1.5]
+        @test CRB.convert_sim_to([1, 3], :pos, simunits, params; units=:comoving, unitful=true) ==
+              [0.5, 1.5]u"kpc"
+        @test eltype(CRB.convert_to_sim([1, 3]u"kpc", :pos, simunits, params; units=:comoving)) == Float64
+        @test CRB.convert_to_sim([1, 3]u"kpc", :pos, simunits, params; units=:comoving) == [2.0, 6.0]
+        @test CRB.convert_sim_to(Float32[1, 3], :pos, simunits, params; units=:comoving) isa Vector{Float32}
+        # values of properties without a unit cannot be unitful
+        msg = "the property :mass has no unit, so its values cannot be unitful"
+        @test_throws msg CRB.convert_to_sim(2.0u"kpc", :mass, simunits, params)
+        @test_throws msg CRB.convert_to_sim([2.0]u"kpc", :mass, simunits, params)
+        @test_throws msg CRB.convert_to_sim!([2.0]u"kpc", :mass, simunits, params)
+
         @test CRB.convert_by_factor(a, f, u) == a * f * u
         @test CRB.convert_by_factor(a, nothing, u) == a * u
         @test CRB.convert_by_factor(a, f, nothing) == a * f
@@ -470,6 +485,9 @@ end
         @test boxcorners(s) == (zeros(3), fill(a * L, 3))
         @test boxcorners(s; units=:comoving) == (zeros(3), fill(L, 3))
         @test boxcorners(s; units=:sim) == (zeros(3), fill(BOX, 3))
+        msg = "Invalid units value `:Physical` passed - only the following values are supported: :physical, :comoving, :sim"
+        @test_throws msg boxcorners(s; units=:Physical)
+        @test_throws msg boxlengths(s; units=:Physical)
         @test boxlengths(s) == fill(a * L, 3)
         @test boxlengths(s; units=:comoving, unitful=true) == fill(L, 3) * u"kpc"
         @test boxlengths(s; units=:sim) == fill(BOX, 3)
