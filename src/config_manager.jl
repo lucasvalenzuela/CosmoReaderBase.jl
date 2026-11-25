@@ -147,6 +147,7 @@ function add_property!(
         isempty(rownames) ||
         eltype(rownames) === Symbol ||
         throw(ArgumentError("row names must be Symbols"))
+    _check_units(units)
     _check_identifier_free(c, prop, default_identifier)
     foreach(identifier -> _check_identifier_free(c, prop, identifier), identifiers)
 
@@ -246,6 +247,19 @@ end
 _check_property(c::PropertyConfig, prop) =
     haskey(c.props, prop) || throw(ArgumentError(_undefined_property_message(prop)))
 
+# Throws if `units` is not of the form `(f, unit)` used by the unit conversions.
+function _check_units(units::Tuple)
+    length(units) == 2 &&
+        units[1] isa Union{Nothing,Base.Callable} &&
+        units[2] isa Union{Nothing,Unitful.Units} &&
+        return nothing
+    throw(
+        ArgumentError(
+            "the units have to be a tuple (f, unit) of a function or nothing and a unit or nothing, but are $units",
+        ),
+    )
+end
+
 # Throws if `identifier` belongs to a property other than `prop`.
 function _check_identifier_free(c::PropertyConfig, prop, identifier::Symbol)
     owner = get(c.identifiers, identifier, prop)
@@ -344,6 +358,7 @@ pc
 See [`add_property!`](@ref) about creating new properties.
 """
 function set_units!(c::PropertyConfig, prop, units::Tuple)
+    _check_units(units)
     prop = _property_name(c, prop)
     identifiers = [key for (key, val) in pairs(c.identifiers) if val == prop]
 
@@ -761,6 +776,16 @@ function add_particle_type!(c::ParticleTypeConfig, prop, identifier, index)
             "delete that particle type first with `delete!`",
         ),
     )
+    index ≥ 1 || throw(ArgumentError("the index of a particle type has to be at least 1, but is $index"))
+    for (other, i) in pairs(c.indices)
+        i == index &&
+            !isequal(c.identifiers[other], prop) &&
+            throw(
+                ArgumentError(
+                    "the index $index already belongs to the particle type $(repr(c.identifiers[other]))",
+                ),
+            )
+    end
     # an existing particle type is replaced with its identifier and index
     @invoke delete!(c::ParticleTypeConfig, prop::Any)
 
@@ -950,7 +975,8 @@ particleindex(c::ParticleTypeConfig, identifier::Symbol) = getindex(c.indices, i
 """
     particlearray(config::ParticleTypeConfig, identifier::Symbol, a::AbstractVector)
 
-Returns `a[particleindex]` with the index given by the config for the particle identifier.
+Returns the element of `a` at the position given by the config for the particle identifier, counted from the first
+element.
 
 This is relevant for the mass table array, which has an entry for each particle type.
 
@@ -972,12 +998,17 @@ julia> particlearray(c, :dm, masstab)
 1.5
 ```
 """
-particlearray(c::ParticleTypeConfig, identifier::Symbol, a::AbstractVector) = a[particleindex(c, identifier)]
+# The index of a particle type counts from the first element, so that arrays of any axes are supported.
+_particlerow(c::ParticleTypeConfig, identifier::Symbol, a::AbstractArray) =
+    firstindex(a, 1) + particleindex(c, identifier) - 1
+
+particlearray(c::ParticleTypeConfig, identifier::Symbol, a::AbstractVector) =
+    a[_particlerow(c, identifier, a)]
 
 """
     particlearray(config::ParticleTypeConfig, identifier::Symbol, a::AbstractMatrix)
 
-Returns `a[particleindex, :]` with the index given by the config for the particle identifier.
+Returns the row of `a` at the position given by the config for the particle identifier, counted from the first row.
 
 This is relevant for the subhalo mass table array, which has a row for each particle type and a column for each
 subhalo.
@@ -1004,12 +1035,13 @@ julia> particlearray(c, :dm, smst)
 ```
 """
 particlearray(c::ParticleTypeConfig, identifier::Symbol, a::AbstractMatrix) =
-    a[particleindex(c, identifier), :]
+    a[_particlerow(c, identifier, a), :]
 
 """
     particlearrayview(config::ParticleTypeConfig, identifier::Symbol, a::AbstractMatrix)
 
-Returns `@view a[particleindex, :]` with the index given by the config for the particle identifier.
+Returns a view of the row of `a` at the position given by the config for the particle identifier, counted from the
+first row.
 
 This is relevant for the subhalo mass table array, which has a row for each particle type and a column for each
 subhalo.
@@ -1036,7 +1068,7 @@ julia> particlearrayview(c, :dm, smst)
 ```
 """
 particlearrayview(c::ParticleTypeConfig, identifier::Symbol, a::AbstractMatrix) =
-    @view a[particleindex(c, identifier), :]
+    @view a[_particlerow(c, identifier, a), :]
 
 
 function Base.show(io::IO, mime::MIME"text/plain", c::ParticleTypeConfig)

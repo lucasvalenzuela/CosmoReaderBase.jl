@@ -1950,6 +1950,17 @@ end
 
         @test repr("text/plain", PropertyConfig()) == "PropertyConfig: "
 
+        # the units are a function or nothing and a unit or nothing
+        msg = "the units have to be a tuple (f, unit) of a function or nothing and a unit or nothing"
+        @test_throws msg add_property!(PropertyConfig(), "X", (1, 2, 3), :x)
+        @test_throws msg add_property!(PropertyConfig(), "Y", ("a", u"kpc"), :y)
+        @test_throws msg add_property!(PropertyConfig(), "Y", (nothing, 1), :y)
+        @test_throws msg set_units!(
+            add_property!(PropertyConfig(), "X", (nothing, nothing), :x),
+            :x,
+            (nothing,),
+        )
+
         c5 = add_property!(PropertyConfig(), "POS", (nothing, u"kpc"), 1, :pos, :Coordinates)
         msg = "the identifier :pos already belongs to the property \"POS\""
         @test_throws msg add_property!(c5, "VEL", (nothing, u"km/s"), :pos)
@@ -2006,6 +2017,26 @@ end
         @test particlearray(c, :dm, [1 2; 3 4; 5 6]) == [3, 4]
         @test particlearrayview(c, :dm, [1 2; 3 4; 5 6]) == [3, 4]
         @test particlearrayview(c, :dm, [1 2; 3 4; 5 6]) isa SubArray
+        # the index counts from the first element of arrays of any axes
+        @test particlearray(c, :gas, OffsetArray([10, 20, 30], 0:2)) == 10
+        @test particlearray(c, :dm, OffsetArray([1 2; 3 4; 5 6], -1:1, 1:2)) == [3, 4]
+        @test particlearrayview(c, :dm, OffsetArray([1 2; 3 4; 5 6], -1:1, 1:2)) == [3, 4]
+        @test particlearray(c, :dm, view([10, 20, 30, 40], 2:4)) == 30
+
+        # indices are at least 1 and belong to one particle type
+        @test_throws "the index 2 already belongs to the particle type 1" add_particle_type!(
+            copy(c),
+            4,
+            :stars,
+            2,
+        )
+        @test_throws "the index of a particle type has to be at least 1, but is 0" add_particle_type!(
+            copy(c),
+            4,
+            :stars,
+            0,
+        )
+        @test particleindex(add_particle_type!(copy(c), 1, :dm, 2), :dm) == 2
         @test haskey(c, :dm)
         @test hasname(c, 0) && !hasname(c, 4)
         @test_throws MethodError haskey(c, 0)
