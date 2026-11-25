@@ -513,7 +513,7 @@ subhalo_properties(sim::AbstractCosmoSimulation) = subhalo_properties(get_config
         dir::T
     end
 
-Simulation, cosmological or not, with an associated configuration object and a main directory.
+Simulation with an associated configuration object and a main directory.
 
 The methods defined for [`AbstractCosmoSimulation`](@ref) need to be implemented for concrete types of
 configuration types, e.g., by `has_tree(::CosmoSimulation{ConcreteCosmoReaderConfig})`.
