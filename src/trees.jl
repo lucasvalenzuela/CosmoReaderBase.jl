@@ -415,7 +415,11 @@ function prev_progenitor_sibling(node::AbstractMergerTreeNode)
     sibling_node == node && return nothing # node is the first sibling
     while true
         next_sibling_node = next_progenitor_sibling(sibling_node)
-        isnothing(next_sibling_node) && error("Tree corrupt: descendant is not progenitor of the given node")
+        isnothing(next_sibling_node) && throw(
+            ArgumentError(
+                "the merger tree is inconsistent: the node is not among the progenitors of its descendant",
+            ),
+        )
         next_sibling_node == node && return sibling_node
         sibling_node = next_sibling_node
     end

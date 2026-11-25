@@ -85,6 +85,10 @@ end
         @test eltype(CRB.convert_to_sim([1, 3]u"kpc", :pos, simunits, params; units=:comoving)) == Float64
         @test CRB.convert_to_sim([1, 3]u"kpc", :pos, simunits, params; units=:comoving) == [2.0, 6.0]
         @test CRB.convert_sim_to(Float32[1, 3], :pos, simunits, params; units=:comoving) isa Vector{Float32}
+        # properties without simulation units are returned as they are stored, without units
+        @test CRB.convert_sim_to([3.0], :raw, simunits, params; unitful=true) == [3.0]
+        @test CRB.convert_sim_to([3.0], :raw, simunits, params; units=:comoving, unitful=true) == [3.0]
+        @test CRB.convert_to_sim([3.0], :raw, simunits, params) == [3.0]
         # factors outside the range of Float32 give Float64 arrays, or throw for in-place conversions
         bigunits = Dict(:mass => (p -> 1e45, u"g"))
         a32 = Float32[1, 2]
@@ -559,7 +563,6 @@ end
         @test_throws "the simulation has no merger tree: get_tree is not implemented for $(typeof(sim))" get_tree(
             sim,
         )
-        @test get_parent_subhalo(sh) === nothing
 
         for f in (particle_properties, halo_properties, subhalo_properties)
             @test_throws "$f is not implemented for $(typeof(sim.config))" f(sim)
@@ -593,6 +596,7 @@ end
         @test_throws MethodError get_subhalos(h)
         @test_throws MethodError get_main_subhalo(h)
         @test_throws MethodError get_halo(sh)
+        @test_throws MethodError get_parent_subhalo(sh)
         @test_throws MethodError read_particle_ids(h)
         @test_throws MethodError has_prop(h, :mvir)
         @test_throws "read_prop_simunits is not implemented for $(typeof(h))" read_prop(h, :mvir)
@@ -1720,6 +1724,11 @@ end
         @test get_halo(node) == Halo(s3, 1)
         @test has_prop(node, :msub)
         @test read_prop(node, :msub) == 4.0
+        # a node that its descendant does not have as progenitor makes the merger tree inconsistent
+        st = get_snapshot(mocksim(; defect=:tree_siblings), 1)
+        @test_throws "the merger tree is inconsistent: the node is not among the progenitors of its descendant" prev_progenitor_sibling(
+            Subhalo(st, 2),
+        )
         # merger tree nodes can hold properties that subhalos lack
         @test has_prop(node, :SubhaloMass) && !has_prop(get_subhalo(node), :SubhaloMass)
         @test read_prop(node, :SubhaloMass) == 4.0

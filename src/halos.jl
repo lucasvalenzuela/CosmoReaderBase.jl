@@ -42,6 +42,8 @@ Halo 2 at z = 1.0 in Box
 """
 get_halo(::Subhalo)
 
+function get_parent_subhalo end
+
 """
     get_parent_subhalo(subhalo::Subhalo) -> Union{Subhalo,Nothing}
 
@@ -58,7 +60,7 @@ julia> isnothing(get_parent_subhalo(Subhalo(snapshot, 2)))
 true
 ```
 """
-get_parent_subhalo(::Subhalo) = nothing
+get_parent_subhalo(::Subhalo)
 
 function get_main_subhalo end
 

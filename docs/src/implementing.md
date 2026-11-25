@@ -45,6 +45,9 @@ the tables list them without defaults, their defaults are `units::Symbol=:physic
 unless the notes say that they have none. Methods can accept further keyword arguments, such as
 `verbose::Bool=false`.
 
+Properties with unknown units can be returned as they are stored: [`convert_sim_to`](@ref) does not convert a
+property without an entry in `simunits` from simulation units and adds no unit to it, also with `unitful=true`.
+
 ### Methods for simulations
 
 The methods that return snapshots can take reader-specific keyword arguments, e.g., to select which files of the
@@ -119,7 +122,7 @@ The [`Halos`](@ref) and [`Subhalos`](@ref) returned by `read_halos` and `read_su
 | [`get_subhalos(halo)`](@ref get_subhalos)                                      |                    |                                          |
 | [`get_main_subhalo(halo)`](@ref get_main_subhalo)                              |                    |                                          |
 | [`get_halo(subhalo)`](@ref get_halo(::Subhalo))                                |                    |                                          |
-| [`get_parent_subhalo(subhalo)`](@ref get_parent_subhalo)                       |                    | if parent subhalos exist                 |
+| [`get_parent_subhalo(subhalo)`](@ref get_parent_subhalo)                       |                    | returns `nothing` for formats without parent subhalos |
 
 ### Methods for merger trees
 

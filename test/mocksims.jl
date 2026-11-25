@@ -24,6 +24,7 @@ The keyword argument `defect` of `mocksim` breaks one part of the implementation
 - `:ids_ignored`: `read_particles` with IDs returns all particles if the ID property is not requested.
 - `:halo_order`: `read_halos` and `read_subhalos` return the halos with the given IDs in ascending order of the IDs.
 - `:halos_misaligned`: `read_halos` and `read_subhalos` return the values in reverse order of the IDs.
+- `:tree_siblings`: `next_progenitor_sibling` returns `nothing`, which makes the merger tree inconsistent.
 - `:node_props`: `convert_halonode_prop` throws an error.
 - `:velocity_property`: `velocity_property` returns a property that the particle data does not hold.
 - `:extratype`: `read_particles` with IDs and `read_particles_in_cuboid` also return the particle type `:extra`.
@@ -380,6 +381,7 @@ end
 
 CRB.get_subhalos(h::Halo{<:MockSnapshot}) = [Subhalo(h.snapshot, id) for id in HALO_SUBHALOS[h.id]]
 CRB.get_halo(s::Subhalo{<:MockSnapshot}) = Halo(s.snapshot, SUBHALO_HALO[s.id])
+CRB.get_parent_subhalo(::Subhalo{<:MockSnapshot}) = nothing
 function CRB.get_main_subhalo(h::Halo{<:MockSnapshot})
     id = HALO_MAIN_SUBHALO[h.id]
     return isnothing(id) ? nothing : Subhalo(h.snapshot, id)
@@ -445,7 +447,8 @@ function CRB.get_tree_node(tree::MockTree, s::Subhalo)
 end
 CRB.get_subhalo(n::MockNode) = Subhalo(n.snapshot, n.subid)
 CRB.first_progenitor(n::MockNode) = node(n.tree, TREE[key(n)][1])
-CRB.next_progenitor_sibling(n::MockNode) = node(n.tree, TREE[key(n)][2])
+CRB.next_progenitor_sibling(n::MockNode) =
+    hasdefect(n.snapshot, :tree_siblings) ? nothing : node(n.tree, TREE[key(n)][2])
 CRB.descendant(n::MockNode) = node(n.tree, TREE[key(n)][3])
 # tree nodes hold the properties of their subhalos, and the subhalo mass also as :SubhaloMass, which subhalos lack
 subhaloprop(prop::Symbol) = prop === :SubhaloMass ? :msub : prop

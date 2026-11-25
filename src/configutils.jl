@@ -262,6 +262,11 @@ Arrays of floating-point numbers keep their type, unless the conversion factor l
 then the non-in-place version returns an array of the type of the factor, and the in-place version throws. Integer
 arrays are converted to floating-point arrays by the non-in-place version.
 
+A property without an entry in `simunits` is not converted from simulation to comoving units and has no unit, also
+with `unitful=true`, so that properties with unknown units can be returned as they are stored. With
+`units=:physical`, the factor from comoving to physical units still applies if `propexp` has an entry for the
+property.
+
 # Arguments
 - `prop::Symbol`: property name to be converted, this is used to look up conversion information from `simunits`
   and `propexp`
@@ -300,6 +305,10 @@ Returns the (in-place) property array converted from the units given by `units` 
 Arrays of floating-point numbers keep their type, unless the conversion factor lies outside the range of that type:
 then the non-in-place version returns an array of the type of the factor, and the in-place version throws. Integer
 arrays are converted to floating-point arrays by the non-in-place version.
+
+A property without an entry in `simunits` is not converted from comoving to simulation units. With
+`units=:physical`, the factor from physical to comoving units still applies if `propexp` has an entry for the
+property.
 
 # Arguments
 - `prop::Symbol`: property name to be converted, this is used to look up conversion information from `simunits`
