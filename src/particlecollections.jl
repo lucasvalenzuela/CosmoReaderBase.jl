@@ -12,8 +12,8 @@ positions:
   makes their location in the simulation box unknown
 - `props[:_wrapcenter]`: the position, in the units of the particles and in coordinates of the simulation box, that
   the positions are periodically wrapped around: each particle is at its periodic image closest to it. If it is
-  not recorded, the positions of a halo are taken to be wrapped around its center, and other positions to lie in
-  the simulation box.
+  not recorded, the positions of a halo are wrapped around its center before particles are selected from it, and
+  other positions are taken to lie in the simulation box.
 - `props[:_posprop]`: the position property that `props[:_origin]` and `props[:_wrapcenter]` refer to. If it is not recorded, the position
   property is the identifier of the positions of the reader that the collection holds (see
   [`property_identifiers`](@ref CosmoReaderBase.property_identifiers)).
