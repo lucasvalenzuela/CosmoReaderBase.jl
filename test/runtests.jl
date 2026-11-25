@@ -1793,15 +1793,6 @@ end
             subhaloprops=[:msub],
         )
         CRB.test_interface(mocksim(; cosmological=false, periodic=false); snapid=1, typeprops=[:dm => [:id]])
-        # readers may return particle types that are not requested
-        sx = get_snapshot(mocksim(; extratype=true), 3)
-        @test collect(
-            keys(read_particles(sx, [:dm => [:id, :pos]], CosmoSphere([2.0, 100.0, 100.0], 5.0))),
-        ) == [:dm]
-        @test collect(keys(read_particles(sx, [:dm => [:mass]], [2], [2.0, 100.0, 100.0], 5.0))) == [:dm]
-        @test read_particles!(Halo(sx, 1), [:dm => [:id]], :rvir).dm.id == [2, 1]
-        @test read_particles!(Halo(sx, 1), [:dm => [:mass]], CosmoSphere(3.0)).dm.mass == [2.0]
-        CRB.test_interface(mocksim(; extratype=true); snapid=3, typeprops=[:dm => [:mass]], haloid=1)
         # readers may return properties that are not requested, which are kept when the particles are selected
         sp = get_snapshot(mocksim(; extraprop=true), 3)
         flagged(pc) = pc.dm.flag == fill(true, length(pc.dm.mass))
@@ -1848,6 +1839,11 @@ end
             ],
             :node_props => ["Merger tree/Properties/property :msub", "Merger tree/Properties/property :pos"],
             :velocity_property => ["Particles/Velocity property"],
+            :extratype => [
+                "Particles/Particles by ID",
+                "Particles/Particles in a cuboid",
+                "Particles/Cuboid across the box border",
+            ],
         )
             ts = @testset CollectingTestSet "$defect" begin
                 CRB.test_interface(

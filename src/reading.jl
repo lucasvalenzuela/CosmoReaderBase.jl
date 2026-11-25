@@ -7,7 +7,8 @@ function read_particles end
 Returns particles in a snapshot with all or the specified properties.
 
 If the particle type is given, only the particles of that type are read, and if one or more properties are passed
-through `props` (as a `Symbol` or `AbstractVector` of `Symbol`s), only those properties are read.
+through `props` (as a `Symbol` or `AbstractVector` of `Symbol`s), only those properties are read, although readers
+may return further properties. The returned collection holds exactly the requested particle types.
 
 The value of `typeprops` is a vector of tuples or pairs in the format of
 `[(:dm, [:pos, :vel]), (:gas, [:pos, :mass])]` or `[:dm => [:pos, :vel], :gas => [:pos, :mass]]`.
@@ -112,16 +113,13 @@ function read_particles(
     idprop = _resolve_idprop(snapshot, typeprops)
     posprop = _resolve_posprop(snapshot, typeprops)
     _assert_shift_has_positions(typeprops, posprop, shift_to_center)
-    pc = _requested_types!(
-        read_particles_in_cuboid(
-            snapshot,
-            _add_prop(typeprops, idprop),
-            centerpos .- radius,
-            centerpos .+ radius;
-            shift_to_center,
-            kwargs...,
-        ),
-        typeprops,
+    pc = read_particles_in_cuboid(
+        snapshot,
+        _add_prop(typeprops, idprop),
+        centerpos .- radius,
+        centerpos .+ radius;
+        shift_to_center,
+        kwargs...,
     )
     filter!(pc; ids, idprop)
     _delete_unrequested_prop!(pc, typeprops, idprop)
@@ -146,16 +144,13 @@ _assert_shift_has_positions(typeprops, posprop::Symbol, shift_to_center::Bool) =
 
 # Collection with the particle types of `pc` that `typeprops` requests, sharing their particles.
 _requested_subset(pc::AbstractParticleCollection, ::Nothing) = pc
-_requested_subset(pc::AbstractParticleCollection, typeprops) = _requested_types!(copy(pc), typeprops)
-
-# Deletes the particle types that `typeprops` does not request from `pc`, which readers may return, so that they are
-# not selected by properties they need not hold.
-function _requested_types!(pc::AbstractParticleCollection, typeprops)
+function _requested_subset(pc::AbstractParticleCollection, typeprops)
+    subset = copy(pc)
     requested = Set(type for (type, _) in typeprops)
-    for type in collect(keys(pc))
-        type in requested || delete!(CosmoParticles.get_particles(pc), type)
+    for type in collect(keys(subset))
+        type in requested || delete!(CosmoParticles.get_particles(subset), type)
     end
-    return pc
+    return subset
 end
 
 # Deletes `prop` from the particle types of `pc` for which `typeprops` does not request it.
@@ -222,16 +217,13 @@ function read_particles(
     posprop = _resolve_posprop(snapshot, typeprops, posprop)
     _assert_shift_has_positions(typeprops, posprop, shift_to_center)
     lowerleft, upperright = CosmoParticles.geometry_enclosing_corners(geo)
-    pc = _requested_types!(
-        read_particles_in_cuboid(
-            snapshot,
-            _add_prop(typeprops, posprop),
-            lowerleft,
-            upperright;
-            shift_to_center,
-            kwargs...,
-        ),
-        typeprops,
+    pc = read_particles_in_cuboid(
+        snapshot,
+        _add_prop(typeprops, posprop),
+        lowerleft,
+        upperright;
+        shift_to_center,
+        kwargs...,
     )
     center = _cuboid_center(lowerleft, upperright)
     if shift_to_center
@@ -303,10 +295,7 @@ function read_particles(
     _assert_shift_has_positions(typeprops, posprop, shift_to_center)
     lowerleft, upperright = CosmoParticles.geometry_enclosing_corners(geo)
     readprops = exact ? _add_prop(typeprops, posprop) : typeprops
-    pc = _requested_types!(
-        read_particles_in_cuboid(snapshot, readprops, lowerleft, upperright; shift_to_center, kwargs...),
-        typeprops,
-    )
+    pc = read_particles_in_cuboid(snapshot, readprops, lowerleft, upperright; shift_to_center, kwargs...)
     center = _cuboid_center(lowerleft, upperright)
     if exact
         if shift_to_center
@@ -508,18 +497,15 @@ function read_particles!(
 
     centerpos = _halo_center(halo; units, unitful)
     r = rscale * _get_val_or_halo_prop(radius, halo, units, unitful)
-    pc = _requested_types!(
-        read_particles_in_cuboid(
-            snapshot,
-            readall ? typeprops : _add_prop(typeprops, idprop),
-            centerpos .- r,
-            centerpos .+ r;
-            units,
-            unitful,
-            shift_to_center,
-            kwargs...,
-        ),
-        typeprops,
+    pc = read_particles_in_cuboid(
+        snapshot,
+        readall ? typeprops : _add_prop(typeprops, idprop),
+        centerpos .- r,
+        centerpos .+ r;
+        units,
+        unitful,
+        shift_to_center,
+        kwargs...,
     )
 
     if !readall

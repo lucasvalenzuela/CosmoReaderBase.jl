@@ -7,9 +7,9 @@ same data. The keyword arguments `posprop`, `idprop`, `halo_posprop`, and `halo_
 positions and IDs of the particles and of the halos and subhalos, and `velprop` names the velocity property, which
 can also be named `:Velocities`; renamed particle positions are mirrored at
 the box center. With `keepselection=true`, reading particles by their IDs or within a cuboid also returns the IDs or
-positions used for the selection if they are not requested, and `extratype=true` makes reading particles by their
-IDs or within a cuboid also return the particle type `:extra` with only masses, and `extraprop=true` the property
-`:flag` for each particle type, which readers are allowed to do as well. The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and subhalo
+positions used for the selection if they are not requested, and `extraprop=true` makes reading particles by their
+IDs or within a cuboid also return the property `:flag` for each particle type, which readers are allowed to do as
+well. The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and subhalo
 IDs as `:HaloID`. Simulation units are `kpc/h` for lengths, `M⊙/h` for masses, and `km/s` for velocities, as in
 GADGET; comoving lengths are in `kpc`.
 
@@ -25,6 +25,7 @@ The keyword argument `defect` of `mocksim` breaks one part of the implementation
 - `:halos_misaligned`: `read_halos` and `read_subhalos` return the values in reverse order of the IDs.
 - `:node_props`: `convert_halonode_prop` throws an error.
 - `:velocity_property`: `velocity_property` returns a property that the particle data does not hold.
+- `:extratype`: `read_particles` with IDs and `read_particles_in_cuboid` also return the particle type `:extra`.
 """
 module MockSims
 
@@ -108,7 +109,6 @@ struct MockConfig <: CRB.AbstractCosmoReaderConfig
     halo_idprop::Symbol
     velprop::Symbol
     keepselection::Bool
-    extratype::Bool
     extraprop::Bool
     defect::Symbol
 end
@@ -129,7 +129,6 @@ mocksim(;
     halo_idprop::Symbol=:id,
     velprop::Symbol=:vel,
     keepselection::Bool=false,
-    extratype::Bool=false,
     extraprop::Bool=false,
     defect::Symbol=:none,
 ) = CosmoSimulation(
@@ -142,7 +141,6 @@ mocksim(;
         halo_idprop,
         velprop,
         keepselection,
-        extratype,
         extraprop,
         defect,
     ),
@@ -290,7 +288,7 @@ function CRB.read_particles(
         return read_particles(s, typeprops; kwargs...)
     pc = filter(read_particles(s, with_props(typeprops, idprop); kwargs...); ids, idprop)
     config(s).extraprop && foreach(p -> p[:flag] = fill(true, CosmoParticles.particle_number(p)), values(pc))
-    config(s).extratype && setproperty!(pc, :extra, Particles(:extra, :mass => [1.0]))
+    hasdefect(s, :extratype) && setproperty!(pc, :extra, Particles(:extra, :mass => [1.0]))
     config(s).keepselection && return pc
     for (type, props) in typeprops
         idprop in props || delete!(pc[type], idprop)
@@ -325,7 +323,7 @@ function CRB.read_particles_in_cuboid(
     filter!(pc, CosmoCuboid(lowerleft, upperright), posprop)
     shift_to_center && foreach(((p, prop),) -> translate!(p, -center, prop), positions())
     config(s).extraprop && foreach(p -> p[:flag] = fill(true, CosmoParticles.particle_number(p)), values(pc))
-    config(s).extratype && setproperty!(pc, :extra, Particles(:extra, :mass => [1.0]))
+    hasdefect(s, :extratype) && setproperty!(pc, :extra, Particles(:extra, :mass => [1.0]))
     config(s).keepselection && return pc
     for (type, props) in typeprops
         posprop in props || delete!(pc[type], posprop)

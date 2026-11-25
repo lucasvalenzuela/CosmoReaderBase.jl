@@ -246,8 +246,9 @@ function _test_position_of(p, idprop, id, posprop, pos, atol)
 end
 
 # Tests that `pc` holds the particle types and properties of `typeprops`; readers may return further ones.
+# Readers return exactly the requested particle types and at least the requested properties.
 function _test_requested_props(pc, typeprops)
-    @test issubset([type for (type, _) in typeprops], keys(pc))
+    @test issetequal(keys(pc), [type for (type, _) in typeprops])
     for (type, props) in typeprops
         haskey(pc, type) && @test issubset(props, keys(pc[type]))
     end
