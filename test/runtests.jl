@@ -1358,11 +1358,9 @@ end
             # halo collections are indexed by the identifier of the halo IDs they hold
             @test Halos(s, :HaloID => [2, 3])[1] == Halo(s, 2)
             @test read_halos(s, [:HaloID, :mvir])[2] == Halo(s, 2)
-            @test_throws "the collection holds the IDs under several identifiers (:HaloID, :id)" Halos(
-                s,
-                :id => [1],
-                :HaloID => [1],
-            )[1]
+            # with several identifiers, the ID property of the reader is used
+            @test Halos(s, :id => [1], :HaloID => [2])[1] == Halo(s, 1)
+            @test collect(read_halos(s, [:id, :HaloID, :mvir])) == [Halo(s, i) for i in 1:3]
         end
     end
 

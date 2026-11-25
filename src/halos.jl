@@ -262,7 +262,9 @@ end
 for (H, T) in [(:Halos, :Halo), (:Subhalos, :Subhalo)]
     quote
         function Base.getindex(h::$H, index::Integer)
-            idprop = _present_identifier(h, h.snapshot, id_property(h.snapshot, $T), $T, "IDs")
+            # the ID property of the reader comes first if the IDs are held under several identifiers
+            idprop = id_property(h.snapshot, $T)
+            haskey(h, idprop) || (idprop = _present_identifier(h, h.snapshot, idprop, $T, "IDs"))
             haskey(h, idprop) || _throw_missing_ids(h.snapshot, idprop, $T)
             return $T(h.snapshot, h[idprop][index])
         end
