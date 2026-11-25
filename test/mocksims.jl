@@ -7,7 +7,8 @@ same data. The keyword arguments `posprop`, `idprop`, `halo_posprop`, and `halo_
 positions and IDs of the particles and of the halos and subhalos, and `velprop` names the velocity property, which
 can also be named `:Velocities` and which the particle data does not hold; renamed particle positions are mirrored at
 the box center. With `keepselection=true`, reading particles by their IDs or within a cuboid also returns the IDs or
-positions used for the selection if they are not requested, which readers are allowed to do. The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and
+positions used for the selection if they are not requested, and `extratype=true` makes reading particles within a
+cuboid also return the particle type `:extra` with only masses, which readers are allowed to do as well. The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and
 subhalo IDs as `:HaloID`. Simulation units are `kpc/h` for lengths, `M⊙/h` for masses, and `km/s` for velocities, as in
 GADGET; comoving lengths are in `kpc`.
 
@@ -92,6 +93,7 @@ struct MockConfig <: CRB.AbstractCosmoReaderConfig
     halo_idprop::Symbol
     velprop::Symbol
     keepselection::Bool
+    extratype::Bool
     defect::Symbol
 end
 
@@ -111,6 +113,7 @@ mocksim(;
     halo_idprop::Symbol=:id,
     velprop::Symbol=:vel,
     keepselection::Bool=false,
+    extratype::Bool=false,
     defect::Symbol=:none,
 ) = CosmoSimulation(
     MockConfig(
@@ -122,6 +125,7 @@ mocksim(;
         halo_idprop,
         velprop,
         keepselection,
+        extratype,
         defect,
     ),
     "path/to/simulation",
@@ -294,6 +298,7 @@ function CRB.read_particles_in_cuboid(
         foreach(((p, prop),) -> translate_periodic!(p, center, lengths, prop), positions())
     filter!(pc, CosmoCuboid(lowerleft, upperright), posprop)
     shift_to_center && foreach(((p, prop),) -> translate!(p, -center, prop), positions())
+    config(s).extratype && setproperty!(pc, :extra, Particles(:extra, :mass => [1.0]))
     config(s).keepselection && return pc
     for (type, props) in typeprops
         posprop in props || delete!(pc[type], posprop)

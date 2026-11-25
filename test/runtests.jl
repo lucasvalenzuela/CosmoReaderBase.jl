@@ -1000,6 +1000,34 @@ end
             h = read_particles!(Halo(s, 1), typeprops, :rvir)
             @test_throws msg read_particles!(Subhalo(s2, 1), h)
             @test_throws msg read_particles!(Subhalo(s2, 1), h, nothing, 3.0)
+
+            # the collection has to hold the requested particle types and properties
+            pcidpos = read_particles(s, [:dm => [:id, :pos]])
+            for args in ((), (:rvir,), (CosmoSphere(3.0),))
+                @test_throws "particle type :dm of the particle collection has no property :mass" read_particles!(
+                    Halo(s, 1),
+                    pcidpos,
+                    [:dm => [:pos, :mass]],
+                    args...,
+                )
+                @test_throws "the particle collection has no particle type :stars" read_particles!(
+                    Halo(s, 1),
+                    pcidpos,
+                    [:stars => [:id, :pos]],
+                    args...,
+                )
+            end
+
+            # the halo is left unchanged if reading its particles throws
+            for f in (
+                h -> read_particles!(h, [:dm => [:id, :mass]]; shift_to_center=true),
+                h -> read_particles!(h, read_particles(s, [:dm => [:id, :mass]]); shift_to_center=true),
+                h -> read_particles!(h, pc, [:dm => [:id, :mass]]; shift_to_center=true),
+            )
+                h = Halo(s, 1)
+                @test_throws "shift_to_center=true requires the position property :pos" f(h)
+                @test isempty(h) && isempty(h.props)
+            end
         end
 
         @testset "From a halo" begin
@@ -1762,6 +1790,15 @@ end
             subhaloprops=[:msub],
         )
         CRB.test_interface(mocksim(; cosmological=false, periodic=false); snapid=1, typeprops=[:dm => [:id]])
+        # readers may return particle types that are not requested
+        sx = get_snapshot(mocksim(; extratype=true), 3)
+        @test collect(
+            keys(read_particles(sx, [:dm => [:id, :pos]], CosmoSphere([2.0, 100.0, 100.0], 5.0))),
+        ) == [:dm]
+        @test collect(keys(read_particles(sx, [:dm => [:mass]], [2], [2.0, 100.0, 100.0], 5.0))) == [:dm]
+        @test read_particles!(Halo(sx, 1), [:dm => [:id]], :rvir).dm.id == [2, 1]
+        @test read_particles!(Halo(sx, 1), [:dm => [:mass]], CosmoSphere(3.0)).dm.mass == [2.0]
+        CRB.test_interface(mocksim(; extratype=true); snapid=3, typeprops=[:dm => [:mass]], haloid=1)
         # readers may return the IDs and positions used for the selection
         CRB.test_interface(mocksim(; keepselection=true); snapid=3, typeprops=[:dm => [:mass]], haloid=1)
         CRB.test_interface(
