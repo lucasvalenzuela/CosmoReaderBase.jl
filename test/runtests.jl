@@ -1720,6 +1720,9 @@ end
         @test get_halo(node) == Halo(s3, 1)
         @test has_prop(node, :msub)
         @test read_prop(node, :msub) == 4.0
+        # merger tree nodes can hold properties that subhalos lack
+        @test has_prop(node, :SubhaloMass) && !has_prop(get_subhalo(node), :SubhaloMass)
+        @test read_prop(node, :SubhaloMass) == 4.0
         # renamed halo properties
         sr = get_snapshot(mocksim(; halo_posprop=:center), 3)
         noder = get_tree_node(sub(sr, 1))
@@ -1791,6 +1794,7 @@ end
             subhaloid=1,
             haloprops=[:mvir, :rvir],
             subhaloprops=[:msub],
+            nodeprops=[:SubhaloMass, :pos],
         )
         CRB.test_interface(mocksim(; cosmological=false, periodic=false); snapid=1, typeprops=[:dm => [:id]])
         # readers may return properties that are not requested, which are kept when the particles are selected
@@ -1837,7 +1841,8 @@ end
                 "Subhalo/read_subhalos/property :msub",
                 "Subhalo/read_subhalos/property :pos",
             ],
-            :node_props => ["Merger tree/Properties/property :msub", "Merger tree/Properties/property :pos"],
+            :node_props =>
+                ["Merger tree/Properties/property :SubhaloMass", "Merger tree/Properties/property :pos"],
             :velocity_property => ["Particles/Velocity property"],
             :halo_order => ["Halo/read_halos", "Subhalo/read_subhalos"],
             :extratype => [
@@ -1854,6 +1859,7 @@ end
                     haloid=1,
                     subhaloid=1,
                     subhaloprops=[:msub],
+                    nodeprops=[:SubhaloMass, :pos],
                 )
             end
             @test failing_testsets(only(ts.results)) == failing

@@ -29,6 +29,7 @@ function CosmoReaderBase.test_interface(
     subhaloid=nothing,
     haloprops::AbstractVector{Symbol}=Symbol[],
     subhaloprops::AbstractVector{Symbol}=Symbol[],
+    nodeprops::AbstractVector{Symbol}=Symbol[],
 )
     @testset "CosmoReaderBase interface" begin
         snapshot = get_snapshot(sim, snapid)
@@ -50,7 +51,7 @@ function CosmoReaderBase.test_interface(
             subhalo = Subhalo(snapshot, subhaloid)
             _test_subhalo(subhalo, subhaloprops)
             if has_tree(sim)
-                _test_tree(sim, subhalo, subhaloprops)
+                _test_tree(sim, subhalo, nodeprops)
             else
                 _skip("Merger tree", "the simulation has no merger tree")
             end
@@ -403,7 +404,7 @@ function _test_subhalo(subhalo::Subhalo, subhaloprops)
     end
 end
 
-function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, subhaloprops)
+function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops)
     @testset "Merger tree" begin
         tree = get_tree(sim)
         @test tree isa AbstractMergerTree
@@ -424,12 +425,10 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, subhaloprops
         end
 
         @testset "Properties" begin
-            posprop = position_property(get_snapshot(subhalo), Subhalo)
-            @test has_prop(node, posprop) isa Bool
-            # the properties of the node can be read; their values can differ from those of the subhalo
-            for prop in union(subhaloprops, [posprop])
-                has_prop(node, prop) || continue
+            # the names and values of the node properties can differ from those of the subhalo
+            for prop in nodeprops
                 @testset "property $(repr(prop))" begin
+                    @test has_prop(node, prop)
                     @test read_prop(node, prop) isa Union{Number,AbstractArray}
                     @test read_prop(node, prop; unitful=true) isa Union{Number,AbstractArray}
                 end

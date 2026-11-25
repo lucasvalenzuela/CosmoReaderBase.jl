@@ -447,12 +447,13 @@ CRB.get_subhalo(n::MockNode) = Subhalo(n.snapshot, n.subid)
 CRB.first_progenitor(n::MockNode) = node(n.tree, TREE[key(n)][1])
 CRB.next_progenitor_sibling(n::MockNode) = node(n.tree, TREE[key(n)][2])
 CRB.descendant(n::MockNode) = node(n.tree, TREE[key(n)][3])
-# tree nodes hold the properties of their subhalos
-CRB.has_prop(n::MockNode, prop::Symbol) = CRB.has_prop(get_subhalo(n), prop)
-CRB.read_prop_simunits(n::MockNode, prop::Symbol) = CRB.read_prop_simunits(get_subhalo(n), prop)
+# tree nodes hold the properties of their subhalos, and the subhalo mass also as :SubhaloMass, which subhalos lack
+subhaloprop(prop::Symbol) = prop === :SubhaloMass ? :msub : prop
+CRB.has_prop(n::MockNode, prop::Symbol) = CRB.has_prop(get_subhalo(n), subhaloprop(prop))
+CRB.read_prop_simunits(n::MockNode, prop::Symbol) = CRB.read_prop_simunits(get_subhalo(n), subhaloprop(prop))
 CRB.convert_halonode_prop(val, prop::Symbol, n::MockNode; units::Symbol, unitful::Bool) =
     hasdefect(n.snapshot, :node_props) ? error("the property cannot be read") :
-    convert_prop(val, dataname(get_subhalo(n), prop), n.snapshot; units, unitful)
+    convert_prop(val, dataname(get_subhalo(n), subhaloprop(prop)), n.snapshot; units, unitful)
 
 # types that implement none of the interface functions
 struct BareConfig <: CRB.AbstractCosmoReaderConfig end
