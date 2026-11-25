@@ -253,8 +253,8 @@ end
 
 
 """
-    CosmoReaderBase.convert_sim_to(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, unitful=false, propexp)
-    CosmoReaderBase.convert_sim_to!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, unitful=false, propexp)
+    CosmoReaderBase.convert_sim_to(a, prop::Symbol, simunits::AbstractDict, params::AbstractSnapParams; units=:physical, unitful=false, propexp)
+    CosmoReaderBase.convert_sim_to!(a, prop::Symbol, simunits::AbstractDict, params::AbstractSnapParams; units=:physical, unitful=false, propexp)
 
 Returns the (in-place) property array converted from simulation to other units given by `units`.
 
@@ -265,15 +265,15 @@ arrays are converted to floating-point arrays by the non-in-place version.
 # Arguments
 - `prop::Symbol`: property name to be converted, this is used to look up conversion information from `simunits`
   and `propexp`
-- `simunits::Dict`: `Dict` of the format `prop => (func, unit)`, where `func` is a function that takes a
+- `simunits::AbstractDict`: dictionary of the format `prop => (func, unit)`, where `func` is a function that takes a
   `AbstractSnapParams` object as an argument and returns the conversion factor from simulation to comoving units
 - `params::AbstractSnapParams`: parameters of the snapshot typically containing little h and the redshift
 
 # Keyword arguments
 - `units::Symbol=:physical`: one of `:sim`, `:physical`, or `:comoving`
 - `unitful::Bool=false`: `true` if the returned scalar or array should be unitful objects
-- `propexp::Dict`: `Dict` of the format `prop => n`, where `n` is the positional dimension of the unit (e.g. 1 for
-  positions or -3 for densities)
+- `propexp=Dict{Symbol,Float64}(:pos => 1, :vel => 1)`: dictionary of the format `prop => n`, where `n` is the
+  positional dimension of the unit (e.g. 1 for positions or -3 for densities)
 
 # Examples
 ```jldoctest
@@ -292,8 +292,8 @@ function convert_sim_to end
 
 
 """
-    CosmoReaderBase.convert_to_sim(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, propexp)
-    CosmoReaderBase.convert_to_sim!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, propexp)
+    CosmoReaderBase.convert_to_sim(a, prop::Symbol, simunits::AbstractDict, params::AbstractSnapParams; units=:physical, propexp)
+    CosmoReaderBase.convert_to_sim!(a, prop::Symbol, simunits::AbstractDict, params::AbstractSnapParams; units=:physical, propexp)
 
 Returns the (in-place) property array converted from the units given by `units` to simulation units.
 
@@ -304,13 +304,13 @@ arrays are converted to floating-point arrays by the non-in-place version.
 # Arguments
 - `prop::Symbol`: property name to be converted, this is used to look up conversion information from `simunits`
   and `propexp`
-- `simunits::Dict`: `Dict` of the format `prop => (func, unit)`, where `func` is a function that takes a
+- `simunits::AbstractDict`: dictionary of the format `prop => (func, unit)`, where `func` is a function that takes a
   `AbstractSnapParams` object as an argument and returns the conversion factor from simulation to comoving units
 - `params::AbstractSnapParams`: parameters of the snapshot typically containing little h and the redshift
 
 # Keyword arguments
 - `units::Symbol=:physical`: one of `:sim`, `:physical`, or `:comoving`
-- `propexp::Dict=Dict{Symbol,Float64}(:pos => 1, :vel => 1)`: `Dict` of the format `prop => n`, where `n` is the
+- `propexp=Dict{Symbol,Float64}(:pos => 1, :vel => 1)`: dictionary of the format `prop => n`, where `n` is the
   positional dimension of the unit (e.g. 1 for positions or -3 for densities)
 
 # Examples
@@ -343,7 +343,7 @@ for (excl, sim_return) in zip(["", "!"], [:(copy(a)), :a])
         function $(Symbol("convert_sim_to", excl))(
             a,
             prop::Symbol,
-            simunits::Dict,
+            simunits::AbstractDict,
             params::AbstractSnapParams;
             units::Symbol=:physical,
             unitful::Bool=false,
@@ -377,7 +377,7 @@ for (excl, sim_return) in zip(["", "!"], [:(copy(a)), :a])
         function $(Symbol("convert_to_sim", excl))(
             a,
             prop::Symbol,
-            simunits::Dict,
+            simunits::AbstractDict,
             params::AbstractSnapParams;
             units::Symbol=:physical,
             propexp=Dict{Symbol,Float64}(:pos => 1, :vel => 1),
@@ -430,7 +430,7 @@ julia> a
 convert_by_factor!
 
 """
-    CosmoReaderBase.convert_sim_to!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, unitful=false, propexp)
+    CosmoReaderBase.convert_sim_to!(a, prop::Symbol, simunits::AbstractDict, params::AbstractSnapParams; units=:physical, unitful=false, propexp)
 
 In-place version of [`convert_sim_to`](@ref).
 
@@ -453,7 +453,7 @@ julia> a
 convert_sim_to!
 
 """
-    CosmoReaderBase.convert_to_sim!(a, prop::Symbol, simunits::Dict, params::AbstractSnapParams; units=:physical, propexp)
+    CosmoReaderBase.convert_to_sim!(a, prop::Symbol, simunits::AbstractDict, params::AbstractSnapParams; units=:physical, propexp)
 
 In-place version of [`convert_to_sim`](@ref).
 

@@ -117,6 +117,11 @@ end
             CRB.convert_sim_to(a32, :mass, Dict(:mass => (p -> 2.0, u"g")), params; units=:comoving),
         ) == Float32
 
+        # any dictionary type holds the units
+        immutableunits = Base.ImmutableDict(:pos => (p -> 1 / p.h0, u"kpc"))
+        @test CRB.convert_sim_to(10.0, :pos, immutableunits, CRB.SnapParams(0.5, 1.0); units=:comoving) ==
+              20.0
+
         # values of properties without a unit cannot be unitful
         msg = "the property :mass has no unit, so its values cannot be unitful"
         @test_throws msg CRB.convert_to_sim(2.0u"kpc", :mass, simunits, params)
