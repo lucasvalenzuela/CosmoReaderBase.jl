@@ -124,10 +124,6 @@ function convert_by_factor(a::Real, _::Nothing, _::Nothing)
     a
 end
 
-# The non-in-place conversions return floating-point arrays for integer arrays, like the scalar conversions.
-_float_if_integer(a::AbstractArray{<:Union{Integer,Quantity{<:Integer}}}) = float.(a)
-_float_if_integer(a::AbstractArray) = a
-
 # A factor outside the finite, normal range of the floating-point type of an array turns the converted values into
 # infinities or zeros. The non-in-place conversions then return arrays of the type of the factor, and the in-place
 # conversions throw.
@@ -138,15 +134,33 @@ _representable(::Real, ::Type) = true
 _numtype(::Type{T}) where {T<:Real} = T
 _numtype(::Type{<:Quantity{T}}) where {T} = T
 
-function _float_for_factor(a::AbstractArray, factor::Real)
-    a = _float_if_integer(a)
-    T = _numtype(eltype(a))
-    _representable(factor, T) && return a
-    return _with_numtype(promote_type(T, typeof(float(factor))), a)
+# Number type of the values of `a` converted by `factor` in the non-in-place conversions: integers become
+# floating-point numbers, like in the scalar conversions, and floating-point numbers keep their type unless the factor
+# lies outside its range.
+function _converted_numtype(a::AbstractArray, factor::Real)
+    F = float(_numtype(eltype(a)))
+    return _representable(factor, F) ? F : promote_type(F, typeof(float(factor)))
 end
 
-_with_numtype(::Type{F}, a::AbstractArray{<:Real}) where {F} = F.(a)
-_with_numtype(::Type{F}, a::AbstractArray{<:Quantity}) where {F} = (x -> F(ustrip(x)) * unit(x)).(a)
+# `a` multiplied by `factor` in a new array of the converted number type.
+function _product(a::AbstractArray, factor::Real)
+    F = _converted_numtype(a, factor)
+    F === _numtype(eltype(a)) && return CosmoParticles.product_preserve_type(a, factor)
+    return a .* convert(F, factor)
+end
+
+# Factor of the conversion of the values of `a` to the unit `u`, including the factor between their units.
+_unit_factor(a::AbstractArray{Q}, factor::Real, u::Unitful.Units) where {Q<:Quantity} =
+    factor * Unitful.convfact(u, unit(Q))
+
+# The values of the unitful `a` multiplied by `factor` and stripped of the unit `u` in a new array.
+function _product_ustrip(a::AbstractArray{Q}, factor::Real, u::Unitful.Units) where {Q<:Quantity}
+    unitfactor = _unit_factor(a, factor, u)
+    F = _converted_numtype(a, unitfactor)
+    F === _numtype(Q) || return ustrip.(a) .* convert(F, unitfactor)
+    a = isone(factor) ? copy(a) : CosmoParticles.product_preserve_type(a, factor)
+    return CosmoParticles.ustrip_lazy!(u, a)
+end
 
 function _assert_representable(a::AbstractArray, factor::Real)
     T = _numtype(eltype(a))
@@ -159,12 +173,8 @@ function _assert_representable(a::AbstractArray, factor::Real)
     return nothing
 end
 
-# Factor of the conversion of the values of `a` to the unit `u`, including the factor between their units.
-_unit_factor(a::AbstractArray{Q}, factor::Real, u::Unitful.Units) where {Q<:Quantity} =
-    factor * Unitful.convfact(u, unit(Q))
-
 function convert_by_factor(a::AbstractArray{T}, factor::Real, _::Nothing) where {T<:Real}
-    CosmoParticles.product_preserve_type(_float_for_factor(a, factor), factor)
+    _product(a, factor)
 end
 
 function convert_by_factor(a::AbstractArray{T}, _::Nothing, _::Nothing) where {T<:Real}
@@ -190,7 +200,7 @@ function convert_by_factor(a::Real, _::Nothing, u::U) where {U<:Unitful.Units}
 end
 
 function convert_by_factor(a::AbstractArray{T}, factor::Real, u::U) where {T<:Real,U<:Unitful.Units}
-    a = CosmoParticles.product_preserve_type(_float_for_factor(a, factor), factor)
+    a = _product(a, factor)
     Q = Quantity{eltype(a),dimension(u),U}
     return reinterpret(Q, a)
 end
@@ -223,14 +233,11 @@ function convert_by_factor(a::Quantity, _::Nothing, u::U) where {U<:Unitful.Unit
 end
 
 function convert_by_factor(a::AbstractArray{Q}, factor::Real, u::U) where {Q<:Quantity,U<:Unitful.Units}
-    a = CosmoParticles.product_preserve_type(_float_for_factor(a, _unit_factor(a, factor, u)), factor)
-    return CosmoParticles.ustrip_lazy!(u, a)
+    return _product_ustrip(a, factor, u)
 end
 
 function convert_by_factor(a::AbstractArray{Q}, _::Nothing, u::U) where {Q<:Quantity,U<:Unitful.Units}
-    b = _float_for_factor(a, _unit_factor(a, 1, u))
-    a = b === a ? copy(a) : b
-    return CosmoParticles.ustrip_lazy!(u, a)
+    return _product_ustrip(a, 1, u)
 end
 
 function convert_by_factor!(a::AbstractArray{Q}, factor::Real, u::U) where {Q<:Quantity,U<:Unitful.Units}
