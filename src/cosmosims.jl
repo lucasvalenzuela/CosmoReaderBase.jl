@@ -223,6 +223,7 @@ function get_nearest_snapshot(sim::AbstractCosmoSimulation, z::Real; kwargs...)
             "a non-cosmological simulation has no redshifts; use get_nearest_snapshot(sim; time) for the simulation time",
         ),
     )
+    z > -1 || throw(ArgumentError("the redshift has to be greater than -1, but is $z"))
     return _nearest_snapshot(s -> 1 / (1 + redshift(s)), sim, 1 / (1 + z); kwargs...)
 end
 

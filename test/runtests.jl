@@ -696,6 +696,9 @@ end
         # redshifts 2, 1, 0 have the scale factors 1/3, 1/2, 1
         @test get_snapshotid(get_nearest_snapshot(cosmosim, 0.8)) == 2
         @test get_snapshotid(get_nearest_snapshot(cosmosim, 0.3)) == 3
+        for z in (-1.0, -2.0, NaN)
+            @test_throws "the redshift has to be greater than -1, but is $z" get_nearest_snapshot(cosmosim, z)
+        end
         # nearer to z = 0 in redshift, but nearer to z = 1 in scale factor
         @test get_snapshotid(get_nearest_snapshot(cosmosim, 0.4)) == 2
         @test get_snapshotid(get_nearest_snapshot(cosmosim, 1.8)) == 1
@@ -1709,6 +1712,10 @@ end
             @test first_progenitor_at(sub(s2, 2); snapid=1) === nothing
             @test descendant_at(sub(s3, 1); snapid=2) === nothing
             @test descendant_at(Halo(s2, 1), s1) === nothing
+            # redshifts in the other direction of the tree
+            @test first_progenitor_at(sub(s2, 1), 0.0) === nothing
+            @test descendant_at(sub(s2, 1), 5.0) === nothing
+            @test first_progenitor_at(get_tree_node(sub(s2, 1)), 0.5) === nothing
             @test first_progenitor_sibling(sub(s3, 1)) === nothing
             @test prev_progenitor_sibling(sub(s3, 1)) === nothing
             @test first_progenitor_sibling(get_tree_node(sub(s3, 1))) === nothing

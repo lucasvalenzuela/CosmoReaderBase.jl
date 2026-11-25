@@ -704,9 +704,12 @@ end
 
 # Returns the element of `nodes` or `start` with the scale factor closest to that at redshift `z`. The iteration
 # stops after the first element beyond `z`, as determined by `isbeyond(z_node, z)`.
+# Returns the node of `start` and `nodes` whose scale factor is closest to the one at `z`, or `nothing` if `start` is
+# already beyond `z`, i.e. `z` lies in the other direction of the tree.
 function _closest_to_redshift(start, nodes, z::Real, isbeyond)
     current = prev = start
     current_z = prev_z = redshift(get_snapshot(start))
+    isbeyond(current_z, z) && return nothing
 
     for node in nodes
         node_z = redshift(get_snapshot(node))
@@ -739,7 +742,7 @@ _halo_of_node(::Subhalo, node) = isnothing(node) ? nothing : get_subhalo(node)
     first_progenitor_at(halonode::AbstractMergerTreeNode, z::Real)
 
 Returns the first progenitor whose scale factor is closest to the one at redshift `z`, which can be the passed
-halo itself.
+halo itself, or `nothing` if `z` is lower than the redshift of the halo.
 
 The keyword arguments are passed on to [`get_tree`](@ref).
 See [`first_progenitors`](@ref).
@@ -798,7 +801,7 @@ first_progenitor_at(halo::AbstractHalo, snapshot::AbstractSnapshot; kwargs...) =
     descendant_at(halonode::AbstractMergerTreeNode, z::Real)
 
 Returns the descendant whose scale factor is closest to the one at redshift `z`, which can be the passed halo
-itself.
+itself, or `nothing` if `z` is higher than the redshift of the halo.
 
 The keyword arguments are passed on to [`get_tree`](@ref).
 See [`descendants`](@ref).
