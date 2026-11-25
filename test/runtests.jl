@@ -1802,6 +1802,14 @@ end
         @test read_particles!(Halo(sx, 1), [:dm => [:id]], :rvir).dm.id == [2, 1]
         @test read_particles!(Halo(sx, 1), [:dm => [:mass]], CosmoSphere(3.0)).dm.mass == [2.0]
         CRB.test_interface(mocksim(; extratype=true); snapid=3, typeprops=[:dm => [:mass]], haloid=1)
+        # readers may return properties that are not requested, which are kept when the particles are selected
+        sp = get_snapshot(mocksim(; extraprop=true), 3)
+        flagged(pc) = pc.dm.flag == fill(true, length(pc.dm.mass))
+        @test flagged(read_particles(sp, [:dm => [:mass]], CosmoSphere([2.0, 100.0, 100.0], 5.0)))
+        @test flagged(read_particles(sp, [:dm => [:mass]], [2], [2.0, 100.0, 100.0], 5.0))
+        @test flagged(read_particles!(Halo(sp, 1), [:dm => [:mass]], :rvir))
+        @test flagged(read_particles!(Halo(sp, 1), [:dm => [:mass]], CosmoSphere(3.0)))
+        CRB.test_interface(mocksim(; extraprop=true); snapid=3, typeprops=[:dm => [:mass]], haloid=1)
         # readers may return the IDs and positions used for the selection
         CRB.test_interface(mocksim(; keepselection=true); snapid=3, typeprops=[:dm => [:mass]], haloid=1)
         CRB.test_interface(

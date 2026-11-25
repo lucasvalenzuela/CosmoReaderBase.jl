@@ -177,6 +177,8 @@ Particles are shifted across the box borders if the volume reaches across the bo
 If `exact` is `false` for a hyperrectangle (e.g., rectangle or cuboid) volume, the particles can also lie slightly
 outside the defined volume. This is particularly relevant for simulations with a Peano-Hilbert indexing method.
 
+Readers may return further properties; the positions used to select the particles are not added.
+
 # Keyword arguments
 - `posprop::Symbol`: identifier of the positions by which the particles are selected. It has to be one of the
   identifiers of the position property of the reader (see
@@ -337,6 +339,8 @@ the most performant read-out method.
 The second method in contrast filters the particles to only include those located within
 the radius of the [`CosmoSphere`](@extref CosmoParticles.CosmoSphere) (created by `CosmoSphere(radius)`). The sphere is placed at the center of the
 halo, so its center has to be at the origin. This also applies to a `CosmoSphere` passed to the fourth method.
+For the first and second methods, readers may return further properties; the positions and IDs used to select the
+particles are not added.
 
 For the third and fourth methods, the particles are purely read from the particle collection `pc`. If `typeprops`
 are not given or `nothing`, all available particle types and properties are filtered. The particles of `halo` have

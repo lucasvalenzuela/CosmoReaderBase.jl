@@ -8,8 +8,8 @@ positions and IDs of the particles and of the halos and subhalos, and `velprop` 
 can also be named `:Velocities`; renamed particle positions are mirrored at
 the box center. With `keepselection=true`, reading particles by their IDs or within a cuboid also returns the IDs or
 positions used for the selection if they are not requested, and `extratype=true` makes reading particles by their
-IDs or within a cuboid also return the particle type `:extra` with only masses, which readers are allowed to do as
-well. The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and subhalo
+IDs or within a cuboid also return the particle type `:extra` with only masses, and `extraprop=true` the property
+`:flag` for each particle type, which readers are allowed to do as well. The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and subhalo
 IDs as `:HaloID`. Simulation units are `kpc/h` for lengths, `M⊙/h` for masses, and `km/s` for velocities, as in
 GADGET; comoving lengths are in `kpc`.
 
@@ -109,6 +109,7 @@ struct MockConfig <: CRB.AbstractCosmoReaderConfig
     velprop::Symbol
     keepselection::Bool
     extratype::Bool
+    extraprop::Bool
     defect::Symbol
 end
 
@@ -129,6 +130,7 @@ mocksim(;
     velprop::Symbol=:vel,
     keepselection::Bool=false,
     extratype::Bool=false,
+    extraprop::Bool=false,
     defect::Symbol=:none,
 ) = CosmoSimulation(
     MockConfig(
@@ -141,6 +143,7 @@ mocksim(;
         velprop,
         keepselection,
         extratype,
+        extraprop,
         defect,
     ),
     "path/to/simulation",
@@ -286,6 +289,7 @@ function CRB.read_particles(
         !any(((_, props),) -> idprop in props, typeprops) &&
         return read_particles(s, typeprops; kwargs...)
     pc = filter(read_particles(s, with_props(typeprops, idprop); kwargs...); ids, idprop)
+    config(s).extraprop && foreach(p -> p[:flag] = fill(true, CosmoParticles.particle_number(p)), values(pc))
     config(s).extratype && setproperty!(pc, :extra, Particles(:extra, :mass => [1.0]))
     config(s).keepselection && return pc
     for (type, props) in typeprops
@@ -320,6 +324,7 @@ function CRB.read_particles_in_cuboid(
         foreach(((p, prop),) -> translate_periodic!(p, center, lengths, prop), positions())
     filter!(pc, CosmoCuboid(lowerleft, upperright), posprop)
     shift_to_center && foreach(((p, prop),) -> translate!(p, -center, prop), positions())
+    config(s).extraprop && foreach(p -> p[:flag] = fill(true, CosmoParticles.particle_number(p)), values(pc))
     config(s).extratype && setproperty!(pc, :extra, Particles(:extra, :mass => [1.0]))
     config(s).keepselection && return pc
     for (type, props) in typeprops
