@@ -22,6 +22,7 @@ The keyword argument `defect` of `mocksim` breaks one part of the implementation
 - `:halo_ids`: `read_particle_ids` of halos throws an error.
 - `:notree`: the simulation has no merger tree, and `get_tree` throws an `ArgumentError`.
 - `:ids_ignored`: `read_particles` with IDs returns all particles if the ID property is not requested.
+- `:halo_order`: `read_halos` and `read_subhalos` return the halos with the given IDs in ascending order of the IDs.
 - `:halos_misaligned`: `read_halos` and `read_subhalos` return the values in reverse order of the IDs.
 - `:node_props`: `convert_halonode_prop` throws an error.
 - `:velocity_property`: `velocity_property` returns a property that the particle data does not hold.
@@ -389,6 +390,7 @@ columns(a::AbstractVector, ids) = a[ids]
 
 function readhalos(H, data, s::MockSnapshot, props, ids; kwargs...)
     names = Dict(prop => halodataname(s, prop) for prop in props)
+    ids = hasdefect(s, :halo_order) ? sort(ids) : ids
     valueids = hasdefect(s, :halos_misaligned) ? reverse(ids) : ids
     converted = (
         prop => convert_prop(columns(data[names[prop]], valueids), names[prop], s; kwargs...) for

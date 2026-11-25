@@ -1839,6 +1839,7 @@ end
             ],
             :node_props => ["Merger tree/Properties/property :msub", "Merger tree/Properties/property :pos"],
             :velocity_property => ["Particles/Velocity property"],
+            :halo_order => ["Halo/read_halos", "Subhalo/read_subhalos"],
             :extratype => [
                 "Particles/Particles by ID",
                 "Particles/Particles in a cuboid",

@@ -314,6 +314,12 @@ function _test_halo(halo::Halo, haloprops, typeprops)
             @test halos isa Halos
             @test get_snapshot(halos) == snapshot
             _test_halo_props(halo, halos, props, idprop)
+            # the halos with the requested IDs are returned in the order of the IDs
+            allids = halos[idprop]
+            if length(allids) ≥ 2
+                ids = [last(allids), first(allids)]
+                @test read_halos(snapshot, [idprop], ids)[idprop] == ids
+            end
             halos = read_halos(snapshot, props, [get_id(halo)])
             @test halos[idprop] == [get_id(halo)]
             @test only(halos) == halo
@@ -376,6 +382,12 @@ function _test_subhalo(subhalo::Subhalo, subhaloprops)
             @test subhalos isa Subhalos
             @test get_snapshot(subhalos) == snapshot
             _test_halo_props(subhalo, subhalos, props, idprop)
+            # the subhalos with the requested IDs are returned in the order of the IDs
+            allids = subhalos[idprop]
+            if length(allids) ≥ 2
+                ids = [last(allids), first(allids)]
+                @test read_subhalos(snapshot, [idprop], ids)[idprop] == ids
+            end
             subhalos = read_subhalos(snapshot, props, [get_id(subhalo)])
             @test subhalos[idprop] == [get_id(subhalo)]
             @test only(subhalos) == subhalo

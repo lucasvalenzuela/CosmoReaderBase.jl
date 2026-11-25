@@ -100,7 +100,7 @@ property used to select the particles by their IDs or within a cuboid, but no fu
 | [`read_particles(snapshot)`](@ref read_particles(::AbstractSnapshot))         | `units`, `unitful`                             |
 | `read_particles(snapshot, type::Symbol)`                                      | `units`, `unitful`                             |
 | `read_particles(snapshot, typeprops)`                                         | `units`, `unitful`                             |
-| [`read_particles(snapshot, typeprops, ids)`](@ref read_particles(::AbstractSnapshot, ::AbstractVector{<:Union{Tuple,Pair}}, ::AbstractVector)) | `units`, `unitful` |
+| [`read_particles(snapshot, typeprops, ids)`](@ref read_particles(::AbstractSnapshot, ::AbstractVector{<:Union{Tuple,Pair}}, ::AbstractVector)) | `units`, `unitful`; the particles can be in any order |
 | [`read_particles_in_cuboid(snapshot, typeprops, lowerleft, upperright)`](@ref read_particles_in_cuboid) | `units`, `unitful`, `shift_to_center=false` |
 
 ### Methods for halos and subhalos
@@ -110,8 +110,8 @@ The [`Halos`](@ref) and [`Subhalos`](@ref) returned by `read_halos` and `read_su
 
 | Method                                                                         | Keyword arguments  | Notes                                    |
 |:-------------------------------------------------------------------------------|:-------------------|:-----------------------------------------|
-| [`read_halos(snapshot, props[, ids])`](@ref read_halos)                        | `units`, `unitful` |                                          |
-| [`read_subhalos(snapshot, props[, ids])`](@ref read_subhalos)                  | `units`, `unitful` |                                          |
+| [`read_halos(snapshot, props[, ids])`](@ref read_halos)                        | `units`, `unitful` | with `ids`, in the order of `ids`        |
+| [`read_subhalos(snapshot, props[, ids])`](@ref read_subhalos)                  | `units`, `unitful` | with `ids`, in the order of `ids`        |
 | [`read_particle_ids(halo)`](@ref read_particle_ids)                            |                    | for `Halo`s and `Subhalo`s; returns a new array on each call |
 | [`has_prop(halo, prop)`](@ref has_prop(::AbstractHalo, ::Symbol))              |                    | for `Halo`s and `Subhalo`s               |
 | [`read_prop_simunits(halo, prop)`](@ref read_prop_simunits(::AbstractHalo, ::Symbol)) | reader-specific | for `Halo`s and `Subhalo`s; receives the further keyword arguments of `read_prop` |

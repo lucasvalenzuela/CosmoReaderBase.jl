@@ -1,10 +1,11 @@
 function read_halos end
 
 """
-    read_halos(snapshot::AbstractSnapshot, props::AbstractVector{Symbol}) -> Halos
-    read_halos(snapshot::AbstractSnapshot, prop::Symbol) -> Halos
+    read_halos(snapshot::AbstractSnapshot, props::AbstractVector{Symbol}[, ids::AbstractVector]) -> Halos
+    read_halos(snapshot::AbstractSnapshot, prop::Symbol[, ids::AbstractVector]) -> Halos
 
-Returns the halos in a snapshot with the specified properties. The halos also hold the ID property (see
+Returns the halos in a snapshot with the specified properties, or only the halos with the IDs `ids` in the order
+of `ids`. The halos also hold the ID property (see
 [`id_property`](@ref CosmoReaderBase.id_property)) if it is not requested.
 
 # Keyword arguments
@@ -30,6 +31,11 @@ julia> halos.mvir
  5.0
  3.0
  2.0
+
+julia> read_halos(snapshot, :mvir, [3, 1]).mvir
+2-element Vector{Float64}:
+ 2.0
+ 5.0
 ```
 """
 read_halos(::AbstractSnapshot, ::AbstractVector{Symbol})
@@ -40,10 +46,11 @@ read_halos(snapshot::AbstractSnapshot, prop::Symbol, args...; kwargs...) =
 function read_subhalos end
 
 """
-    read_subhalos(snapshot::AbstractSnapshot, props::AbstractVector{Symbol}) -> Subhalos
-    read_subhalos(snapshot::AbstractSnapshot, prop::Symbol) -> Subhalos
+    read_subhalos(snapshot::AbstractSnapshot, props::AbstractVector{Symbol}[, ids::AbstractVector]) -> Subhalos
+    read_subhalos(snapshot::AbstractSnapshot, prop::Symbol[, ids::AbstractVector]) -> Subhalos
 
-Returns the subhalos in a snapshot with the specified properties. The subhalos also hold the ID property (see
+Returns the subhalos in a snapshot with the specified properties, or only the subhalos with the IDs `ids` in the order
+of `ids`. The subhalos also hold the ID property (see
 [`id_property`](@ref CosmoReaderBase.id_property)) if it is not requested.
 
 # Keyword arguments
