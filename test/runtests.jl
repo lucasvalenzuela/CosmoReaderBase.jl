@@ -1829,9 +1829,17 @@ end
                 "Halo/Particles of the halo",
                 "Subhalo/read_subhalos/property :pos",
             ],
-            :cached_halo_prop => ["Halo/Position"],
+            :cached_halo_prop => ["Halo/Position", "Subhalo/Position"],
             # an error stops only the tests of the part that throws it
             :halo_ids => ["Halo/Particle IDs", "Halo/Particles of the halo"],
+            :ids_ignored => ["Particles/Particles by ID"],
+            :halos_misaligned => [
+                "Halo/read_halos/property :pos",
+                "Subhalo/read_subhalos/property :msub",
+                "Subhalo/read_subhalos/property :pos",
+            ],
+            :node_props => ["Merger tree/Properties/property :msub", "Merger tree/Properties/property :pos"],
+            :velocity_property => ["Particles/Velocity property"],
         )
             ts = @testset CollectingTestSet "$defect" begin
                 CRB.test_interface(

@@ -5,11 +5,12 @@ Minimal implementation of the CosmoReaderBase interface for the tests.
 subhalos, and a merger tree; `mocksim(; cosmological=false)` is a non-cosmological simulation with the
 same data. The keyword arguments `posprop`, `idprop`, `halo_posprop`, and `halo_idprop` of `mocksim` rename the
 positions and IDs of the particles and of the halos and subhalos, and `velprop` names the velocity property, which
-can also be named `:Velocities` and which the particle data does not hold; renamed particle positions are mirrored at
+can also be named `:Velocities`; renamed particle positions are mirrored at
 the box center. With `keepselection=true`, reading particles by their IDs or within a cuboid also returns the IDs or
-positions used for the selection if they are not requested, and `extratype=true` makes reading particles within a
-cuboid also return the particle type `:extra` with only masses, which readers are allowed to do as well. The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and
-subhalo IDs as `:HaloID`. Simulation units are `kpc/h` for lengths, `M⊙/h` for masses, and `km/s` for velocities, as in
+positions used for the selection if they are not requested, and `extratype=true` makes reading particles by their
+IDs or within a cuboid also return the particle type `:extra` with only masses, which readers are allowed to do as
+well. The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and subhalo
+IDs as `:HaloID`. Simulation units are `kpc/h` for lengths, `M⊙/h` for masses, and `km/s` for velocities, as in
 GADGET; comoving lengths are in `kpc`.
 
 The keyword argument `defect` of `mocksim` breaks one part of the implementation, for the tests of `test_interface`:
@@ -20,6 +21,10 @@ The keyword argument `defect` of `mocksim` breaks one part of the implementation
 - `:cached_halo_prop`: `convert_halo_prop` returns the passed array for `units=:sim`.
 - `:halo_ids`: `read_particle_ids` of halos throws an error.
 - `:notree`: the simulation has no merger tree, and `get_tree` throws an `ArgumentError`.
+- `:ids_ignored`: `read_particles` with IDs returns all particles if the ID property is not requested.
+- `:halos_misaligned`: `read_halos` and `read_subhalos` return the values in reverse order of the IDs.
+- `:node_props`: `convert_halonode_prop` throws an error.
+- `:velocity_property`: `velocity_property` returns a property that the particle data does not hold.
 """
 module MockSims
 
@@ -60,6 +65,11 @@ const PARTICLES = Dict(
             50.0 20.0 50.0 50.0 50.0 50.0
         ],
         :mass => [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+        :vel => [
+            1.0 2.0 3.0 4.0 5.0 6.0
+            -1.0 -2.0 -3.0 -4.0 -5.0 -6.0
+            0.5 0.0 -0.5 1.5 -1.5 2.5
+        ],
     ),
     :gas => Dict(
         :id => [9, 7, 8],
@@ -69,6 +79,11 @@ const PARTICLES = Dict(
             50.0 50.0 50.0
         ],
         :mass => [0.5, 0.5, 0.5],
+        :vel => [
+            7.0 8.0 9.0
+            0.0 1.0 -1.0
+            -7.0 -8.0 -9.0
+        ],
     ),
 )
 
@@ -144,13 +159,16 @@ end
 function dataname(s::MockSnapshot, prop::Symbol)
     prop === :Coordinates && return :pos
     prop === :ParticleIDs && return :id
+    prop in (config(s).velprop, :Velocities) && return :vel
+    prop === :vel && return nothing
     return dataname(prop, config(s).posprop, config(s).idprop)
 end
 halodataname(s::MockSnapshot, prop::Symbol) =
     prop === :HaloID ? :id : dataname(prop, config(s).halo_posprop, config(s).halo_idprop)
 dataname(h::Union{AbstractHalo,CRB.AbstractHalos}, prop::Symbol) = halodataname(get_snapshot(h), prop)
 propname(s::MockSnapshot, name::Symbol) =
-    name === :pos ? config(s).posprop : name === :id ? config(s).idprop : name
+    name === :pos ? config(s).posprop :
+    name === :id ? config(s).idprop : name === :vel ? config(s).velprop : name
 
 params(s::MockSnapshot) = SnapParams(H0, is_cosmological(get_simulation(s)) ? redshift(s) : 0.0)
 
@@ -264,7 +282,11 @@ function CRB.read_particles(
     kwargs...,
 )
     idprop = config(s).idprop
+    hasdefect(s, :ids_ignored) &&
+        !any(((_, props),) -> idprop in props, typeprops) &&
+        return read_particles(s, typeprops; kwargs...)
     pc = filter(read_particles(s, with_props(typeprops, idprop); kwargs...); ids, idprop)
+    config(s).extratype && setproperty!(pc, :extra, Particles(:extra, :mass => [1.0]))
     config(s).keepselection && return pc
     for (type, props) in typeprops
         idprop in props || delete!(pc[type], idprop)
@@ -310,7 +332,8 @@ CRB.position_property(s::MockSnapshot, ::Type{<:AbstractParticles}) = config(s).
 CRB.position_property(s::MockSnapshot, ::Type{<:AbstractHalo}) = config(s).halo_posprop
 CRB.id_property(s::MockSnapshot, ::Type{<:AbstractParticles}) = config(s).idprop
 CRB.id_property(s::MockSnapshot, ::Type{<:AbstractHalo}) = config(s).halo_idprop
-CRB.velocity_property(s::MockSnapshot, ::Type{<:AbstractParticles}) = config(s).velprop
+CRB.velocity_property(s::MockSnapshot, ::Type{<:AbstractParticles}) =
+    hasdefect(s, :velocity_property) ? :velocity : config(s).velprop
 
 function CRB.property_identifiers(s::MockSnapshot, prop::Symbol, ::Type{<:AbstractParticles})
     c = config(s)
@@ -363,8 +386,9 @@ columns(a::AbstractVector, ids) = a[ids]
 
 function readhalos(H, data, s::MockSnapshot, props, ids; kwargs...)
     names = Dict(prop => halodataname(s, prop) for prop in props)
+    valueids = hasdefect(s, :halos_misaligned) ? reverse(ids) : ids
     converted = (
-        prop => convert_prop(columns(data[names[prop]], ids), names[prop], s; kwargs...) for
+        prop => convert_prop(columns(data[names[prop]], valueids), names[prop], s; kwargs...) for
         prop in props if names[prop] !== :id
     )
     # the IDs are held under the requested identifiers
@@ -422,6 +446,7 @@ CRB.descendant(n::MockNode) = node(n.tree, TREE[key(n)][3])
 CRB.has_prop(n::MockNode, prop::Symbol) = CRB.has_prop(get_subhalo(n), prop)
 CRB.read_prop_simunits(n::MockNode, prop::Symbol) = CRB.read_prop_simunits(get_subhalo(n), prop)
 CRB.convert_halonode_prop(val, prop::Symbol, n::MockNode; units::Symbol, unitful::Bool) =
+    hasdefect(n.snapshot, :node_props) ? error("the property cannot be read") :
     convert_prop(val, dataname(get_subhalo(n), prop), n.snapshot; units, unitful)
 
 # types that implement none of the interface functions
