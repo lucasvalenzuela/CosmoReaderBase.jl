@@ -19,7 +19,7 @@ using CosmoReaderBase:
     velocity_property
 using Cosmology: Cosmology
 using Test: @test, @test_skip, @test_throws, @testset
-using Unitful: Quantity, Unitful, unit, ustrip
+using Unitful: Quantity, Unitful, dimension, unit, ustrip
 
 function CosmoReaderBase.test_interface(
     sim::AbstractCosmoSimulation;
@@ -170,6 +170,31 @@ function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
             @test particle_number(pcnoids[type]) == length(ids)
         end
 
+        @testset "Particles by ID in other units" begin
+            # the IDs, positions, and velocities equal those of the read of all particles in the same units
+            ids = p[idprop][begin:min(begin + 2, end)]
+            velprop = velocity_property(snapshot)
+            tp = [type => [idprop, posprop, velprop]]
+            for (units, unitful) in ((:comoving, false), (:physical, true))
+                pcall = read_particles(snapshot, tp; units, unitful)[type]
+                pcu = read_particles(snapshot, tp, ids; units, unitful)
+                @test get_units(pcu) == (; units, unitful)
+                pu = pcu[type]
+                @test issetequal(pu[idprop], ids)
+                for (j, id) in pairs(pu[idprop])
+                    k = findfirst(==(id), pcall[idprop])
+                    isnothing(k) && continue
+                    @test pu[posprop][:, j] ≈ pcall[posprop][:, k]
+                    @test pu[velprop][:, j] ≈ pcall[velprop][:, k]
+                end
+                if unitful
+                    @test !(eltype(pu[idprop]) <: Quantity)
+                    @test dimension(eltype(pu[posprop])) == Unitful.𝐋
+                    @test dimension(eltype(pu[velprop])) == Unitful.𝐋 / Unitful.𝐓
+                end
+            end
+        end
+
         @testset "Velocity property" begin
             velprop = velocity_property(snapshot)
             @test haskey(read_particles(snapshot, [type => [velprop]])[type], velprop)
@@ -209,6 +234,19 @@ function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
             )
             @test get_units(pccuboid) == (; units=:comoving, unitful=false)
             _test_position_of(pccuboid[type], idprop, id, posprop, poscomoving, Δcomoving / 1000)
+        end
+
+        @testset "Cuboid with unitful corners" begin
+            lengthunit = unit(first(boxlengths(snapshot; unitful=true)))
+            pccuboid = read_particles_in_cuboid(
+                snapshot,
+                typeprops,
+                (pos .- Δ) .* lengthunit,
+                (pos .+ Δ) .* lengthunit;
+                unitful=true,
+            )
+            @test get_units(pccuboid) == (; units=:physical, unitful=true)
+            _test_position_of(pccuboid[type], idprop, id, posprop, pos .* lengthunit, Δ / 1000 * lengthunit)
         end
 
         # in periodic boxes, a cuboid around a periodic image of the particle wraps the positions around its center
@@ -286,6 +324,14 @@ function _test_halo_position(h::AbstractHalo, posprop)
         @test has_prop(h, posprop)
         @test length(read_prop(h, posprop)) == 3
         @test read_prop(H(snapshot, get_id(h)), posprop; unitful=true) isa AbstractVector{<:Quantity}
+        # the position is converted to the requested units
+        physical = read_prop(H(snapshot, get_id(h)), posprop)
+        lengthunit = unit(first(boxlengths(snapshot; unitful=true)))
+        @test ustrip.(lengthunit, read_prop(H(snapshot, get_id(h)), posprop; unitful=true)) ≈ physical
+        if is_cosmological(get_simulation(snapshot))
+            @test read_prop(H(snapshot, get_id(h)), posprop; units=:comoving) ./ (1 + redshift(snapshot)) ≈
+                  physical
+        end
         # the callers can modify the returned arrays, also the ones of values kept in `h.props`
         hnew = H(snapshot, get_id(h))
         for units in (:sim, :physical)
@@ -321,6 +367,12 @@ function _test_halo(halo::Halo, haloprops, typeprops)
                 ids = [last(allids), first(allids)]
                 @test read_halos(snapshot, [idprop], ids)[idprop] == ids
             end
+            # the positions are read in the requested units, and the IDs are unitless
+            for (units, unitful) in ((:comoving, false), (:physical, true))
+                hu = read_halos(snapshot, [posprop], [get_id(halo)]; units, unitful)
+                @test hu[idprop] == [get_id(halo)]
+                @test _flatten(hu[posprop]) ≈ _flatten(read_prop(halo, posprop; units, unitful))
+            end
             halos = read_halos(snapshot, props, [get_id(halo)])
             @test halos[idprop] == [get_id(halo)]
             @test only(halos) == halo
@@ -342,7 +394,11 @@ function _test_halo(halo::Halo, haloprops, typeprops)
         @testset "Particles of the halo" begin
             ids = read_particle_ids(halo)
             idprop = id_property(snapshot)
-            h = read_particles!(Halo(snapshot, get_id(halo)), _add_prop(typeprops, idprop))
+            # the default identifiers replace those requested in `typeprops`
+            h = read_particles!(
+                Halo(snapshot, get_id(halo)),
+                _add_prop(_without_identifiers(snapshot, typeprops, idprop), idprop),
+            )
             @test get_units(h) == (; units=:physical, unitful=false)
             for (type, _) in typeprops
                 @testset "particle type $(repr(type))" begin
@@ -353,7 +409,7 @@ function _test_halo(halo::Halo, haloprops, typeprops)
             particleposprop = position_property(snapshot)
             h = read_particles!(
                 Halo(snapshot, get_id(halo)),
-                _add_prop(typeprops, particleposprop);
+                _add_prop(_without_identifiers(snapshot, typeprops, particleposprop), particleposprop);
                 shift_to_center=true,
             )
             positions = reduce(hcat, (h[type][particleposprop] for (type, _) in typeprops))
@@ -388,6 +444,12 @@ function _test_subhalo(subhalo::Subhalo, subhaloprops)
             if length(allids) ≥ 2
                 ids = [last(allids), first(allids)]
                 @test read_subhalos(snapshot, [idprop], ids)[idprop] == ids
+            end
+            # the positions are read in the requested units, and the IDs are unitless
+            for (units, unitful) in ((:comoving, false), (:physical, true))
+                hu = read_subhalos(snapshot, [posprop], [get_id(subhalo)]; units, unitful)
+                @test hu[idprop] == [get_id(subhalo)]
+                @test _flatten(hu[posprop]) ≈ _flatten(read_prop(subhalo, posprop; units, unitful))
             end
             subhalos = read_subhalos(snapshot, props, [get_id(subhalo)])
             @test subhalos[idprop] == [get_id(subhalo)]

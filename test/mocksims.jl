@@ -2,16 +2,16 @@
 Minimal implementation of the CosmoReaderBase interface for the tests.
 
 `mocksim()` is a periodic cosmological box with three snapshots at the redshifts `REDSHIFTS`, halos,
-subhalos, and a merger tree; `mocksim(; cosmological=false)` is a non-cosmological simulation with the
-same data. The keyword arguments `posprop`, `idprop`, `halo_posprop`, and `halo_idprop` of `mocksim` rename the
-positions and IDs of the particles and of the halos and subhalos, and `velprop` names the velocity property, which
-can also be named `:Velocities`; renamed particle positions are mirrored at
-the box center. With `keepselection=true`, reading particles by their IDs or within a cuboid also returns the IDs or
-positions used for the selection if they are not requested, and `extraprop=true` makes reading particles by their
-IDs or within a cuboid also return the property `:flag` for each particle type, which readers are allowed to do as
-well. The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and subhalo
-IDs as `:HaloID`. Simulation units are `kpc/h` for lengths, `M⊙/h` for masses, and `km/s` for velocities, as in
-GADGET; comoving lengths are in `kpc`.
+subhalos, and a merger tree; `mocksim(; cosmological=false)` is a non-cosmological simulation with the same data. The
+keyword arguments `posprop`, `idprop`, `halo_posprop`, and `halo_idprop` of `mocksim` rename the positions and IDs of
+the particles and of the halos and subhalos, and `velprop` names the velocity property, which can also be named
+`:Velocities`; renamed particle positions are mirrored at the box center. With `keepselection=true`, reading particles
+by their IDs or within a cuboid also returns the IDs or positions used for the selection if they are not requested,
+and `extraprop=true` makes reading particles by their IDs or within a cuboid also return the property `:flag` for each
+particle type, which readers are allowed to do as well. With `float32box=true`, the box corners are `Float32` arrays.
+The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and subhalo IDs as
+`:HaloID`. Simulation units are `kpc/h` for lengths, `M⊙/h` for masses, and `km/s` for velocities, as in GADGET;
+comoving lengths are in `kpc`.
 
 The keyword argument `defect` of `mocksim` breaks one part of the implementation, for the tests of `test_interface`:
 - `:units`: `read_particles` returns the values in simulation units, whatever units are requested.
@@ -25,6 +25,7 @@ The keyword argument `defect` of `mocksim` breaks one part of the implementation
 - `:halo_order`: `read_halos` and `read_subhalos` return the halos with the given IDs in ascending order of the IDs.
 - `:halos_misaligned`: `read_halos` and `read_subhalos` return the values in reverse order of the IDs.
 - `:tree_siblings`: `next_progenitor_sibling` returns `nothing`, which makes the merger tree inconsistent.
+- `:no_first_progenitor`: `first_progenitor` returns `nothing`, which makes the merger tree inconsistent.
 - `:node_props`: `convert_halonode_prop` throws an error.
 - `:velocity_property`: `velocity_property` returns a property that the particle data does not hold.
 - `:extratype`: `read_particles` with IDs and `read_particles_in_cuboid` also return the particle type `:extra`.
@@ -112,6 +113,7 @@ struct MockConfig <: CRB.AbstractCosmoReaderConfig
     velprop::Symbol
     keepselection::Bool
     extraprop::Bool
+    float32box::Bool
     defect::Symbol
 end
 
@@ -132,6 +134,7 @@ mocksim(;
     velprop::Symbol=:vel,
     keepselection::Bool=false,
     extraprop::Bool=false,
+    float32box::Bool=false,
     defect::Symbol=:none,
 ) = CosmoSimulation(
     MockConfig(
@@ -144,6 +147,7 @@ mocksim(;
         velprop,
         keepselection,
         extraprop,
+        float32box,
         defect,
     ),
     "path/to/simulation",
@@ -234,7 +238,8 @@ function CRB.boxcorners(sim::MockSimulation; units::Symbol=:comoving, unitful::B
     units in (:sim, :comoving) || throw(ArgumentError("units must be :sim or :comoving"))
     p = SnapParams(H0, 0.0)
     conv(a) = CRB.convert_sim_to(a, :pos, SIMUNITS, p; units, unitful, propexp=PROPEXP)
-    return conv(zeros(3)), conv(fill(BOX, 3))
+    T = sim.config.float32box ? Float32 : Float64
+    return conv(zeros(T, 3)), conv(fill(T(BOX), 3))
 end
 
 # snapshot
@@ -446,7 +451,8 @@ function CRB.get_tree_node(tree::MockTree, s::Subhalo)
     return node(tree, k)
 end
 CRB.get_subhalo(n::MockNode) = Subhalo(n.snapshot, n.subid)
-CRB.first_progenitor(n::MockNode) = node(n.tree, TREE[key(n)][1])
+CRB.first_progenitor(n::MockNode) =
+    hasdefect(n.snapshot, :no_first_progenitor) ? nothing : node(n.tree, TREE[key(n)][1])
 CRB.next_progenitor_sibling(n::MockNode) =
     hasdefect(n.snapshot, :tree_siblings) ? nothing : node(n.tree, TREE[key(n)][2])
 CRB.descendant(n::MockNode) = node(n.tree, TREE[key(n)][3])

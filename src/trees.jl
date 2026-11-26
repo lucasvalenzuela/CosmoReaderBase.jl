@@ -389,6 +389,11 @@ Subhalo 2 at z = 1.0 in Box
 """
 next_progenitor_sibling(::AbstractMergerTreeNode)
 
+# Throws for a node that is not among the progenitors of its descendant.
+_throw_inconsistent_tree() = throw(
+    ArgumentError("the merger tree is inconsistent: the node is not among the progenitors of its descendant"),
+)
+
 """
     prev_progenitor_sibling(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
     prev_progenitor_sibling(halonode::AbstractMergerTreeNode) -> Union{AbstractMergerTreeNode,Nothing}
@@ -415,11 +420,7 @@ function prev_progenitor_sibling(node::AbstractMergerTreeNode)
     sibling_node == node && return nothing # node is the first sibling
     while true
         next_sibling_node = next_progenitor_sibling(sibling_node)
-        isnothing(next_sibling_node) && throw(
-            ArgumentError(
-                "the merger tree is inconsistent: the node is not among the progenitors of its descendant",
-            ),
-        )
+        isnothing(next_sibling_node) && _throw_inconsistent_tree()
         next_sibling_node == node && return sibling_node
         sibling_node = next_sibling_node
     end
@@ -431,8 +432,8 @@ end
 
 Returns the first or main progenitor sibling of the halo, or `nothing` if it does not exist.
 
-First progenitor sibling means the main halo that has the same descendant as the passed halo, i.e., the
-halo that the passed halo merged into.
+First progenitor sibling means the first progenitor of the descendant of the passed halo, i.e., the halo that the
+passed halo merged into, or the passed halo itself if it is the first progenitor.
 The sibling progenitor is not necessarily from the same snapshot as the passed halo.
 
 # Examples
@@ -444,11 +445,17 @@ julia> snapshot = get_snapshot(sim, 2);
 
 julia> first_progenitor_sibling(Subhalo(snapshot, 2))
 Subhalo 1 at z = 1.0 in Box
+
+julia> first_progenitor_sibling(Subhalo(snapshot, 1))
+Subhalo 1 at z = 1.0 in Box
 ```
 """
 function first_progenitor_sibling(node::AbstractMergerTreeNode)
     desc = descendant(node)
-    return isnothing(desc) ? nothing : first_progenitor(desc)
+    isnothing(desc) && return nothing
+    first = first_progenitor(desc)
+    isnothing(first) && _throw_inconsistent_tree()
+    return first
 end
 
 

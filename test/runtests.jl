@@ -85,6 +85,11 @@ end
         @test eltype(CRB.convert_to_sim([1, 3]u"kpc", :pos, simunits, params; units=:comoving)) == Float64
         @test CRB.convert_to_sim([1, 3]u"kpc", :pos, simunits, params; units=:comoving) == [2.0, 6.0]
         @test CRB.convert_sim_to(Float32[1, 3], :pos, simunits, params; units=:comoving) isa Vector{Float32}
+        # scalars keep their floating-point type like arrays
+        @test CRB.convert_sim_to(1.0f0, :pos, simunits, params; units=:comoving) === 0.5f0
+        @test CRB.convert_sim_to(1.0f0, :pos, simunits, params; units=:comoving, unitful=true) === 0.5f0u"kpc"
+        @test CRB.convert_to_sim(1.0f0u"Mpc", :pos, simunits, params; units=:comoving) === 2000.0f0
+        @test CRB.convert_sim_to(1, :pos, simunits, params; units=:comoving) === 0.5
         # properties without simulation units are returned as they are stored, without units
         @test CRB.convert_sim_to([3.0], :raw, simunits, params; unitful=true) == [3.0]
         @test CRB.convert_sim_to([3.0], :raw, simunits, params; units=:comoving, unitful=true) == [3.0]
@@ -538,6 +543,11 @@ end
         @test boxlengths(s) == fill(a * L, 3)
         @test boxlengths(s; units=:comoving, unitful=true) == fill(L, 3) * u"kpc"
         @test boxlengths(s; units=:sim) == fill(BOX, 3)
+        # the conversion to physical units keeps the floating-point type of the box
+        s32 = get_snapshot(mocksim(; float32box=true), 2)
+        @test boxcorners(s32)[2] isa Vector{Float32}
+        @test boxlengths(s32) isa Vector{Float32}
+        @test boxlengths(s32; unitful=true) isa Vector{<:Quantity{Float32}}
 
         # physical and comoving units are the same without a redshift
         s = get_snapshot(mocksim(; cosmological=false), 2)
@@ -708,6 +718,7 @@ end
         for z in (-1.0, -2.0, NaN)
             @test_throws "the redshift has to be greater than -1, but is $z" get_nearest_snapshot(cosmosim, z)
         end
+        @test_throws "the time cannot be NaN" get_nearest_snapshot(cosmosim; time=NaN)
         # nearer to z = 0 in redshift, but nearer to z = 1 in scale factor
         @test get_snapshotid(get_nearest_snapshot(cosmosim, 0.4)) == 2
         @test get_snapshotid(get_nearest_snapshot(cosmosim, 1.8)) == 1
@@ -1729,6 +1740,13 @@ end
         @test_throws "the merger tree is inconsistent: the node is not among the progenitors of its descendant" prev_progenitor_sibling(
             Subhalo(st, 2),
         )
+        # a descendant without a first progenitor makes the merger tree inconsistent
+        sf = get_snapshot(mocksim(; defect=:no_first_progenitor), 1)
+        for f in (first_progenitor_sibling, prev_progenitor_sibling)
+            @test_throws "the merger tree is inconsistent: the node is not among the progenitors of its descendant" f(
+                Subhalo(sf, 2),
+            )
+        end
         # merger tree nodes can hold properties that subhalos lack
         @test has_prop(node, :SubhaloMass) && !has_prop(get_subhalo(node), :SubhaloMass)
         @test read_prop(node, :SubhaloMass) == 4.0
@@ -1806,6 +1824,13 @@ end
             nodeprops=[:SubhaloMass, :pos],
         )
         CRB.test_interface(mocksim(; cosmological=false, periodic=false); snapid=1, typeprops=[:dm => [:id]])
+        # the positions and IDs can be requested under other identifiers
+        CRB.test_interface(
+            mocksim();
+            snapid=3,
+            typeprops=[:dm => [:Coordinates, :ParticleIDs, :mass]],
+            haloid=1,
+        )
         # readers may return properties that are not requested, which are kept when the particles are selected
         sp = get_snapshot(mocksim(; extraprop=true), 3)
         flagged(pc) = pc.dm.flag == fill(true, length(pc.dm.mass))
@@ -1833,13 +1858,21 @@ end
 
         # each defect of a reader fails the tests of the affected part
         for (defect, failing) in (
-            :units => ["Particles/Units"],
+            :units => [
+                "Particles/Units",
+                "Particles/Particles by ID in other units",
+                "Particles/Cuboid with unitful corners",
+            ],
             :nowrap => ["Particles/Cuboid across the box border/particle 2 under :pos"],
             :cuboid_units => ["Particles/Cuboid in comoving units/particle 2 under :pos"],
             :halo_center => [
+                "Halo/Position",
                 "Halo/read_halos/property :pos",
+                "Halo/read_halos",
                 "Halo/Particles of the halo",
+                "Subhalo/Position",
                 "Subhalo/read_subhalos/property :pos",
+                "Subhalo/read_subhalos",
             ],
             :cached_halo_prop => ["Halo/Position", "Subhalo/Position"],
             # an error stops only the tests of the part that throws it
@@ -1852,7 +1885,7 @@ end
             ],
             :node_props =>
                 ["Merger tree/Properties/property :SubhaloMass", "Merger tree/Properties/property :pos"],
-            :velocity_property => ["Particles/Velocity property"],
+            :velocity_property => ["Particles/Particles by ID in other units", "Particles/Velocity property"],
             :halo_order => ["Halo/read_halos", "Subhalo/read_subhalos"],
             :extratype => [
                 "Particles/Particles by ID",
@@ -2070,6 +2103,11 @@ end
             0,
         )
         @test particleindex(add_particle_type!(copy(c), 1, :dm, 2), :dm) == 2
+        # identifiers and indices of other types are rejected before the configuration changes
+        cbad = copy(c)
+        @test_throws MethodError add_particle_type!(cbad, 1, "dm", 2)
+        @test_throws MethodError add_particle_type!(cbad, 1, :dm, 2.0)
+        @test (cbad.props, cbad.identifiers, cbad.indices) == (c.props, c.identifiers, c.indices)
         @test haskey(c, :dm)
         @test hasname(c, 0) && !hasname(c, 4)
         @test_throws MethodError haskey(c, 0)

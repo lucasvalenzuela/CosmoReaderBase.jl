@@ -768,7 +768,7 @@ julia> c[:stars], particleindex(c, :stars)
 - `identifier::Symbol`: `Symbol` identifier of the particle type, e.g. `:gas` or `:dm`
 - `index::Int`: 1-based indices with which Julia should access arrays for the particle type, e.g. `1` or `2`
 """
-function add_particle_type!(c::ParticleTypeConfig, prop, identifier, index)
+function add_particle_type!(c::ParticleTypeConfig, prop, identifier::Symbol, index::Integer)
     owner = get(c.identifiers, identifier, prop)
     isequal(owner, prop) || throw(
         ArgumentError(

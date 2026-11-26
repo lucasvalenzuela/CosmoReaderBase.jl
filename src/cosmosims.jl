@@ -262,6 +262,7 @@ julia> get_snapshotid(get_nearest_snapshot(sim; time=0.0028u"Gyr"))
 """
 function get_nearest_snapshot(sim::AbstractCosmoSimulation; time::Number, units::Symbol=:physical, kwargs...)
     assert_unit_type(units)
+    isnan(time) && throw(ArgumentError("the time cannot be NaN"))
     units === :sim && _assert_not_unitful(time)
     unitful = time isa Quantity
     return _nearest_snapshot(s -> simulation_time(s; units, unitful), sim, time; kwargs...)
@@ -859,7 +860,7 @@ function boxcorners(s::AbstractSnapshot; units::Symbol=:physical, unitful::Bool=
     if units === :physical && is_cosmological(sim)
         a = 1 / (1 + redshift(s))
         corners = boxcorners(sim; units=:comoving, unitful)
-        return corners[1] * a, corners[2] * a
+        return _product(corners[1], a), _product(corners[2], a)
     else
         return boxcorners(sim; units=units === :physical ? :comoving : units, unitful)
     end
@@ -904,7 +905,7 @@ function boxlengths(s::AbstractSnapshot; units::Symbol=:physical, unitful::Bool=
     sim = get_simulation(s)
     if units === :physical && is_cosmological(sim)
         a = 1 / (1 + redshift(s))
-        return boxlengths(sim; units=:comoving, unitful) * a
+        return _product(boxlengths(sim; units=:comoving, unitful), a)
     else
         return boxlengths(sim; units=units === :physical ? :comoving : units, unitful)
     end

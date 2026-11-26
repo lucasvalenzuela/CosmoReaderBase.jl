@@ -117,7 +117,7 @@ julia> CosmoReaderBase.convert_by_factor(3.0u"kpc", 0.5, u"pc")
 ```
 """
 function convert_by_factor(a::Real, factor::Real, _::Nothing)
-    a * factor
+    return _product(a, factor)
 end
 
 function convert_by_factor(a::Real, _::Nothing, _::Nothing)
@@ -134,12 +134,18 @@ _representable(::Real, ::Type) = true
 _numtype(::Type{T}) where {T<:Real} = T
 _numtype(::Type{<:Quantity{T}}) where {T} = T
 
-# Number type of the values of `a` converted by `factor` in the non-in-place conversions: integers become
-# floating-point numbers, like in the scalar conversions, and floating-point numbers keep their type unless the factor
-# lies outside its range.
-function _converted_numtype(a::AbstractArray, factor::Real)
-    F = float(_numtype(eltype(a)))
+# Number type of values of type `T` converted by `factor` in the non-in-place conversions: integers become
+# floating-point numbers, and floating-point numbers keep their type unless the factor lies outside its range.
+function _converted_numtype(::Type{T}, factor::Real) where {T}
+    F = float(_numtype(T))
     return _representable(factor, F) ? F : promote_type(F, typeof(float(factor)))
+end
+_converted_numtype(a::AbstractArray, factor::Real) = _converted_numtype(eltype(a), factor)
+
+# The scalar `a` multiplied by `factor` in the converted number type.
+function _product(a::Real, factor::Real)
+    F = _converted_numtype(typeof(a), factor)
+    return convert(F, a) * convert(F, factor)
 end
 
 # `a` multiplied by `factor` in a new array of the converted number type.
@@ -192,7 +198,7 @@ end
 
 
 function convert_by_factor(a::Real, factor::Real, u::U) where {U<:Unitful.Units}
-    a * factor * u
+    return _product(a, factor) * u
 end
 
 function convert_by_factor(a::Real, _::Nothing, u::U) where {U<:Unitful.Units}
@@ -225,11 +231,11 @@ end
 
 
 function convert_by_factor(a::Quantity, factor::Real, u::U) where {U<:Unitful.Units}
-    ustrip(u, a * factor)
+    return _product(ustrip(a), factor * Unitful.convfact(u, unit(a)))
 end
 
 function convert_by_factor(a::Quantity, _::Nothing, u::U) where {U<:Unitful.Units}
-    ustrip(u, a)
+    return _product(ustrip(a), Unitful.convfact(u, unit(a)))
 end
 
 function convert_by_factor(a::AbstractArray{Q}, factor::Real, u::U) where {Q<:Quantity,U<:Unitful.Units}
@@ -258,9 +264,11 @@ end
 
 Returns the (in-place) property array converted from simulation to other units given by `units`.
 
-Arrays of floating-point numbers keep their type, unless the conversion factor lies outside the range of that type:
-then the non-in-place version returns an array of the type of the factor, and the in-place version throws. Integer
-arrays are converted to floating-point arrays by the non-in-place version.
+Floating-point values keep their type, unless the conversion factor lies outside the range of that type: then the
+non-in-place version returns values of the type of the factor, and the in-place version throws. If a conversion factor
+applies, integer values are converted to floating-point values by the non-in-place version. Without a factor, e.g.,
+with `units=:sim` or for a property such as the IDs that has no factor in `simunits` and no entry in `propexp`, the
+values keep their type, so integers stay integers also with `units=:physical` or `unitful=true`.
 
 A property without an entry in `simunits` is not converted from simulation to comoving units and has no unit, also
 with `unitful=true`, so that properties with unknown units can be returned as they are stored. With
@@ -302,9 +310,11 @@ function convert_sim_to end
 
 Returns the (in-place) property array converted from the units given by `units` to simulation units.
 
-Arrays of floating-point numbers keep their type, unless the conversion factor lies outside the range of that type:
-then the non-in-place version returns an array of the type of the factor, and the in-place version throws. Integer
-arrays are converted to floating-point arrays by the non-in-place version.
+Floating-point values keep their type, unless the conversion factor lies outside the range of that type: then the
+non-in-place version returns values of the type of the factor, and the in-place version throws. If a conversion factor
+applies, integer values are converted to floating-point values by the non-in-place version. Without a factor, e.g.,
+with `units=:sim` or for a property such as the IDs that has no factor in `simunits` and no entry in `propexp`, the
+values keep their type, so integers stay integers also with `units=:physical`.
 
 A property without an entry in `simunits` is not converted from comoving to simulation units. With
 `units=:physical`, the factor from physical to comoving units still applies if `propexp` has an entry for the
