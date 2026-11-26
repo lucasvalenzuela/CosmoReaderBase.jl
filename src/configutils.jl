@@ -160,9 +160,12 @@ function _product(a::AbstractArray, factor::Real)
     return a .* convert(F, factor)
 end
 
+# Factor that converts values in the unit `from` to the unit `to`, exact (an integer or rational number) where possible.
+_unit_conversion(to::Unitful.Units, from::Unitful.Units) = ustrip(to, 1 * from)
+
 # Factor of the conversion of the values of `a` to the unit `u`, including the factor between their units.
 _unit_factor(a::AbstractArray{Q}, factor::Real, u::Unitful.Units) where {Q<:Quantity} =
-    factor * Unitful.convfact(u, unit(Q))
+    factor * _unit_conversion(u, unit(Q))
 
 # The values of the unitful `a` multiplied by `factor` and stripped of the unit `u` in a new array.
 function _product_ustrip(a::AbstractArray{Q}, factor::Real, u::Unitful.Units) where {Q<:Quantity}
@@ -236,11 +239,11 @@ end
 
 
 function convert_by_factor(a::Quantity, factor::Real, u::U) where {U<:Unitful.Units}
-    return _product(ustrip(a), factor * Unitful.convfact(u, unit(a)))
+    return _product(ustrip(a), factor * _unit_conversion(u, unit(a)))
 end
 
 function convert_by_factor(a::Quantity, _::Nothing, u::U) where {U<:Unitful.Units}
-    return _product(ustrip(a), Unitful.convfact(u, unit(a)))
+    return _product(ustrip(a), _unit_conversion(u, unit(a)))
 end
 
 function convert_by_factor(a::AbstractArray{Q}, factor::Real, u::U) where {Q<:Quantity,U<:Unitful.Units}
