@@ -26,7 +26,8 @@ end
     CosmoReaderBase.assert_pos_of_unit_type(pos, units::Symbol, unitful::Bool)   
     CosmoReaderBase.assert_pos_of_unit_type(::Type, units::Symbol, unitful::Bool)
 
-Returns `true` if the position value and the units are compatible, else throws an `ArgumentError`.
+Returns `true` if the position value and the units are compatible, else throws an `ArgumentError`. The elements of
+a tuple are checked individually.
 
 The supported combinations are the following:
 - If `units` is `:physical` or `:comoving` and `unitful === true`, the value has to be a unitful quantity.
@@ -44,6 +45,10 @@ true
 assert_pos_of_unit_type(_::T, units, unitful) where {T} = assert_pos_of_unit_type(T, units, unitful)
 assert_pos_of_unit_type(_::AbstractArray{T}, units, unitful) where {T} =
     assert_pos_of_unit_type(T, units, unitful)
+function assert_pos_of_unit_type(pos::Tuple, units, unitful)
+    foreach(x -> assert_pos_of_unit_type(x, units, unitful), pos)
+    return true
+end
 function assert_pos_of_unit_type(T::Type, units::Symbol, unitful::Bool)
     assert_unit_type(units)
     if (units === :physical || units === :comoving) && unitful && !(T <: Unitful.Length)

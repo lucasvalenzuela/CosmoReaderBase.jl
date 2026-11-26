@@ -111,6 +111,7 @@ function read_particles(
     kwargs...,
 )
     _assert_unique_types(typeprops)
+    _assert_positions(kwargs, centerpos, radius)
     idprop = _resolve_idprop(snapshot, typeprops)
     posprop = _resolve_posprop(snapshot, typeprops)
     _assert_shift_has_positions(typeprops, posprop, shift_to_center)
@@ -127,6 +128,12 @@ function read_particles(
     _set_frame!(pc, shift_to_center ? collect(centerpos) : nothing, posprop, idprop; wrapcenter=centerpos)
     return pc
 end
+
+# Throws if the positions and lengths `vals` do not match the units given by the keyword arguments `kwargs`.
+_assert_positions(kwargs, vals...) = foreach(
+    v -> assert_pos_of_unit_type(v, get(kwargs, :units, :physical), get(kwargs, :unitful, false)),
+    vals,
+)
 
 _add_prop(typeprops, prop) = [type => union(props, [prop]) for (type, props) in typeprops]
 
@@ -218,6 +225,7 @@ function read_particles(
     posprop = _resolve_posprop(snapshot, typeprops, posprop)
     _assert_shift_has_positions(typeprops, posprop, shift_to_center)
     lowerleft, upperright = CosmoParticles.geometry_enclosing_corners(geo)
+    _assert_positions(kwargs, lowerleft, upperright)
     pc = read_particles_in_cuboid(
         snapshot,
         _add_prop(typeprops, posprop),
@@ -295,6 +303,7 @@ function read_particles(
     posprop = _resolve_posprop(snapshot, typeprops, posprop)
     _assert_shift_has_positions(typeprops, posprop, shift_to_center)
     lowerleft, upperright = CosmoParticles.geometry_enclosing_corners(geo)
+    _assert_positions(kwargs, lowerleft, upperright)
     readprops = exact ? _add_prop(typeprops, posprop) : typeprops
     pc = read_particles_in_cuboid(snapshot, readprops, lowerleft, upperright; shift_to_center, kwargs...)
     center = _cuboid_center(lowerleft, upperright)
@@ -645,7 +654,7 @@ function _halo_in_frame(halo::AbstractHalo, pc::AbstractParticleCollection, u::N
         center = wrapcenter .+ Δ
         # the positions of a halo without a recorded frame are not known to be wrapped around its center
         wrap =
-            (pc isa AbstractHalo && !_frame_recorded(pc)) ||
+            (pc isa AbstractHalo && !haskey(pc.props, :_wrapcenter)) ||
             (!isnothing(radius) && any(abs.(Δ) .+ radius .≥ lengths ./ 2))
     end
     origin = _origin(pc)

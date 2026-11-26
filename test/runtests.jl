@@ -627,6 +627,27 @@ end
         @test_throws msg CRB.assert_pos_of_unit_type(1.0u"km", :sim, true)
         @test_throws "invalid units :foo" CRB.assert_pos_of_unit_type([1.0u"kpc"], :foo, true)
         @test_throws "invalid units :foo" CRB.assert_pos_of_unit_type(1.0, :foo, false)
+        # the elements of tuples are checked
+        @test CRB.assert_pos_of_unit_type((1.0, 2.0), :physical, false)
+        @test CRB.assert_pos_of_unit_type((1.0u"kpc", 2.0u"kpc"), :physical, true)
+        @test_throws msg CRB.assert_pos_of_unit_type((1.0u"kpc", 2.0u"kpc"), :sim, false)
+        # the positions and radii passed to reading functions are checked
+        s = get_snapshot(mocksim(), 2)
+        msgunitful = "the position and radius have to be unitful lengths such as 10u\"kpc\" with unitful=true"
+        @test_throws msgunitful read_particles(s, [:dm => [:mass]], [1], [1.0, 50, 50], 5.0; unitful=true)
+        @test_throws msgunitful read_particles(
+            s,
+            [:dm => [:mass]],
+            CosmoSphere([1.0, 50, 50], 5.0);
+            unitful=true,
+        )
+        @test_throws msgunitful read_particles(
+            s,
+            [:dm => [:mass]],
+            CosmoCuboid([0.0, 45, 45], [2.0, 55, 55]);
+            unitful=true,
+        )
+        @test_throws msg read_particles(s, [:dm => [:mass]], [1], [1.0, 50, 50]u"kpc", 5.0u"kpc")
 
         c = PropertyConfig()
         add_property!(c, "POS", (nothing, u"km"), 1, :pos)
@@ -1572,6 +1593,17 @@ end
             # a halo read from the snapshot is wrapped around its center
             @test read_particles!(Halo(s, 3), typeprops).props[:_wrapcenter] == [160.0, 40.0, 40.0]
             @test read_particles!(Halo(s, 3), typeprops, :rvir).props[:_wrapcenter] == [160.0, 40.0, 40.0]
+
+            # a halo without a recorded wrap center is wrapped around its center, also with a recorded origin
+            s2 = get_snapshot(mocksim(), 2)
+            hbox = Halo(s2, 1)
+            copy!(hbox, filter(read_particles(s2, typeprops); ids=[1, 2, 7]))
+            CRB.record_units!(hbox, :physical, false)
+            hshifted = translate(hbox, -[1.0, 50.0, 50.0])
+            @test !haskey(hshifted.props, :_wrapcenter)
+            @test sort(read_particles!(Subhalo(s2, 1), hshifted, typeprops, 4.0).dm.id) ==
+                  sort(read_particles!(Subhalo(s2, 1), hbox, typeprops, 4.0).dm.id) ==
+                  [1, 2]
         end
 
         @testset "Rotated positions" begin
@@ -1951,6 +1983,8 @@ end
         add_property!(c, "ZG", nothing, nothing, (:H, :He), :zg, :GasMetals)
 
         @test propertyidentifier(c, "POS") == :pos
+        # names of other string types find the stored names
+        @test propertyidentifiers(c, SubString("POS")) == propertyidentifiers(c, "POS")
         @test_throws "the property \"MASS\" is not in the configuration" propertyidentifier(c, "MASS")
         @test c[:Coordinates] == "POS"
         @test_throws MethodError c["POS"]

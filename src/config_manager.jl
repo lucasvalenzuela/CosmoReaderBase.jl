@@ -274,7 +274,9 @@ end
 
 # Returns the property name for a property name or a Symbol identifier, checking the property names first.
 function _property_name(c::PropertyConfig, prop)
-    haskey(c.props, prop) && return prop
+    # the stored key, which can differ in type from `prop`, e.g., a `String` for a `SubString`
+    key = getkey(c.props, prop, nothing)
+    isnothing(key) || return key
     prop isa Symbol && haskey(c.identifiers, prop) && return c.identifiers[prop]
     throw(ArgumentError(_undefined_property_message(prop)))
 end
