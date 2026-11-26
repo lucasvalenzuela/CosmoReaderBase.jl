@@ -917,6 +917,12 @@ Particles are shifted across the box borders if the cuboid reaches across the bo
 This applies to the positions under each of their identifiers requested in `typeprops` (see
 [`property_identifiers`](@ref CosmoReaderBase.property_identifiers)).
 
+The returned collection does not record the frame of its positions (see
+[`AbstractSimulationParticleCollection`](@ref)), so it is not meant as input to
+[`read_particles!`](@ref)`(halo, pc, ...)`. To read particles within a cuboid, use
+[`read_particles`](@ref read_particles(::AbstractSnapshot, ::AbstractVector{<:Union{Tuple,Pair}}, ::AbstractCosmoGeometry))
+with a [`CosmoCuboid`](@extref CosmoParticles.CosmoCuboid).
+
 # Keyword arguments
 For the possible keywords, see [`read_particles(::AbstractSnapshot)`](@ref), and additionally:
 - `shift_to_center=false`: if `true`, the particle positions are shifted such that the center of the cuboid
