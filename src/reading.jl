@@ -377,8 +377,8 @@ the particles of `halo` are still selected correctly from the translated `pc`.
 - `readall::Bool=false`: if `true`, all particles within the volume are returned instead of only the particles
   belonging to the halo. The volume is the cube read from the snapshot for `(halo, typeprops, minradius)`, and
   otherwise the sphere given by `minradius` (times `rscale`) or `sphere`.
-- `sortalg=Base.Sort.DEFAULT_UNSTABLE`: algorithm used to sort the particle IDs of the halo, passed as `alg` to
-  [`sort!`](@extref Base.sort!).
+- `sortalg=Base.Sort.DEFAULT_UNSTABLE`: algorithm used where the particle IDs of the halo are sorted, passed as
+  `alg` to [`sort!`](@extref Base.sort!) or [`sort`](@extref Base.sort).
 
 Each method accepts the following keyword arguments:
 
@@ -600,23 +600,28 @@ function _assert_has_prop(pc::AbstractParticleCollection, typeprops, prop::Symbo
     return nothing
 end
 
-# Returns the mask of the particles `p` within `sphere` that have one of the sorted `ids`, or all particles within
-# `sphere` if `ids` is `nothing`. With the box lengths `period`, the distances to the center of `sphere` are those to
-# the closest periodic images of the particles, as after `translate_periodic`.
-function _halo_mask(p::AbstractParticles, sphere, posprop::Symbol, ids, idprop::Symbol, period=nothing)
+# Returns the mask of the particles `p` within `sphere` that have one of the `ids`, or all particles within `sphere` if
+# `ids` is `nothing`. With the box lengths `period`, the distances to the center of `sphere` are those to the closest
+# periodic images of the particles, as after `translate_periodic`.
+function _halo_mask(p::AbstractParticles, sphere, posprop::Symbol, ids, idprop::Symbol, period, sortalg)
     pos = p[posprop]
     mask =
         isnothing(period) ? CosmoParticles.mask_in(pos, sphere) :
         _periodic_mask_in(pos, sphere.center, sphere.radius, period)
     isnothing(ids) && return mask
-    return _mask_ids!(mask, p[idprop], ids)
+    return _mask_ids!(mask, p[idprop], ids, sortalg)
 end
 
-# Keeps the particles of `mask` whose ID is in the sorted `ids`; only the IDs of the particles in `mask` are looked up.
-function _mask_ids!(mask::BitVector, pids::AbstractVector, ids::AbstractVector)
-    for i in findall(mask)
-        mask[i] = insorted(pids[firstindex(pids) + i - 1], ids)
-    end
+# Keeps the particles of `mask` whose ID is in `ids`; only the IDs of the particles in `mask` are looked up.
+# `findall_in` merges sorted arrays and otherwise builds a `Set` from `ids`, so `ids` is sorted only if the IDs to look
+# up are sorted. The particle types are filtered in parallel, so a sorted copy of the shared `ids` is used.
+function _mask_ids!(mask::BitVector, pids::AbstractVector, ids::AbstractVector, sortalg)
+    inds = findall(mask)
+    offset = firstindex(pids) - 1
+    sub = map(i -> pids[i + offset], inds)
+    sortedids = issorted(sub) && !issorted(ids) ? sort(ids; alg=sortalg) : ids
+    fill!(mask, false)
+    mask[inds[CosmoParticles.findall_in(sub, sortedids)]] .= true
     return mask
 end
 
@@ -778,8 +783,8 @@ function read_particles!(
 
     # the positions and IDs select the particles, and only the requested properties are copied
     sphere = CosmoHypersphere(centerpos, r)
-    ids = readall ? nothing : sort!(read_particle_ids(halo); alg=sortalg)
-    pc_halo = filter(p -> _halo_mask(p, sphere, posprop, ids, idprop, period), pc; affect=typeprops)
+    ids = readall ? nothing : read_particle_ids(halo)
+    pc_halo = filter(p -> _halo_mask(p, sphere, posprop, ids, idprop, period, sortalg), pc; affect=typeprops)
     if wrap
         for p in values(pc_halo)
             haskey(p, posprop) && translate_periodic!(p, centerpos, period, posprop)

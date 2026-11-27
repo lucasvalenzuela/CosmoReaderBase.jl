@@ -802,6 +802,17 @@ end
             end
         end
 
+        # the IDs of the particles in the mask are looked up in sorted or unsorted IDs of particles and halos
+        mask = BitVector(isodd.(1:20))
+        for pids in (collect(11:30), reverse(11:30)), ids in ([30, 13, 14, 25, 99], [13, 14, 25, 30, 99])
+            expected = mask .& in.(pids, (Set(ids),))
+            idscopy = copy(ids)
+            @test CRB._mask_ids!(copy(mask), pids, ids, Base.Sort.DEFAULT_UNSTABLE) == expected
+            @test ids == idscopy
+            @test CRB._mask_ids!(copy(mask), OffsetArray(pids, -1), ids, Base.Sort.DEFAULT_UNSTABLE) ==
+                  expected
+        end
+
         @test translate_periodic(pc, center).dm.pos_x == x
         @test translate_periodic_to_center(pc, center).dm.pos_x == x .- 2
         @test translate_periodic!(read_particles(s), center).dm.pos_x == x
@@ -1193,9 +1204,12 @@ end
             @test calls(alg -> read_particles!(Halo(s, 1), typeprops, :rvir; sortalg=alg)) > 0
             @test calls(alg -> read_particles!(Halo(s, 1), typeprops, CosmoSphere(3.0); sortalg=alg)) > 0
             @test calls(alg -> read_particles!(Halo(s, 1), pc; sortalg=alg)) > 0
-            @test calls(alg -> read_particles!(Halo(s, 1), pc, nothing, :rvir; sortalg=alg)) > 0
             @test calls(alg -> read_particles!(Subhalo(s, 1), h; sortalg=alg)) > 0
-            @test calls(alg -> read_particles!(Subhalo(s, 1), h, nothing, 3.0; sortalg=alg)) > 0
+            # within a radius of a collection, the halo IDs are sorted only to look up sorted particle IDs
+            mask = trues(4)
+            @test calls(alg -> CRB._mask_ids!(copy(mask), [1, 2, 3, 4], [3, 1], alg)) > 0
+            @test calls(alg -> CRB._mask_ids!(copy(mask), [4, 3, 2, 1], [3, 1], alg)) == 0
+            @test calls(alg -> CRB._mask_ids!(copy(mask), [1, 2, 3, 4], [1, 3], alg)) == 0
             @test read_particles!(Halo(s, 1), pc; sortalg=CountingSort(Ref(0))).dm.id == [2, 1]
         end
 
