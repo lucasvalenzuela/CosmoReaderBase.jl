@@ -1851,6 +1851,35 @@ end
             @test get_tree_node(sub(s3, 1); verbose=true) == node
         end
 
+        @testset "Type stability of the iterators" begin
+            # the relations of the mock nodes are inferred as Union{Nothing,MockNode}
+            node = get_tree_node(sub(s2, 1))
+            N = typeof(node)
+            S = typeof(sub(s2, 1))
+            for (f, n) in [
+                (first_progenitors, 1),
+                (first_progenitors_and_self, 2),
+                (descendants, 1),
+                (descendants_and_self, 2),
+                (direct_progenitors, 3),
+                (progenitor_siblings, 1),
+            ]
+                it = f(node)
+                @test eltype(it) == N
+                @test Base.infer_return_type(iterate, (typeof(it),)) <:
+                      Union{Nothing,Tuple{N,Union{Nothing,N}}}
+                @test Base.infer_return_type(iterate, (typeof(it), N)) <:
+                      Union{Nothing,Tuple{N,Union{Nothing,N}}}
+                @test length(collect(it)) == n
+                hit = f(sub(s2, 1))
+                @test Base.infer_return_type(iterate, (typeof(hit),)) <:
+                      Union{Nothing,Tuple{S,Union{Nothing,N}}}
+                @test Base.infer_return_type(iterate, (typeof(hit), N)) <:
+                      Union{Nothing,Tuple{S,Union{Nothing,N}}}
+                @test length(collect(hit)) == n
+            end
+        end
+
         @testset "Without merger tree or subhalos" begin
             bare = baresim()
             @test_throws "the simulation has no merger tree" get_tree(bare; verbose=true)

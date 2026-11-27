@@ -758,7 +758,8 @@ for func in [
     :direct_progenitors,
     :progenitor_siblings,
 ]
-    @eval $func(h::Union{Halo,Subhalo}; kwargs...) = HaloRelations(h, $func(get_tree_node(h; kwargs...)))
+    @eval $func(h::Union{Halo,Subhalo}; kwargs...) =
+        HaloRelations(h, $func(get_tree_node(h; kwargs...)::AbstractMergerTreeNode))
 end
 
 
