@@ -727,8 +727,11 @@ julia> [redshift(halo) for halo in main_branch(subhalo)]
 """
 main_branch(node::AbstractMergerTreeNode) =
     [reverse!(collect(first_progenitors(node))); node; collect(descendants(node))]
-main_branch(h::Union{Halo,Subhalo}; kwargs...) =
-    [reverse!(collect(first_progenitors(h; kwargs...))); h; collect(descendants(h; kwargs...))]
+function main_branch(h::Union{Halo,Subhalo}; kwargs...)
+    node = get_tree_node(h; kwargs...)::AbstractMergerTreeNode
+    progenitors = collect(HaloRelations(h, first_progenitors(node)))
+    return [reverse!(progenitors); h; collect(HaloRelations(h, descendants(node)))]
+end
 
 
 for func in [
