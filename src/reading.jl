@@ -616,9 +616,15 @@ end
 function _halo_mask(p::AbstractParticles, sphere, posprop::Symbol, ids, idprop::Symbol)
     mask = CosmoParticles.mask_in(p[posprop], sphere)
     isnothing(ids) && return mask
-    inids = falses(length(mask))
-    inids[CosmoParticles.findall_in(p[idprop], ids)] .= true
-    return mask .& inids
+    return _mask_ids!(mask, p[idprop], ids)
+end
+
+# Keeps the particles of `mask` whose ID is in the sorted `ids`; only the IDs of the particles in `mask` are looked up.
+function _mask_ids!(mask::BitVector, pids::AbstractVector, ids::AbstractVector)
+    for i in findall(mask)
+        mask[i] = insorted(pids[firstindex(pids) + i - 1], ids)
+    end
+    return mask
 end
 
 # Throws if `pc` belongs to a different snapshot than `halo`. A collection without a snapshot is not checked.
