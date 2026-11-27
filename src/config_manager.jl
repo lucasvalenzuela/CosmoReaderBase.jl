@@ -43,6 +43,7 @@ public properties
         units::Dict{Symbol,<:Tuple}
         dist_exponents::Dict{Symbol,Int}
         rownames::Dict{Symbol,NTuple}
+        propidentifiers::Dict{T,Vector{Symbol}}
     end
 
 Configuration struct to manage the properties in a simulation file.
@@ -62,6 +63,10 @@ add the properties with [`add_property!`](@ref), as shown in the example below.
   or `:rho => -3`. This is necessary for the conversion between comoving and physical quantities.
 - `rownames::Dict{Symbol,NTuple}`: `Dict` of the row names of the properties,
   they can be used to create a [`NamedRowArray`](@extref NamedRowArrays.NamedRowArray)
+- `propidentifiers`: `Dict` of the property names in the simulation output pointing to all of their identifiers in
+  sorted order, e.g. `"POS" => [:Coordinates, :pos]`. It is built from `identifiers` when the configuration is
+  created, and kept up to date by the functions that change the configuration, such as [`add_property!`](@ref)
+  and `delete!`, so the configuration has to be changed only through these functions.
 
 # Examples
 ```jldoctest
@@ -83,6 +88,22 @@ struct PropertyConfig{T}
     units::Dict{Symbol,<:Tuple}
     dist_exponents::Dict{Symbol,Int}
     rownames::Dict{Symbol,NTuple}
+    propidentifiers::Dict{T,Vector{Symbol}}
+
+    function PropertyConfig(
+        props::Dict{T,Symbol},
+        identifiers::Dict{Symbol,T},
+        units::Dict{Symbol,<:Tuple},
+        dist_exponents::Dict{Symbol,Int},
+        rownames::Dict{Symbol,NTuple},
+    ) where {T}
+        propidentifiers = Dict{T,Vector{Symbol}}()
+        for (identifier, prop) in identifiers
+            push!(get!(Vector{Symbol}, propidentifiers, prop), identifier)
+        end
+        foreach(sort!, values(propidentifiers))
+        return new{T}(props, identifiers, units, dist_exponents, rownames, propidentifiers)
+    end
 end
 PropertyConfig{T}() where {T} = PropertyConfig(
     Dict{T,Symbol}(),
@@ -155,6 +176,7 @@ function add_property!(
     haskey(c.props, prop) && delete!(c, prop)
 
     c.props[prop] = default_identifier
+    c.propidentifiers[prop] = sort!(unique!([default_identifier; identifiers...]))
     c.identifiers[default_identifier] = prop
     c.units[default_identifier] = units
     if !isnothing(dist_exponent) && !iszero(dist_exponent)
@@ -304,6 +326,10 @@ function add_identifier!(c::PropertyConfig, prop, identifier::Symbol)
     _check_property(c, prop)
     _check_identifier_free(c, prop, identifier)
     default_identifier = c.props[prop]
+    propidentifiers = c.propidentifiers[prop]
+    if !(identifier in propidentifiers)
+        insert!(propidentifiers, searchsortedfirst(propidentifiers, identifier), identifier)
+    end
     c.identifiers[identifier] = prop
     c.units[identifier] = c.units[default_identifier]
     for d in (c.dist_exponents, c.rownames)
@@ -362,9 +388,8 @@ See [`add_property!`](@ref) about creating new properties.
 function set_units!(c::PropertyConfig, prop, units::Tuple)
     _check_units(units)
     prop = _property_name(c, prop)
-    identifiers = [key for (key, val) in pairs(c.identifiers) if val == prop]
 
-    for identifier in identifiers
+    for identifier in c.propidentifiers[prop]
         c.units[identifier] = units
     end
 
@@ -410,9 +435,8 @@ See [`add_property!`](@ref) about creating new properties.
 """
 function set_rownames!(c::PropertyConfig, prop, rownames::Union{Nothing,Tuple{Vararg{Symbol}}})
     prop = _property_name(c, prop)
-    identifiers = [key for (key, val) in pairs(c.identifiers) if val == prop]
 
-    for identifier in identifiers
+    for identifier in c.propidentifiers[prop]
         if isnothing(rownames) || isempty(rownames)
             delete!(c.rownames, identifier)
         else
@@ -457,10 +481,8 @@ end
 function Base.delete!(c::PropertyConfig, prop)
     haskey(c.props, prop) || return c
 
-    identifiers = [key for (key, val) in pairs(c.identifiers) if val == prop]
-
     delete!(c.props, prop)
-    for identifier in identifiers
+    for identifier in pop!(c.propidentifiers, prop)
         delete!(c.identifiers, identifier)
         delete!(c.units, identifier)
         delete!(c.dist_exponents, identifier)
@@ -534,7 +556,7 @@ julia> propertyidentifiers(c, :pos)
  :pos
 ```
 """
-propertyidentifiers(c::PropertyConfig, prop) = sort!(_get_identifiers(c, _property_name(c, prop)))
+propertyidentifiers(c::PropertyConfig, prop) = _get_identifiers(c, _property_name(c, prop))
 
 """
     Base.get(config::PropertyConfig, identifier::Symbol, default)
@@ -687,9 +709,8 @@ function properties(
     return arr
 end
 
-function _get_identifiers(c::PropertyConfig{T}, prop::T) where {T}
-    [identifier for (identifier, p) in pairs(c.identifiers) if p == prop]
-end
+# a copy, so that changing the returned vector does not change the configuration
+_get_identifiers(c::PropertyConfig{T}, prop::T) where {T} = copy(c.propidentifiers[prop])
 
 
 function Base.show(io::IO, mime::MIME"text/plain", c::PropertyConfig)

@@ -2069,6 +2069,11 @@ end
         @test c.rownames[:GasMetals] == (:H, :He)
         delete!(c, "VEL")
         delete!(c, "ZG")
+        @test !haskey(c.propidentifiers, "VEL")
+        # replacing a property replaces its identifiers
+        add_property!(c, "ZG", nothing, nothing, :gasmetals, :zg)
+        @test propertyidentifiers(c, "ZG") == [:gasmetals, :zg]
+        delete!(c, "ZG")
 
         add_identifier!(c, "ID", :ParticleIDs)
         @test c[:ParticleIDs] == "ID"
@@ -2079,6 +2084,15 @@ end
         add_identifier!(c, "ZS", :metals)
         @test c.rownames[:metals] == (:H, :He)
         @test !haskey(c.dist_exponents, :metals)
+        # the identifiers of each property are kept sorted
+        @test propertyidentifiers(c, "POS") == [:Coordinates, :pos, :positions]
+        @test propertyidentifiers(c, :id) == [:ParticleIDs, :id]
+        add_identifier!(c, "POS", :positions)
+        @test propertyidentifiers(c, "POS") == [:Coordinates, :pos, :positions]
+        push!(propertyidentifiers(c, "POS"), :x)
+        @test propertyidentifiers(c, "POS") == [:Coordinates, :pos, :positions]
+        @test copy(c).propidentifiers == c.propidentifiers
+        @test copy(c).propidentifiers["POS"] !== c.propidentifiers["POS"]
         set_units!(c, :Coordinates, nothing, u"m")
         @test c.units[:pos] == (nothing, u"m")
         set_rownames!(c, "ZS", (:H, :He, :Fe))
