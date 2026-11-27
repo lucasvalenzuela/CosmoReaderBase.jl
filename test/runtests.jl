@@ -770,6 +770,14 @@ end
         end
         @test CRB._nearest_sorted(identity, [1.0, 2.0, 4.0], 3.0) == 2.0
         @test_throws "the simulation has no snapshots" CRB._nearest_sorted(identity, Float64[], 1.0)
+        # the key of each element is computed at most once
+        for n in 1:9, x in 0:(n + 1)
+            computed = Int[]
+            key(i) = (push!(computed, i); i)
+            nearest = CRB._nearest_sorted(key, collect(1:n), x)
+            @test nearest == clamp(x, 1, n)
+            @test allunique(computed)
+        end
         @test_throws MethodError get_nearest_snapshot(cosmosim, 0.8; foo=1)
         @test get_snapshotid(get_nearest_snapshot(cosmosim; time=ages[3] * u"Gyr")) == 3
         @test get_snapshotid(get_nearest_snapshot(cosmosim; time=ages[2] + 0.1, units=:sim)) == 2

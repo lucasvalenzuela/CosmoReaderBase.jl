@@ -303,22 +303,25 @@ _nearest_snapshot(key, sim::AbstractCosmoSimulation, x; kwargs...) =
 # same distance, the earlier one is returned.
 function _nearest_sorted(key, v::AbstractVector, x)
     isempty(v) && throw(ArgumentError("the simulation has no snapshots"))
-    cache = Dict{Int,Any}()
-    k(i) = get!(() -> key(v[i]), cache, i)
 
-    # first index whose key is not smaller than x, or the last index
+    # first index whose key is not smaller than x, or the last index; the keys of v[hi] and v[lo - 1] are kept once
+    # they are computed, so that the key of each element is computed at most once
     lo, hi = firstindex(v), lastindex(v)
+    khi = klo = nothing
     while lo < hi
         mid = (lo + hi) ÷ 2
-        if k(mid) < x
-            lo = mid + 1
+        kmid = key(v[mid])
+        if kmid < x
+            lo, klo = mid + 1, kmid
         else
-            hi = mid
+            hi, khi = mid, kmid
         end
     end
 
     lo == firstindex(v) && return v[lo]
-    return abs(k(lo) - x) < abs(k(lo - 1) - x) ? v[lo] : v[lo - 1]
+    # lo has moved, so the key of v[lo - 1] is known
+    k = isnothing(khi) ? key(v[lo]) : khi
+    return abs(k - x) < abs(klo - x) ? v[lo] : v[lo - 1]
 end
 
 function get_first_snapshot end
