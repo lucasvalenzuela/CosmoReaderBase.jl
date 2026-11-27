@@ -703,8 +703,9 @@ progenitor_siblings(node::AbstractMergerTreeNode) = ProgenitorSiblings(node)
     main_branch(halo::AbstractHalo) -> Vector
     main_branch(halonode::AbstractMergerTreeNode) -> Vector
 
-Returns the first progenitors of the passed halo, the halo, and its descendants, from the earliest to the latest in
-time.
+Returns a vector of the first progenitors of the passed halo, the halo, and its descendants, from the earliest to the
+latest in time. Unlike [`first_progenitors`](@ref) and [`descendants`](@ref), which return lazy iterators,
+`main_branch` traverses the whole branch of the merger tree when it is called.
 
 If the halo merges into a halo that it is not the first progenitor of, the descendants are those of that halo.
 
