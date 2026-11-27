@@ -671,6 +671,10 @@ _assert_halo_id(id, H::Type) =
         ),
     )
 
+# the properties of a new halo or subhalo
+_props_dict(::Nothing) = Dict{Symbol,Any}()
+_props_dict(props) = Dict{Symbol,Any}(props)
+
 for H in [:Halo, :Subhalo]
     quote
         """
@@ -696,12 +700,12 @@ for H in [:Halo, :Subhalo]
             ::Type{AP},
             snapshot::AS,
             id::T,
-            props=Dict{Symbol,Any}(),
+            props=nothing,
         ) where {AP<:AbstractParticles,AS<:AbstractSnapshot,T}
             _assert_halo_id(id, $H)
-            return $H{AS,AP,T}(snapshot, id, Dict{Symbol,Any}(props), OrderedDict{Symbol,AP}())
+            return $H{AS,AP,T}(snapshot, id, _props_dict(props), OrderedDict{Symbol,AP}())
         end
-        function $H(s::AS, id, props=Dict{Symbol,Any}()) where {AS<:AbstractSnapshot}
+        function $H(s::AS, id, props=nothing) where {AS<:AbstractSnapshot}
             return $H(Particles, s, id, props)
         end
 
