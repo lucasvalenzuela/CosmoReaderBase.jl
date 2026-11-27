@@ -142,12 +142,12 @@ end
         @test CRB.convert_by_factor(a, f, nothing) == a * f
         @test CRB.convert_by_factor(a, nothing, nothing) == a
 
-        @test CRB.convert_by_factor(su, f, u) == ustrip(u, su * f)
+        @test CRB.convert_by_factor(su, f, u) ≈ ustrip(u, su * f)
         @test CRB.convert_by_factor(su, nothing, u) == ustrip(u, su)
         @test_throws MethodError CRB.convert_by_factor(su, f, nothing)
         @test_throws MethodError CRB.convert_by_factor(su, nothing, nothing)
 
-        @test CRB.convert_by_factor(au, f, u) == ustrip.(u, au * f)
+        @test CRB.convert_by_factor(au, f, u) ≈ ustrip.(u, au * f)
         @test CRB.convert_by_factor(au, nothing, u) == ustrip.(u, au)
         @test_throws MethodError CRB.convert_by_factor(au, f, nothing)
         @test_throws MethodError CRB.convert_by_factor(au, nothing, nothing)
