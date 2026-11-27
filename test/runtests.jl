@@ -802,6 +802,29 @@ end
             end
         end
 
+        # with few halo IDs compared with sorted particle IDs, the IDs are found first and only the particles found are
+        # tested for the sphere, which gives the same particles as testing all positions first
+        n = size(pos, 2)
+        sortalg = Base.Sort.DEFAULT_UNSTABLE
+        for (T, unit) in ((Float64, 1), (Float32, 1), (Float64, u"kpc"))
+            for period in (nothing, fill(200.0, 3) .* unit), c in ([2.0, 100.0, 100.0], [100.5, 100.5, 100.5])
+                sphere = CosmoHypersphere(c .* unit, 60.0 * unit)
+                p = Particles(:dm, :pos => T.(pos) .* unit, :id => collect(1:n))
+                insphere =
+                    isnothing(period) ? CosmoParticles.mask_in(p.pos, sphere) :
+                    CRB._periodic_mask_in(p.pos, sphere.center, sphere.radius, period)
+                # IDs inside and outside of the sphere, and one of no particle
+                haloids = [findall(insphere)[1:7:35]; findall(!, insphere)[1:3]; 10n]
+                expected = insphere .& in.(1:n, (Set(haloids),))
+                @test count(expected) == 5
+                @test CRB._halo_mask(p, sphere, :pos, haloids, :id, period, sortalg) == expected
+                # the same particles with unsorted IDs are selected by testing all positions first
+                perm = reverse(1:n)
+                q = Particles(:dm, :pos => p.pos[:, perm], :id => p.id[perm])
+                @test CRB._halo_mask(q, sphere, :pos, haloids, :id, period, sortalg) == expected[perm]
+            end
+        end
+
         # the IDs of the particles in the mask are looked up in sorted or unsorted IDs of particles and halos
         mask = BitVector(isodd.(1:20))
         for pids in (collect(11:30), reverse(11:30)), ids in ([30, 13, 14, 25, 99], [13, 14, 25, 30, 99])

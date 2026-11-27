@@ -605,6 +605,17 @@ end
 # periodic images of the particles, as after `translate_periodic`.
 function _halo_mask(p::AbstractParticles, sphere, posprop::Symbol, ids, idprop::Symbol, period, sortalg)
     pos = p[posprop]
+    if !isnothing(ids)
+        pids = p[idprop]
+        # Few IDs of the halo compared with sorted particle IDs are found by searching them in the particle IDs, and
+        # only the particles found are tested for the sphere. Otherwise, the positions of all particles are tested
+        # first, which is faster than stepping through all particle IDs. Checking unsorted IDs stops at the first
+        # decrease.
+        if 50 * length(ids) ≤ length(pids) && firstindex(pids) == 1 && issorted(pids; lt=(≤))
+            found = CosmoParticles.findall_in_sorted(pids, issorted(ids) ? ids : sort(ids; alg=sortalg))
+            return _mask_in_sphere(pos, found, length(pids), sphere, period)
+        end
+    end
     mask =
         isnothing(period) ? CosmoParticles.mask_in(pos, sphere) :
         _periodic_mask_in(pos, sphere.center, sphere.radius, period)
@@ -636,16 +647,54 @@ function _periodic_mask_in(pos::AbstractMatrix{<:Number}, center, radius::Number
     return _periodic_mask_in!(mask, pos, Tuple(convert.(T, center)), Tuple(convert.(T, period)), radius^2)
 end
 
-# The coordinates are wrapped without branches, which would be mispredicted for particles in no spatial order.
 function _periodic_mask_in!(mask::BitVector, pos::AbstractMatrix, c::NTuple{N}, L::NTuple{N}, r²) where {N}
     Lhalf = L ./ 2
     j₀ = firstindex(pos, 1)
     for (k, i) in enumerate(axes(pos, 2))
         s = zero(eltype(pos))^2
         for n in 1:N
-            Δ = pos[j₀ + n - 1, i] - c[n]
-            Δ = ifelse(Δ > Lhalf[n], Δ - L[n], ifelse(-Δ > Lhalf[n], Δ + L[n], Δ))
-            s += Δ^2
+            s += _wrap_periodic(pos[j₀ + n - 1, i] - c[n], L[n], Lhalf[n])^2
+        end
+        mask[k] = s ≤ r²
+    end
+    return mask
+end
+
+# The coordinate difference to the closest periodic image, as after `translate_periodic`. It is computed without
+# branches, which would be mispredicted for particles in no spatial order.
+_wrap_periodic(Δ, L, Lhalf) = ifelse(Δ > Lhalf, Δ - L, ifelse(-Δ > Lhalf, Δ + L, Δ))
+
+# Returns the mask of the `n` particles with the positions `pos` whose indices `inds` lie within `sphere`. With the box
+# lengths `period`, the distances are those to the closest periodic images, as in `_periodic_mask_in`; otherwise, they
+# are those of `CosmoParticles.mask_in`.
+function _mask_in_sphere(
+    pos::AbstractMatrix{<:Number},
+    inds::AbstractVector{<:Integer},
+    n::Integer,
+    sphere,
+    period,
+)
+    size(pos, 1) == length(sphere.center) || throw(
+        DimensionMismatch(
+            "the sphere is $(length(sphere.center))-dimensional, but the positions have $(size(pos, 1)) rows",
+        ),
+    )
+    T = eltype(pos)
+    c, L =
+        isnothing(period) ? (Tuple(sphere.center), nothing) :
+        (Tuple(convert.(T, sphere.center)), Tuple(convert.(T, period)))
+    return _mask_in_sphere!(falses(n), pos, inds, c, L, sphere.radius^2)
+end
+
+function _mask_in_sphere!(mask::BitVector, pos::AbstractMatrix, inds, c::NTuple{N}, L, r²) where {N}
+    Lhalf = isnothing(L) ? nothing : L ./ 2
+    j₀ = firstindex(pos, 1)
+    i₀ = firstindex(pos, 2) - 1
+    for k in inds
+        s = zero(eltype(pos))^2
+        for n in 1:N
+            Δ = pos[j₀ + n - 1, i₀ + k] - c[n]
+            s += (isnothing(L) ? Δ : _wrap_periodic(Δ, L[n], Lhalf[n]))^2
         end
         mask[k] = s ≤ r²
     end
