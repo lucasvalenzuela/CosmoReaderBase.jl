@@ -488,6 +488,12 @@ end
                 @test_throws BoundsError h[3]
                 @test collect(h) isa Vector{<:T}
                 @test eltype(H(s)) == T
+                # the IDs are looked up once and passed on in the state, so the steps after the first are inferred
+                N = typeof(T(s, 3))
+                @test Base.infer_return_type(iterate, (typeof(h), Tuple{typeof(h.id),Int})) ==
+                      Union{Nothing,Tuple{N,Tuple{typeof(h.id),Int}}}
+                @test collect(H(s, :HaloID => [5, 6])) == [T(s, 5), T(s, 6)]
+                @test H(s, :HaloID => [5, 6])[2] == T(s, 6)
                 @test CosmoParticles.particle_name(h) == String(nameof(H))
             end
         end

@@ -261,15 +261,32 @@ function _throw_missing_ids(snapshot::AbstractSnapshot, idprop::Symbol, T::Type)
     throw(ArgumentError("creating a $(nameof(T)) requires $required"))
 end
 
+# Returns the IDs of the halos or subhalos `h` of type `T`. The ID property of the reader comes first if the IDs are
+# held under several identifiers.
+function _halo_ids(h::AbstractHalos, T::Type)
+    idprop = id_property(h.snapshot, T)
+    haskey(h, idprop) || (idprop = _present_identifier(h, h.snapshot, idprop, T, "IDs"))
+    haskey(h, idprop) || _throw_missing_ids(h.snapshot, idprop, T)
+    return h[idprop]
+end
+
+# The IDs are passed as an argument, so that the construction of the halos is inferred for their type.
+_halo_at(T::Type, snapshot::AbstractSnapshot, ids::AbstractVector, index) = T(snapshot, ids[index])
+_iterate_halos(T::Type, snapshot::AbstractSnapshot, ids::AbstractVector, index) =
+    index > lastindex(ids) ? nothing : (T(snapshot, ids[index]), (ids, index + 1))
+
 for (H, T) in [(:Halos, :Halo), (:Subhalos, :Subhalo)]
     quote
-        function Base.getindex(h::$H, index::Integer)
-            # the ID property of the reader comes first if the IDs are held under several identifiers
-            idprop = id_property(h.snapshot, $T)
-            haskey(h, idprop) || (idprop = _present_identifier(h, h.snapshot, idprop, $T, "IDs"))
-            haskey(h, idprop) || _throw_missing_ids(h.snapshot, idprop, $T)
-            return $T(h.snapshot, h[idprop][index])
+        Base.getindex(h::$H, index::Integer) = _halo_at($T, h.snapshot, _halo_ids(h, $T), index)
+
+        # the IDs are looked up once and passed on in the state
+        function Base.iterate(h::$H)
+            # an empty collection does not need to hold the IDs
+            iszero(length(h)) && return nothing
+            ids = _halo_ids(h, $T)
+            return _iterate_halos($T, h.snapshot, ids, firstindex(ids))
         end
+        Base.iterate(h::$H, (ids, index)) = _iterate_halos($T, h.snapshot, ids, index)
 
         Base.eltype(::Type{<:$H}) = $T
     end |> eval
@@ -278,5 +295,3 @@ end
 Base.length(h::AbstractHalos) = CosmoParticles.particle_number(h)
 Base.firstindex(::AbstractHalos) = 1
 Base.lastindex(h::AbstractHalos) = length(h)
-
-Base.iterate(h::AbstractHalos, state=1) = state > length(h) ? nothing : (h[state], state + 1)
