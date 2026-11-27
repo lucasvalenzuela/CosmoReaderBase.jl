@@ -574,7 +574,7 @@ end
             sim,
         )
 
-        for f in (particle_properties, halo_properties, subhalo_properties)
+        for f in (particle_types, particle_properties, halo_properties, subhalo_properties)
             @test_throws "$f is not implemented for $(typeof(sim.config))" f(sim)
             @test_throws "$f is not implemented for $(typeof(sim.config))" f(s)
         end
@@ -672,7 +672,7 @@ end
         s = get_snapshot(sim, 2)
         c = cosmology(sim)
         @test CRB.get_config(sim) === sim.config
-        for f in (particle_properties, halo_properties, subhalo_properties)
+        for f in (particle_types, particle_properties, halo_properties, subhalo_properties)
             @test f(sim) == f(s) == f(sim.config)
         end
         @test sort(
@@ -731,6 +731,9 @@ end
         )
         @test_throws "invalid units :foo" get_nearest_snapshot(isosim; time=2.0, units=:foo)
         cosmosim = get_simulation(s)
+        @test nsnapshots(cosmosim) == 3
+        @test nsnapshots(cosmosim; rev=true) == 3
+        @test_throws MethodError nsnapshots(cosmosim; foo=1)
         ages = [simulation_time(t) for t in snapshots(cosmosim)]
         @test get_snapshotid(get_nearest_snapshot(cosmosim; time=ages[2] + 0.1)) == 2
         # redshifts 2, 1, 0 have the scale factors 1/3, 1/2, 1
@@ -1767,6 +1770,26 @@ end
         @test get_halo(node) == Halo(s3, 1)
         @test has_prop(node, :msub)
         @test read_prop(node, :msub) == 4.0
+        # the iterators are shown as the calls that create them
+        subz0 = Subhalo(get_last_snapshot(mocksim()), 1)
+        for f in (
+            first_progenitors,
+            first_progenitors_and_self,
+            descendants,
+            descendants_and_self,
+            direct_progenitors,
+            progenitor_siblings,
+        )
+            @test repr(f(subz0)) == "$f(Subhalo 1 at z = 0.0 in Box)"
+            @test repr(f(get_tree_node(subz0))) == "$f($(repr(get_tree_node(subz0))))"
+        end
+        @test repr(first_progenitors(Halo(get_last_snapshot(mocksim()), 1))) ==
+              "first_progenitors(Halo 1 at z = 0.0 in Box)"
+        # the main branch runs from the earliest first progenitor to the latest descendant
+        sub2 = Subhalo(get_snapshot(mocksim(), 2), 1)
+        @test main_branch(sub2) == [Subhalo(get_snapshot(mocksim(), i), 1) for i in 1:3]
+        @test main_branch(get_tree_node(sub2)) == get_tree_node.(main_branch(sub2))
+        @test main_branch(sub2) isa Vector{typeof(sub2)}
         # a node that its descendant does not have as progenitor makes the merger tree inconsistent
         st = get_snapshot(mocksim(; defect=:tree_siblings), 1)
         @test_throws "the merger tree is inconsistent: the node is not among the progenitors of its descendant" prev_progenitor_sibling(

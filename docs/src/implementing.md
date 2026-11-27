@@ -67,8 +67,10 @@ simulation output to read. The default methods of `get_nearest_snapshot` pass th
 | [`get_first_snapshot(sim)`](@ref get_first_snapshot)      | reader-specific                           |                                     |
 | [`get_last_snapshot(sim)`](@ref get_last_snapshot)        | reader-specific                           |                                     |
 | [`snapshots(sim)`](@ref snapshots)                        | `rev=false`, reader-specific              | in chronological order              |
+| [`nsnapshots(sim)`](@ref nsnapshots)                      | reader-specific                           | optional for performance            |
 | [`has_tree(sim)`](@ref has_tree)                          |                                           | defaults to `false`                 |
 | [`get_tree(sim)`](@ref get_tree(::AbstractCosmoSimulation)) | reader-specific                         | if the simulation has a merger tree |
+| [`particle_types(config)`](@ref particle_types)           |                                           | for [`CosmoSimulation`](@ref)s      |
 | [`particle_properties(config)`](@ref particle_properties) |                                           | for [`CosmoSimulation`](@ref)s      |
 | [`halo_properties(config)`](@ref halo_properties)         |                                           | for [`CosmoSimulation`](@ref)s      |
 | [`subhalo_properties(config)`](@ref subhalo_properties)   |                                           | for [`CosmoSimulation`](@ref)s      |

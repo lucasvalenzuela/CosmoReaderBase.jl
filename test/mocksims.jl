@@ -191,6 +191,7 @@ function propertyconfig(names)
     end
     return c
 end
+CRB.particle_types(::MockConfig) = sort!(collect(keys(PARTICLES)))
 CRB.particle_properties(c::MockConfig) = ConfigManager.properties(
     propertyconfig([
         "id" => (c.idprop, :ParticleIDs),

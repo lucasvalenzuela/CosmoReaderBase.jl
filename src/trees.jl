@@ -459,12 +459,76 @@ function first_progenitor_sibling(node::AbstractMergerTreeNode)
 end
 
 
-struct FirstProgenitors{N,T}
-    node::T
+# The iterators over the relations of a merger tree node hold that node, and are shown as the calls that create them.
+struct FirstProgenitors{N<:AbstractMergerTreeNode}
+    node::N
+    self::Bool
 end
 
-Base.eltype(::Type{FirstProgenitors{N,T}}) where {N,T} = N
-Base.IteratorSize(::Type{<:FirstProgenitors}) = Base.SizeUnknown()
+struct Descendants{N<:AbstractMergerTreeNode}
+    node::N
+    self::Bool
+end
+
+struct DirectProgenitors{N<:AbstractMergerTreeNode}
+    node::N
+end
+
+struct ProgenitorSiblings{N<:AbstractMergerTreeNode}
+    node::N
+end
+
+const NodeIterator{N} = Union{FirstProgenitors{N},Descendants{N},DirectProgenitors{N},ProgenitorSiblings{N}}
+
+Base.eltype(::Type{<:NodeIterator{N}}) where {N} = N
+Base.IteratorSize(::Type{<:NodeIterator}) = Base.SizeUnknown()
+
+# The first node of the iterator, and the node that follows `node`.
+_first_node(S::FirstProgenitors) = S.self ? S.node : first_progenitor(S.node)
+_first_node(S::Descendants) = S.self ? S.node : descendant(S.node)
+_first_node(S::DirectProgenitors) = first_progenitor(S.node)
+_first_node(S::ProgenitorSiblings) = next_progenitor_sibling(S.node)
+_next_node(::FirstProgenitors, node) = first_progenitor(node)
+_next_node(::Descendants, node) = descendant(node)
+_next_node(::Union{DirectProgenitors,ProgenitorSiblings}, node) = next_progenitor_sibling(node)
+
+Base.iterate(S::NodeIterator, node=_first_node(S)) = isnothing(node) ? nothing : (node, _next_node(S, node))
+
+_function_name(S::FirstProgenitors) = S.self ? "first_progenitors_and_self" : "first_progenitors"
+_function_name(S::Descendants) = S.self ? "descendants_and_self" : "descendants"
+_function_name(::DirectProgenitors) = "direct_progenitors"
+_function_name(::ProgenitorSiblings) = "progenitor_siblings"
+
+function Base.show(io::IO, S::NodeIterator)
+    print(io, _function_name(S), "(")
+    show(io, S.node)
+    print(io, ")")
+    return nothing
+end
+
+# Iterator over the halos or subhalos of the nodes of `nodes`, which iterates over relations of `halo`.
+struct HaloRelations{H<:Union{Halo,Subhalo},I<:NodeIterator}
+    halo::H
+    nodes::I
+end
+
+Base.IteratorSize(::Type{<:HaloRelations}) = Base.SizeUnknown()
+Base.IteratorEltype(::Type{<:HaloRelations}) = Base.EltypeUnknown()
+
+function Base.iterate(S::HaloRelations, state...)
+    next = iterate(S.nodes, state...)
+    isnothing(next) && return nothing
+    node, nextstate = next
+    return _halo_of_node(S.halo, node), nextstate
+end
+
+function Base.show(io::IO, S::HaloRelations)
+    print(io, _function_name(S.nodes), "(")
+    show(io, S.halo)
+    _print_snapshot(io, get_snapshot(S.halo))
+    print(io, ")")
+    return nothing
+end
 
 """
     first_progenitors(halo::AbstractHalo)
@@ -484,16 +548,16 @@ true
 
 julia> subhalo = Subhalo(get_last_snapshot(sim), 1);
 
+julia> first_progenitors(subhalo)
+first_progenitors(Subhalo 1 at z = 0.0 in Box)
+
 julia> [redshift(prog) for prog in first_progenitors(subhalo)]
 2-element Vector{Float64}:
  1.0
  2.0
 ```
 """
-function first_progenitors(node::N) where {N<:AbstractMergerTreeNode}
-    prognode = first_progenitor(node)
-    FirstProgenitors{N,typeof(prognode)}(prognode)
-end
+first_progenitors(node::AbstractMergerTreeNode) = FirstProgenitors(node, false)
 
 """
     first_progenitors_and_self(halo::AbstractHalo)
@@ -521,19 +585,7 @@ julia> [redshift(prog) for prog in first_progenitors_and_self(subhalo)]
  2.0
 ```
 """
-function first_progenitors_and_self(node::N) where {N<:AbstractMergerTreeNode}
-    FirstProgenitors{N,typeof(node)}(node)
-end
-
-Base.iterate(S::FirstProgenitors, node=S.node) = isnothing(node) ? nothing : (node, first_progenitor(node))
-
-
-struct Descendants{N,T}
-    node::T
-end
-
-Base.eltype(::Type{Descendants{N,T}}) where {N,T} = N
-Base.IteratorSize(::Type{<:Descendants}) = Base.SizeUnknown()
+first_progenitors_and_self(node::AbstractMergerTreeNode) = FirstProgenitors(node, true)
 
 
 """
@@ -560,10 +612,7 @@ julia> [redshift(desc) for desc in descendants(subhalo)]
  0.0
 ```
 """
-function descendants(node::N) where {N<:AbstractMergerTreeNode}
-    descnode = descendant(node)
-    Descendants{N,typeof(descnode)}(descnode)
-end
+descendants(node::AbstractMergerTreeNode) = Descendants(node, false)
 
 """
     descendants_and_self(halo::AbstractHalo)
@@ -591,19 +640,7 @@ julia> [redshift(desc) for desc in descendants_and_self(subhalo)]
  0.0
 ```
 """
-function descendants_and_self(node::N) where {N<:AbstractMergerTreeNode}
-    Descendants{N,typeof(node)}(node)
-end
-
-Base.iterate(S::Descendants, node=S.node) = isnothing(node) ? nothing : (node, descendant(node))
-
-
-struct DirectProgenitors{N,T}
-    node::T
-end
-
-Base.eltype(::Type{DirectProgenitors{N,T}}) where {N,T} = N
-Base.IteratorSize(::Type{<:DirectProgenitors}) = Base.SizeUnknown()
+descendants_and_self(node::AbstractMergerTreeNode) = Descendants(node, true)
 
 """
     direct_progenitors(halo::AbstractHalo)
@@ -630,10 +667,7 @@ julia> [prog.id for prog in direct_progenitors(subhalo)]
  2
 ```
 """
-function direct_progenitors(node::N) where {N<:AbstractMergerTreeNode}
-    prognode = first_progenitor(node)
-    DirectProgenitors{N,typeof(prognode)}(prognode)
-end
+direct_progenitors(node::AbstractMergerTreeNode) = DirectProgenitors(node)
 
 """
     progenitor_siblings(halo::AbstractHalo)
@@ -663,13 +697,37 @@ julia> [sibling.id for sibling in progenitor_siblings(subhalo)]
  2
 ```
 """
-function progenitor_siblings(node::N) where {N<:AbstractMergerTreeNode}
-    sibnode = next_progenitor_sibling(node)
-    DirectProgenitors{N,typeof(sibnode)}(sibnode)
-end
+progenitor_siblings(node::AbstractMergerTreeNode) = ProgenitorSiblings(node)
 
-Base.iterate(S::DirectProgenitors, node=S.node) =
-    isnothing(node) ? nothing : (node, next_progenitor_sibling(node))
+"""
+    main_branch(halo::AbstractHalo) -> Vector
+    main_branch(halonode::AbstractMergerTreeNode) -> Vector
+
+Returns the first progenitors of the passed halo, the halo, and its descendants, from the earliest to the latest in
+time.
+
+If the halo merges into a halo that it is not the first progenitor of, the descendants are those of that halo.
+
+Also see [`first_progenitors`](@ref) and [`descendants`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> subhalo = Subhalo(get_snapshot(sim, 2), 1);
+
+julia> [redshift(halo) for halo in main_branch(subhalo)]
+3-element Vector{Float64}:
+ 2.0
+ 1.0
+ 0.0
+```
+"""
+main_branch(node::AbstractMergerTreeNode) =
+    [reverse!(collect(first_progenitors(node))); node; collect(descendants(node))]
+main_branch(h::Union{Halo,Subhalo}; kwargs...) =
+    [reverse!(collect(first_progenitors(h; kwargs...))); h; collect(descendants(h; kwargs...))]
 
 
 for func in [
@@ -699,17 +757,7 @@ for func in [
     :direct_progenitors,
     :progenitor_siblings,
 ]
-    quote
-        function $func(h::Halo; kwargs...)
-            f = node -> get_halo(node)
-            Iterators.map(f, $func(get_tree_node(h; kwargs...)))
-        end
-
-        function $func(h::Subhalo; kwargs...)
-            f = node -> get_subhalo(node)
-            Iterators.map(f, $func(get_tree_node(h; kwargs...)))
-        end
-    end |> eval
+    @eval $func(h::Union{Halo,Subhalo}; kwargs...) = HaloRelations(h, $func(get_tree_node(h; kwargs...)))
 end
 
 
@@ -729,9 +777,9 @@ function _closest_to_redshift(start, nodes, z::Real, isbeyond)
         isbeyond(node_z, z) && break
     end
 
-    a = 1 / (1 + z)
-    current_a = 1 / (1 + current_z)
-    prev_a = 1 / (1 + prev_z)
+    a = scale_factor(z)
+    current_a = scale_factor(current_z)
+    prev_a = scale_factor(prev_z)
 
     return abs(current_a - a) < abs(prev_a - a) ? current : prev
 end

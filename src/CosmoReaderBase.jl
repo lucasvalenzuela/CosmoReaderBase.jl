@@ -1,7 +1,7 @@
 module CosmoReaderBase
 
 import Cosmology
-import Cosmology: cosmology, lookback_time
+import Cosmology: cosmology, lookback_time, scale_factor
 using CosmoParticles
 using OrderedCollections: OrderedDict
 using Unitful
@@ -32,14 +32,17 @@ export
     get_first_snapshot,
     get_last_snapshot,
     snapshots,
+    nsnapshots,
     cosmology,
     lookback_time,
+    scale_factor,
     simulation_time,
     isperiodic,
     is_cosmological,
     boxcorners,
     boxlengths,
     particle_properties,
+    particle_types,
     halo_properties,
     subhalo_properties,
 
@@ -94,7 +97,8 @@ export
     descendants,
     descendants_and_self,
     direct_progenitors,
-    progenitor_siblings
+    progenitor_siblings,
+    main_branch
 
 # interface for packages that implement simulation types
 public AbstractCosmoReaderConfig,

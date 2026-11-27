@@ -22,6 +22,7 @@ get_nearest_snapshot(::AbstractCosmoSimulation)
 get_first_snapshot
 get_last_snapshot
 snapshots
+nsnapshots
 cosmology(::AbstractCosmoSimulation)
 isperiodic
 is_cosmological
@@ -33,6 +34,7 @@ boxlengths(::AbstractCosmoSimulation)
 
 ```@docs
 CosmoSimulation
+particle_types
 particle_properties
 halo_properties
 subhalo_properties
@@ -47,6 +49,7 @@ get_snapshotid
 prev_snapshot
 next_snapshot
 CosmoParticles.redshift
+scale_factor(::AbstractSnapshot)
 lookback_time
 simulation_time
 cosmology(::AbstractSnapshot)

@@ -397,7 +397,7 @@ Base.delete!(pc::AbstractSimulationParticleCollection; ids, idprop::Symbol=_idpr
 
 # Snapshot description for `show`: the redshift for cosmological simulations or the simulation time otherwise, and
 # the simulation name.
-function _show_snapshot(io::IO, snapshot::AbstractSnapshot)
+function _print_snapshot(io::IO, snapshot::AbstractSnapshot)
     sim = get_simulation(snapshot)
     if is_cosmological(sim)
         print(io, " at z = ", round(redshift(snapshot); sigdigits=4))
@@ -405,7 +405,14 @@ function _show_snapshot(io::IO, snapshot::AbstractSnapshot)
         t = simulation_time(snapshot; unitful=true)
         print(io, " at t = ", round(ustrip(t); sigdigits=4) * unit(t))
     end
-    println(io, " in ", get_name(sim))
+    print(io, " in ", get_name(sim))
+    return nothing
+end
+
+function _show_snapshot(io::IO, snapshot::AbstractSnapshot)
+    _print_snapshot(io, snapshot)
+    println(io)
+    return nothing
 end
 
 

@@ -48,6 +48,7 @@ descendants
 descendants_and_self
 direct_progenitors
 progenitor_siblings
+main_branch
 ```
 
 ## Developer documentation

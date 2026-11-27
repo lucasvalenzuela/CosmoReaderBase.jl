@@ -51,6 +51,31 @@ false
 particle_properties(config::AbstractCosmoReaderConfig) =
     throw(ArgumentError("particle_properties is not implemented for $(typeof(config))"))
 
+function particle_types end
+
+"""
+    particle_types(config::AbstractCosmoReaderConfig) -> Vector{Symbol}
+    particle_types(sim::AbstractCosmoSimulation) -> Vector{Symbol}
+    particle_types(snapshot::AbstractSnapshot) -> Vector{Symbol}
+
+Returns the identifiers of the particle types of the simulation format, e.g., `[:gas, :dm, :stars]`.
+
+Packages implement the method for their configuration type.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> particle_types(sim)
+2-element Vector{Symbol}:
+ :dm
+ :gas
+```
+"""
+particle_types(config::AbstractCosmoReaderConfig) =
+    throw(ArgumentError("particle_types is not implemented for $(typeof(config))"))
+
 function halo_properties end
 
 """
@@ -224,7 +249,7 @@ function get_nearest_snapshot(sim::AbstractCosmoSimulation, z::Real; kwargs...)
         ),
     )
     z > -1 || throw(ArgumentError("the redshift has to be greater than -1, but is $z"))
-    return _nearest_snapshot(s -> 1 / (1 + redshift(s)), sim, 1 / (1 + z); kwargs...)
+    return _nearest_snapshot(scale_factor, sim, scale_factor(z); kwargs...)
 end
 
 """
@@ -359,9 +384,26 @@ julia> [get_snapshotid(snapshot) for snapshot in snapshots(sim; rev=true)]
  3
  2
  1
+
 ```
 """
 snapshots(::AbstractCosmoSimulation)
+
+"""
+    nsnapshots(sim::AbstractCosmoSimulation; kwargs...)
+
+Returns the number of snapshots of the simulation. The keyword arguments are passed on to [`snapshots`](@ref).
+
+The default method counts the snapshots by iterating over `snapshots(sim; kwargs...)`. Readers can implement a faster
+method.
+
+# Examples
+```jldoctest
+julia> nsnapshots(sim)
+3
+```
+"""
+nsnapshots(sim::AbstractCosmoSimulation; kwargs...) = count(Returns(true), snapshots(sim; kwargs...))
 
 """
     Cosmology.cosmology(sim::AbstractCosmoSimulation) -> Cosmology.AbstractCosmology
@@ -505,6 +547,7 @@ julia> CosmoReaderBase.get_name(sim)
 get_name(::AbstractCosmoSimulation)
 
 particle_properties(sim::AbstractCosmoSimulation) = particle_properties(get_config(sim))
+particle_types(sim::AbstractCosmoSimulation) = particle_types(get_config(sim))
 halo_properties(sim::AbstractCosmoSimulation) = halo_properties(get_config(sim))
 subhalo_properties(sim::AbstractCosmoSimulation) = subhalo_properties(get_config(sim))
 
@@ -693,6 +736,22 @@ julia> redshift(snapshot)
 CosmoParticles.redshift(::AbstractSnapshot)
 
 """
+    Cosmology.scale_factor(snapshot::AbstractSnapshot)
+
+Returns the scale factor `1 / (1 + z)` at the redshift `z` of the snapshot of a cosmological simulation.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> scale_factor(get_snapshot(sim, 2))
+0.5
+```
+"""
+Cosmology.scale_factor(snapshot::AbstractSnapshot) = scale_factor(redshift(snapshot))
+
+"""
     Cosmology.lookback_time(snapshot::AbstractSnapshot)
 
 Returns the lookback time of the snapshot in Gyr, or 0 if the simulation is not cosmological.
@@ -858,7 +917,7 @@ function boxcorners(s::AbstractSnapshot; units::Symbol=:physical, unitful::Bool=
     assert_unit_type(units)
     sim = get_simulation(s)
     if units === :physical && is_cosmological(sim)
-        a = 1 / (1 + redshift(s))
+        a = scale_factor(s)
         corners = boxcorners(sim; units=:comoving, unitful)
         return _product(corners[1], a), _product(corners[2], a)
     else
@@ -904,7 +963,7 @@ function boxlengths(s::AbstractSnapshot; units::Symbol=:physical, unitful::Bool=
     assert_unit_type(units)
     sim = get_simulation(s)
     if units === :physical && is_cosmological(sim)
-        a = 1 / (1 + redshift(s))
+        a = scale_factor(s)
         return _product(boxlengths(sim; units=:comoving, unitful), a)
     else
         return boxlengths(sim; units=units === :physical ? :comoving : units, unitful)
@@ -912,5 +971,6 @@ function boxlengths(s::AbstractSnapshot; units::Symbol=:physical, unitful::Bool=
 end
 
 particle_properties(s::AbstractSnapshot) = particle_properties(get_config(get_simulation(s)))
+particle_types(s::AbstractSnapshot) = particle_types(get_config(get_simulation(s)))
 halo_properties(s::AbstractSnapshot) = halo_properties(get_config(get_simulation(s)))
 subhalo_properties(s::AbstractSnapshot) = subhalo_properties(get_config(get_simulation(s)))

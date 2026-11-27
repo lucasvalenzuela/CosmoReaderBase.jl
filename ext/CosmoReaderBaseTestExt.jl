@@ -94,6 +94,7 @@ function _test_snapshot(sim::AbstractCosmoSimulation, snapshot::AbstractSnapshot
             firstsnap, lastsnap = get_first_snapshot(sim), get_last_snapshot(sim)
             @test first(snapshots(sim)) == firstsnap
             @test first(snapshots(sim; rev=true)) == lastsnap
+            @test nsnapshots(sim) == length(collect(snapshots(sim)))
             # the snapshots are in chronological order
             times = [simulation_time(s) for s in snapshots(sim)]
             @test issorted(times)
