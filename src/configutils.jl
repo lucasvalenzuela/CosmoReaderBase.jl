@@ -365,6 +365,9 @@ _to_sim_unit(::Union{Quantity,AbstractArray{<:Quantity}}, u, ::Symbol) = u
 _to_sim_unit(::Union{Quantity,AbstractArray{<:Quantity}}, ::Nothing, prop::Symbol) =
     throw(ArgumentError("the property :$prop has no unit, so its values cannot be unitful"))
 
+# default of the keyword argument `propexp` of the conversion functions, which only read it
+const DEFAULT_PROPEXP = Dict{Symbol,Float64}(:pos => 1, :vel => 1)
+
 for (excl, sim_return) in zip(["", "!"], [:(copy(a)), :a])
     quote
         function $(Symbol("convert_sim_to", excl))(
@@ -374,7 +377,7 @@ for (excl, sim_return) in zip(["", "!"], [:(copy(a)), :a])
             params::AbstractSnapParams;
             units::Symbol=:physical,
             unitful::Bool=false,
-            propexp=Dict{Symbol,Float64}(:pos => 1, :vel => 1),
+            propexp=DEFAULT_PROPEXP,
         )
             assert_unit_type(units)
             _assert_not_unitful(a)
@@ -407,7 +410,7 @@ for (excl, sim_return) in zip(["", "!"], [:(copy(a)), :a])
             simunits::AbstractDict,
             params::AbstractSnapParams;
             units::Symbol=:physical,
-            propexp=Dict{Symbol,Float64}(:pos => 1, :vel => 1),
+            propexp=DEFAULT_PROPEXP,
         )
             assert_unit_type(units)
             if units === :sim
