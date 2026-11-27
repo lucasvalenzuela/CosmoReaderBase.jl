@@ -775,6 +775,19 @@ end
         center = [2.0, 100.0, 100.0]
         x = [-2.0, -40.0, 4.0, 100.0, 6.0, 100.0]
 
+        # the selection by distances to the closest periodic images equals the selection after wrapping
+        pos = reduce(hcat, [[x, y, z] for x in 0.5:10:200, y in 0.5:10:200, z in 0.5:10:200])
+        for (T, unit) in ((Float64, 1), (Float32, 1), (Float64, u"kpc"))
+            p = T.(pos) .* unit
+            for c in ([2.0, 100.0, 100.0], [195.0, 3.0, 50.0])
+                period = fill(200.0, 3) .* unit
+                wrapped = CosmoParticles.translate_periodic(Particles(:dm, :pos => p), c .* unit, period).pos
+                expected = CosmoParticles.mask_in(wrapped, CosmoHypersphere(c .* unit, 30.0 * unit))
+                @test CRB._periodic_mask_in(p, c .* unit, 30.0 * unit, period) == expected
+                @test any(expected) && !all(expected)
+            end
+        end
+
         @test translate_periodic(pc, center).dm.pos_x == x
         @test translate_periodic_to_center(pc, center).dm.pos_x == x .- 2
         @test translate_periodic!(read_particles(s), center).dm.pos_x == x

@@ -150,17 +150,6 @@ _assert_shift_has_positions(typeprops, posprop::Symbol, shift_to_center::Bool) =
     !any(((_, props),) -> posprop in props, typeprops) &&
     _throw_shift_without_positions(posprop)
 
-# Collection with the particle types of `pc` that `typeprops` requests, sharing their particles.
-_requested_subset(pc::AbstractParticleCollection, ::Nothing) = pc
-function _requested_subset(pc::AbstractParticleCollection, typeprops)
-    subset = copy(pc)
-    requested = Set(type for (type, _) in typeprops)
-    for type in collect(keys(subset))
-        type in requested || delete!(CosmoParticles.get_particles(subset), type)
-    end
-    return subset
-end
-
 # Deletes `prop` from the particle types of `pc` for which `typeprops` does not request it.
 function _delete_unrequested_prop!(pc::AbstractParticleCollection, typeprops, prop::Symbol)
     for (type, props) in typeprops
@@ -612,9 +601,13 @@ function _assert_has_prop(pc::AbstractParticleCollection, typeprops, prop::Symbo
 end
 
 # Returns the mask of the particles `p` within `sphere` that have one of the sorted `ids`, or all particles within
-# `sphere` if `ids` is `nothing`.
-function _halo_mask(p::AbstractParticles, sphere, posprop::Symbol, ids, idprop::Symbol)
-    mask = CosmoParticles.mask_in(p[posprop], sphere)
+# `sphere` if `ids` is `nothing`. With the box lengths `period`, the distances to the center of `sphere` are those to
+# the closest periodic images of the particles, as after `translate_periodic`.
+function _halo_mask(p::AbstractParticles, sphere, posprop::Symbol, ids, idprop::Symbol, period=nothing)
+    pos = p[posprop]
+    mask =
+        isnothing(period) ? CosmoParticles.mask_in(pos, sphere) :
+        _periodic_mask_in(pos, sphere.center, sphere.radius, period)
     isnothing(ids) && return mask
     return _mask_ids!(mask, p[idprop], ids)
 end
@@ -623,6 +616,33 @@ end
 function _mask_ids!(mask::BitVector, pids::AbstractVector, ids::AbstractVector)
     for i in findall(mask)
         mask[i] = insorted(pids[firstindex(pids) + i - 1], ids)
+    end
+    return mask
+end
+
+function _periodic_mask_in(pos::AbstractMatrix{<:Number}, center, radius::Number, period)
+    size(pos, 1) == length(center) || throw(
+        DimensionMismatch(
+            "the sphere is $(length(center))-dimensional, but the positions have $(size(pos, 1)) rows",
+        ),
+    )
+    T = eltype(pos)
+    mask = BitVector(undef, size(pos, 2))
+    return _periodic_mask_in!(mask, pos, Tuple(convert.(T, center)), Tuple(convert.(T, period)), radius^2)
+end
+
+# The coordinates are wrapped without branches, which would be mispredicted for particles in no spatial order.
+function _periodic_mask_in!(mask::BitVector, pos::AbstractMatrix, c::NTuple{N}, L::NTuple{N}, r²) where {N}
+    Lhalf = L ./ 2
+    j₀ = firstindex(pos, 1)
+    for (k, i) in enumerate(axes(pos, 2))
+        s = zero(eltype(pos))^2
+        for n in 1:N
+            Δ = pos[j₀ + n - 1, i] - c[n]
+            Δ = ifelse(Δ > Lhalf[n], Δ - L[n], ifelse(-Δ > Lhalf[n], Δ + L[n], Δ))
+            s += Δ^2
+        end
+        mask[k] = s ≤ r²
     end
     return mask
 end
@@ -752,14 +772,19 @@ function read_particles!(
 
     _assert_frame_posprop(pc, posprop)
     centerpos, wrapcenter, wrap = _halo_in_frame(halo, pc, u, r)
-    # the sphere reaches across the border of the region that `pc` is wrapped to; only the positions of the requested
-    # particle types are wrapped
-    wrap && (pc = translate_periodic(_requested_subset(pc, typeprops), centerpos, posprop; u...))
+    # if the sphere reaches across the border of the region that `pc` is wrapped to, the particles are selected by
+    # their distances to the closest periodic images, and only the positions of the selected particles are wrapped
+    period = wrap ? boxlengths(get_snapshot(halo); u...) : nothing
 
     # the positions and IDs select the particles, and only the requested properties are copied
     sphere = CosmoHypersphere(centerpos, r)
     ids = readall ? nothing : sort!(read_particle_ids(halo); alg=sortalg)
-    pc_halo = filter(p -> _halo_mask(p, sphere, posprop, ids, idprop), pc; affect=typeprops)
+    pc_halo = filter(p -> _halo_mask(p, sphere, posprop, ids, idprop, period), pc; affect=typeprops)
+    if wrap
+        for p in values(pc_halo)
+            haskey(p, posprop) && translate_periodic!(p, centerpos, period, posprop)
+        end
+    end
 
     _copy_particles!(halo, pc_halo, u, _origin(pc), posprop, idprop; wrapcenter)
     if shift_to_center
