@@ -817,11 +817,14 @@ end
                 haloids = [findall(insphere)[1:7:35]; findall(!, insphere)[1:3]; 10n]
                 expected = insphere .& in.(1:n, (Set(haloids),))
                 @test count(expected) == 5
-                @test CRB._halo_mask(p, sphere, :pos, haloids, :id, period, sortalg) == expected
+                for sorted_ids in (false, true)
+                    @test CRB._halo_mask(p, sphere, :pos, haloids, :id, period, sortalg, sorted_ids) ==
+                          expected
+                end
                 # the same particles with unsorted IDs are selected by testing all positions first
                 perm = reverse(1:n)
                 q = Particles(:dm, :pos => p.pos[:, perm], :id => p.id[perm])
-                @test CRB._halo_mask(q, sphere, :pos, haloids, :id, period, sortalg) == expected[perm]
+                @test CRB._halo_mask(q, sphere, :pos, haloids, :id, period, sortalg, false) == expected[perm]
             end
         end
 
@@ -1223,6 +1226,18 @@ end
             @test_throws msg read_particles!(Halo(s, 2), pcall, tp)
             @test_throws msg read_particles!(Halo(s, 2), pcall, tp, :rvir)
             @test_throws msg read_particles!(Halo(s, 2), pcall, tp, CosmoSphere(3.0))
+        end
+
+        @testset "Sorted particle IDs" begin
+            # the IDs of each particle type are sorted, which the readers declare with sorted_ids=true
+            pcsorted = filter(p -> sortperm(p.id), pc)
+            for H in (Halo, Subhalo),
+                args in ((), (nothing, :rvir), (nothing, 3.0), (nothing, CosmoSphere(3.0)))
+
+                (H === Subhalo && args == (nothing, :rvir)) && continue
+                @test read_particles!(H(s, 1), pcsorted, args...; sorted_ids=true) ==
+                      read_particles!(H(s, 1), pcsorted, args...)
+            end
         end
 
         @testset "Sorting algorithm" begin

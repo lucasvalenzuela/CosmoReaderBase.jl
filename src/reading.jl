@@ -379,6 +379,10 @@ the particles of `halo` are still selected correctly from the translated `pc`.
   otherwise the sphere given by `minradius` (times `rscale`) or `sphere`.
 - `sortalg=Base.Sort.DEFAULT_UNSTABLE`: algorithm used where the particle IDs of the halo are sorted, passed as
   `alg` to [`sort!`](@extref Base.sort!) or [`sort`](@extref Base.sort).
+- `sorted_ids::Bool=false`: `true` declares that the IDs of each particle type of `pc` are sorted in ascending order
+  without repeated values. The particles of the halo are then searched in the IDs instead of checking all of them,
+  which is much faster for halos with few particles compared with `pc`. The declaration is not checked, and with
+  unsorted IDs, the selected particles are wrong.
 
 Each method accepts the following keyword arguments:
 
@@ -387,9 +391,9 @@ Each method accepts the following keyword arguments:
 | `(halo, typeprops)`                  | `units`, `unitful`, `shift_to_center`, `posprop`, reader keywords                       |
 | `(halo, typeprops, minradius)`       | `units`, `unitful`, `shift_to_center`, `posprop`, `rscale`, `readall`, `sortalg`, reader keywords |
 | `(halo, typeprops, sphere)`          | `units`, `unitful`, `shift_to_center`, `posprop`, `readall`, `sortalg`, reader keywords |
-| `(halo, pc[, typeprops])`            | `units`, `unitful`, `shift_to_center`, `posprop`, `idprop`, `sortalg`                   |
-| `(halo, pc[, typeprops], minradius)` | `units`, `unitful`, `shift_to_center`, `posprop`, `idprop`, `rscale`, `readall`, `sortalg` |
-| `(halo, pc, typeprops, sphere)`      | `units`, `unitful`, `shift_to_center`, `posprop`, `idprop`, `readall`, `sortalg`        |
+| `(halo, pc[, typeprops])`            | `units`, `unitful`, `shift_to_center`, `posprop`, `idprop`, `sortalg`, `sorted_ids`     |
+| `(halo, pc[, typeprops], minradius)` | `units`, `unitful`, `shift_to_center`, `posprop`, `idprop`, `rscale`, `readall`, `sortalg`, `sorted_ids` |
+| `(halo, pc, typeprops, sphere)`      | `units`, `unitful`, `shift_to_center`, `posprop`, `idprop`, `readall`, `sortalg`, `sorted_ids` |
 
 The reader keywords, such as `verbose` (see [`read_particles(::AbstractSnapshot)`](@ref)), are passed on to the
 reader's method for reading the particles from the snapshot: to
@@ -603,7 +607,16 @@ end
 # Returns the mask of the particles `p` within `sphere` that have one of the `ids`, or all particles within `sphere` if
 # `ids` is `nothing`. With the box lengths `period`, the distances to the center of `sphere` are those to the closest
 # periodic images of the particles, as after `translate_periodic`.
-function _halo_mask(p::AbstractParticles, sphere, posprop::Symbol, ids, idprop::Symbol, period, sortalg)
+function _halo_mask(
+    p::AbstractParticles,
+    sphere,
+    posprop::Symbol,
+    ids,
+    idprop::Symbol,
+    period,
+    sortalg,
+    sorted_ids,
+)
     pos = p[posprop]
     if !isnothing(ids)
         pids = p[idprop]
@@ -611,7 +624,7 @@ function _halo_mask(p::AbstractParticles, sphere, posprop::Symbol, ids, idprop::
         # only the particles found are tested for the sphere. Otherwise, the positions of all particles are tested
         # first, which is faster than stepping through all particle IDs. Checking unsorted IDs stops at the first
         # decrease.
-        if 50 * length(ids) ≤ length(pids) && firstindex(pids) == 1 && issorted(pids; lt=(≤))
+        if 50 * length(ids) ≤ length(pids) && firstindex(pids) == 1 && (sorted_ids || issorted(pids; lt=(≤)))
             found = CosmoParticles.findall_in_sorted(pids, issorted(ids) ? ids : sort(ids; alg=sortalg))
             return _mask_in_sphere(pos, found, length(pids), sphere, period)
         end
@@ -779,6 +792,7 @@ function read_particles!(
     posprop::Symbol=_collection_posprop(pc, get_snapshot(halo)),
     idprop::Symbol=_collection_idprop(pc, get_snapshot(halo)),
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
+    sorted_ids::Bool=false,
 )
     _assert_unique_types(typeprops)
     _assert_same_snapshot(halo, pc)
@@ -790,7 +804,9 @@ function read_particles!(
     haspos && _assert_frame_posprop(pc, posprop)
     u = _resolve_units(pc, units, unitful)
     ids = sort!(read_particle_ids(halo); alg=sortalg)
-    pc_halo = filter(pc; ids, idprop, affect=typeprops)
+    pc_halo =
+        sorted_ids ? filter(p -> CosmoParticles.findall_in_sorted(p[idprop], ids), pc; affect=typeprops) :
+        filter(pc; ids, idprop, affect=typeprops)
     _copy_particles!(halo, pc_halo, u, _origin(pc), posprop, idprop)
 
     if haspos
@@ -819,6 +835,7 @@ function read_particles!(
     idprop::Symbol=_collection_idprop(pc, get_snapshot(halo)),
     readall::Bool=false,
     sortalg=Base.Sort.DEFAULT_UNSTABLE,
+    sorted_ids::Bool=false,
 )
     _assert_unique_types(typeprops)
     _assert_same_snapshot(halo, pc)
@@ -840,7 +857,11 @@ function read_particles!(
     # the positions and IDs select the particles, and only the requested properties are copied
     sphere = CosmoHypersphere(centerpos, r)
     ids = readall ? nothing : read_particle_ids(halo)
-    pc_halo = filter(p -> _halo_mask(p, sphere, posprop, ids, idprop, period, sortalg), pc; affect=typeprops)
+    pc_halo = filter(
+        p -> _halo_mask(p, sphere, posprop, ids, idprop, period, sortalg, sorted_ids),
+        pc;
+        affect=typeprops,
+    )
     if wrap
         for p in values(pc_halo)
             haskey(p, posprop) && translate_periodic!(p, centerpos, period, posprop)
