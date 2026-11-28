@@ -165,3 +165,32 @@ end
 ```@docs
 CosmoReaderBase.test_interface
 ```
+
+## Updating a reader from version 0.2
+
+A reader written for version 0.2 of CosmoReaderBase needs the following changes for version 0.3. The other methods
+are described in the tables above.
+
+- Implement [`get_parent_subhalo`](@ref), returning `nothing` for formats without parent subhalos. It no longer has
+  a default method.
+- Implement [`particle_types(config)`](@ref particle_types) for [`CosmoSimulation`](@ref)s, like
+  [`particle_properties`](@ref).
+- Implement [`has_prop(halo, prop)`](@ref has_prop(::AbstractHalo, ::Symbol)) for `Halo`s and `Subhalo`s.
+- Implement [`get_tree(sim)`](@ref get_tree(::AbstractCosmoSimulation)) for simulations with a merger tree; it has
+  no default method that returns `nothing`. Simulations without a merger tree keep the default `has_tree(sim) = false`.
+- Record the units of the particle collections returned by the methods for particles with
+  [`record_units!`](@ref CosmoReaderBase.record_units!).
+- Return exactly the requested particle types. Further properties may be returned and are kept.
+- Return the halos and subhalos read by their IDs in the order of the IDs, holding the ID property.
+- Return a new array from [`read_particle_ids`](@ref) on each call.
+- Accept `units` and `unitful` as keyword arguments without defaults in
+  [`convert_halo_prop`](@ref) and [`convert_halonode_prop`](@ref).
+- Index a [`PropertyConfig`](@ref CosmoReaderBase.ConfigManager.PropertyConfig) only with `Symbol` identifiers. For the
+  names in the simulation output, use [`hasname`](@ref CosmoReaderBase.ConfigManager.hasname) and
+  [`propertyidentifier`](@ref CosmoReaderBase.ConfigManager.propertyidentifier).
+- Implement [`position_property`](@ref CosmoReaderBase.position_property),
+  [`id_property`](@ref CosmoReaderBase.id_property), [`velocity_property`](@ref CosmoReaderBase.velocity_property), and
+  [`property_identifiers`](@ref CosmoReaderBase.property_identifiers) if the positions, IDs, or velocities are not
+  called `:pos`, `:id`, and `:vel`, or have several identifiers.
+- Run [`test_interface`](@ref CosmoReaderBase.test_interface) in the test suite of the reader, which checks most of
+  these points.
