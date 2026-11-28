@@ -29,6 +29,7 @@ The keyword argument `defect` of `mocksim` breaks one part of the implementation
 - `:node_props`: `convert_halonode_prop` throws an error.
 - `:velocity_property`: `velocity_property` returns a property that the particle data does not hold.
 - `:extratype`: `read_particles` with IDs and `read_particles_in_cuboid` also return the particle type `:extra`.
+- `:property_tables`: `particle_types` and `particle_properties` lack the dark matter and its mass.
 """
 module MockSims
 
@@ -191,13 +192,13 @@ function propertyconfig(names)
     end
     return c
 end
-CRB.particle_types(::MockConfig) = sort!(collect(keys(PARTICLES)))
+CRB.particle_types(c::MockConfig) = c.defect === :property_tables ? [:gas] : sort!(collect(keys(PARTICLES)))
 CRB.particle_properties(c::MockConfig) = ConfigManager.properties(
     propertyconfig([
         "id" => (c.idprop, :ParticleIDs),
         "pos" => (c.posprop, :Coordinates),
         "vel" => (c.velprop, :Velocities),
-        "mass" => (:mass,),
+        (c.defect === :property_tables ? () : ("mass" => (:mass,),))...,
     ]),
     ["id", "pos", "mass"],
 )

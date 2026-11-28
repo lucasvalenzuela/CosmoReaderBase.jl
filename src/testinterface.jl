@@ -16,6 +16,9 @@ subhalo, which then has to be in the merger tree, and the properties `nodeprops`
 Merger tree nodes can name their properties differently from the subhalos and hold further ones. Reading particles in a cuboid is tested with each identifier of
 the position property (see [`property_identifiers`](@ref CosmoReaderBase.property_identifiers)).
 
+For a [`CosmoSimulation`](@ref), [`particle_types`](@ref) and [`particle_properties`](@ref) have to include the
+particle types and properties of `typeprops`; for other simulations, this part is recorded as skipped.
+
 Besides the types and the presence of the returned values, including that particles are returned for exactly the
 requested particle types, the tests check values that depend on a correct implementation: particle positions,
 velocities, and halo and subhalo positions in the requested units (physical, comoving, unitful), with unitless IDs,

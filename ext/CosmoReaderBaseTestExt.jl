@@ -35,10 +35,13 @@ function CosmoReaderBase.test_interface(
         snapshot = get_snapshot(sim, snapid)
         _test_simulation(sim, snapshot)
         _test_snapshot(sim, snapshot)
-        _test_particles(
-            snapshot,
-            _add_prop(_add_prop(typeprops, id_property(snapshot)), position_property(snapshot)),
-        )
+        typeprops_idpos = _add_prop(_add_prop(typeprops, id_property(snapshot)), position_property(snapshot))
+        if sim isa CosmoSimulation
+            _test_property_tables(snapshot, typeprops_idpos)
+        else
+            _skip("Particle types and properties", "the simulation is not a CosmoSimulation")
+        end
+        _test_particles(snapshot, typeprops_idpos)
         if isnothing(haloid)
             _skip("Halo", "no haloid given")
         else
@@ -118,6 +121,21 @@ function _test_snapshot(sim::AbstractCosmoSimulation, snapshot::AbstractSnapshot
             end
             @test get_nearest_snapshot(sim; time=simulation_time(snapshot)) == snapshot
         end
+    end
+end
+
+# `particle_types` and `particle_properties` of the configuration include the requested particle types and properties.
+function _test_property_tables(snapshot::AbstractSnapshot, typeprops::AbstractVector)
+    @testset "Particle types and properties" begin
+        types = particle_types(snapshot)
+        @test types isa AbstractVector{Symbol}
+        @test all(type in types for (type, _) in typeprops)
+
+        table = particle_properties(snapshot)
+        columns = (:prop, :unit, :identifiers, :rownames, :available)
+        @test all(row -> issubset(columns, propertynames(row)), table)
+        identifiers = Set(identifier for row in table for identifier in row.identifiers)
+        @test all(prop in identifiers for (_, props) in typeprops for prop in props)
     end
 end
 

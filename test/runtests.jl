@@ -2054,6 +2054,7 @@ end
                 ["Merger tree/Properties/property :SubhaloMass", "Merger tree/Properties/property :pos"],
             :velocity_property => ["Particles/Particles by ID in other units", "Particles/Velocity property"],
             :halo_order => ["Halo/read_halos", "Subhalo/read_subhalos"],
+            :property_tables => ["Particle types and properties"],
             :extratype => [
                 "Particles/Particles by ID",
                 "Particles/Particles in a cuboid",
