@@ -655,7 +655,7 @@ function _periodic_mask_in(pos::AbstractMatrix{<:Number}, center, radius::Number
             "the sphere is $(length(center))-dimensional, but the positions have $(size(pos, 1)) rows",
         ),
     )
-    T = eltype(pos)
+    T = nonmissingtype(eltype(pos))
     mask = BitVector(undef, size(pos, 2))
     r² = _in_postype(T, radius)^2
     return _periodic_mask_in!(mask, pos, Tuple(convert.(T, center)), Tuple(convert.(T, period)), r²)
@@ -665,7 +665,7 @@ function _periodic_mask_in!(mask::BitVector, pos::AbstractMatrix, c::NTuple{N}, 
     Lhalf = L ./ 2
     j₀ = firstindex(pos, 1)
     for (k, i) in enumerate(axes(pos, 2))
-        s = zero(eltype(pos))^2
+        s = zero(nonmissingtype(eltype(pos)))^2
         for n in 1:N
             s += _wrap_periodic(pos[j₀ + n - 1, i] - c[n], L[n], Lhalf[n])^2
         end
@@ -693,7 +693,7 @@ function _mask_in_sphere(
             "the sphere is $(length(sphere.center))-dimensional, but the positions have $(size(pos, 1)) rows",
         ),
     )
-    T = eltype(pos)
+    T = nonmissingtype(eltype(pos))
     c, L =
         isnothing(period) ? (Tuple(_in_postype(T, sphere.center)), nothing) :
         (Tuple(convert.(T, sphere.center)), Tuple(convert.(T, period)))
@@ -711,7 +711,7 @@ function _mask_in_sphere!(mask::BitVector, pos::AbstractMatrix, inds, c::NTuple{
     j₀ = firstindex(pos, 1)
     i₀ = firstindex(pos, 2) - 1
     for k in inds
-        s = zero(eltype(pos))^2
+        s = zero(nonmissingtype(eltype(pos)))^2
         for n in 1:N
             Δ = pos[j₀ + n - 1, i₀ + k] - c[n]
             s += (isnothing(L) ? Δ : _wrap_periodic(Δ, L[n], Lhalf[n]))^2
