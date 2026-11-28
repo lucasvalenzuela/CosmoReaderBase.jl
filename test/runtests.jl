@@ -825,6 +825,10 @@ end
             end
         end
 
+        # positions of integers are compared with the sphere as it is
+        @test CRB._mask_in_sphere([1 2; 0 0; 0 0], [1, 2], 2, CosmoSphere([0.5, 0.0, 0.0], 0.5), nothing) ==
+              [true, false]
+
         # the IDs of the particles in the mask are looked up in sorted or unsorted IDs of particles and halos
         mask = BitVector(isodd.(1:20))
         for pids in (collect(11:30), reverse(11:30)), ids in ([30, 13, 14, 25, 99], [13, 14, 25, 30, 99])

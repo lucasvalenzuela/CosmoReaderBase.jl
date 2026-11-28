@@ -644,7 +644,8 @@ function _periodic_mask_in(pos::AbstractMatrix{<:Number}, center, radius::Number
     )
     T = eltype(pos)
     mask = BitVector(undef, size(pos, 2))
-    return _periodic_mask_in!(mask, pos, Tuple(convert.(T, center)), Tuple(convert.(T, period)), radius^2)
+    r² = _in_postype(T, radius)^2
+    return _periodic_mask_in!(mask, pos, Tuple(convert.(T, center)), Tuple(convert.(T, period)), r²)
 end
 
 function _periodic_mask_in!(mask::BitVector, pos::AbstractMatrix, c::NTuple{N}, L::NTuple{N}, r²) where {N}
@@ -681,10 +682,16 @@ function _mask_in_sphere(
     )
     T = eltype(pos)
     c, L =
-        isnothing(period) ? (Tuple(sphere.center), nothing) :
+        isnothing(period) ? (Tuple(_in_postype(T, sphere.center)), nothing) :
         (Tuple(convert.(T, sphere.center)), Tuple(convert.(T, period)))
-    return _mask_in_sphere!(falses(n), pos, inds, c, L, sphere.radius^2)
+    return _mask_in_sphere!(falses(n), pos, inds, c, L, _in_postype(T, sphere.radius)^2)
 end
+
+# Returns `x` in the number type `T` of positions if it is a floating-point type, as `CosmoParticles.mask_in` compares
+# positions with the values of a geometry. The center and the period of periodic boxes are always converted, as by
+# `translate_periodic`.
+_in_postype(::Type{T}, x) where {T} = _is_float_type(T) ? convert.(T, x) : x
+_is_float_type(T::Type) = isconcretetype(T) && T <: Number && typeof(float(oneunit(T))) === T
 
 function _mask_in_sphere!(mask::BitVector, pos::AbstractMatrix, inds, c::NTuple{N}, L, r²) where {N}
     Lhalf = isnothing(L) ? nothing : L ./ 2
