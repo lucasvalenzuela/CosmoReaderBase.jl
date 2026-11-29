@@ -9,7 +9,6 @@ CurrentModule = CosmoReaderBase
 ```@docs
 read_particles
 read_particles!
-read_particles_in_cuboid
 read_particle_ids
 ```
 
@@ -17,22 +16,22 @@ read_particle_ids
 
 ```@docs
 read_prop(::AbstractHalo, ::Symbol)
+has_prop(::AbstractHalo, ::Symbol)
 read_halos
 read_subhalos
 ```
 
-## Developer's API
+## Developer documentation
 
-At least the following functions have to be implemented for implementations of `AbstractCosmoSimulation`.
-Further predefined methods can also be implemented to improve performance.
-
-- `read_particles(snapshot::AbstractSnapshot)`
-- `read_particles(snapshot::AbstractSnapshot, type::Symbol)`
-- `read_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector{<:Union{Tuple,Pair}})`
-- `read_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector{<:Union{Tuple,Pair}}, ids::AbstractVector)`
-- `read_particles_in_cuboid(snapshot::AbstractSnapshot, typeprops::AbstractVector{<:Union{Tuple,Pair}}, lowerleft::AbstractArray, upperright::AbstractArray)`
+The methods that readers implement are listed in [Implementing a Reader](@ref). Further predefined methods can also
+be implemented to improve performance.
 
 ```@docs
+CosmoReaderBase.read_particles_in_cuboid
+CosmoReaderBase.position_property
+CosmoReaderBase.id_property
+CosmoReaderBase.velocity_property
+CosmoReaderBase.property_identifiers
 read_prop_simunits(::AbstractHalo, ::Symbol)
 convert_halo_prop
 convert_particle_prop!

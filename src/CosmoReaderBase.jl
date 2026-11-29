@@ -1,18 +1,27 @@
 module CosmoReaderBase
 
 import Cosmology
-import Cosmology: cosmology, lookback_time
+import Cosmology: cosmology, lookback_time, scale_factor
 using CosmoParticles
+using OrderedCollections: OrderedDict
 using Unitful
 
 include("cosmosims.jl")
 include("particlecollections.jl")
 include("halos.jl")
 include("reading.jl")
-include("readingsubfind.jl")
+include("readinghalos.jl")
 include("trees.jl")
 include("configutils.jl")
 include("config_manager.jl")
+include("testinterface.jl")
+
+function __init__()
+    Base.Experimental.register_error_hint(MethodError) do io, exc, _, _
+        exc.f === test_interface &&
+            print(io, "\ntest_interface is defined when Test is loaded, e.g., with `using Test`.")
+    end
+end
 
 export
     # Abstract simulation
@@ -23,14 +32,17 @@ export
     get_first_snapshot,
     get_last_snapshot,
     snapshots,
+    nsnapshots,
     cosmology,
     lookback_time,
+    scale_factor,
     simulation_time,
     isperiodic,
     is_cosmological,
     boxcorners,
     boxlengths,
     particle_properties,
+    particle_types,
     halo_properties,
     subhalo_properties,
 
@@ -85,7 +97,47 @@ export
     descendants,
     descendants_and_self,
     direct_progenitors,
-    progenitor_siblings
+    progenitor_siblings,
+    main_branch
 
+# interface for packages that implement simulation types
+public AbstractCosmoReaderConfig,
+    AbstractCosmoSimulation,
+    AbstractHalo,
+    AbstractHalos,
+    AbstractMergerTree,
+    AbstractMergerTreeNode,
+    ConfigManager,
+    get_config,
+    get_dir,
+    id_property,
+    position_property,
+    velocity_property,
+    property_identifiers,
+    get_name,
+    get_id,
+    simulation_time_isolated,
+    read_particles_in_cuboid,
+    record_units!,
+    get_units,
+    read_prop_simunits,
+    convert_halo_prop,
+    convert_halonode_prop,
+    convert_particle_prop!,
+
+    # unit conversion
+    AbstractSnapParams,
+    SnapParams,
+    convert_sim_to,
+    convert_sim_to!,
+    convert_to_sim,
+    convert_to_sim!,
+    convert_by_factor,
+    convert_by_factor!,
+    assert_unit_type,
+    assert_pos_of_unit_type,
+
+    # testing readers
+    test_interface
 
 end

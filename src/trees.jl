@@ -3,10 +3,9 @@
 
 Abstract type representing the merger tree of a simulation `S<:AbstractCosmoSimulation`.
 
-Subtypes have to implement the following methods:
-- [`get_simulation(::AbstractMergerTree)`](@ref): if `simulation` is not a field
+This type is not exported; it is accessible as `CosmoReaderBase.AbstractMergerTree`.
 
-This is not exported.
+The methods that subtypes implement are listed in [Implementing a Reader](@ref).
 """
 abstract type AbstractMergerTree{S} end
 
@@ -17,32 +16,9 @@ Base.broadcastable(tree::AbstractMergerTree) = Ref(tree)
 
 Abstract type representing a halo in the merger tree of a simulation.
 
-Subtypes have to implement the following methods:
-- [`has_prop(::AbstractMergerTreeNode)`](@ref)
-- [`read_prop_simunits(::AbstractMergerTreeNode, ::Symbol)`](@ref): not exported
-- [`convert_halonode_prop`](@ref): not exported
-- [`get_halo(::AbstractMergerTreeNode)`](@ref)
-- [`get_subhalo(::AbstractMergerTreeNode)`](@ref)
-- [`get_tree_node(::AbstractMergerTree, ::Subhalo)`](@ref)
-- [`get_tree_node(::AbstractMergerTree, ::Halo)`](@ref): if the tree represents `Halo`s
-- [`first_progenitor`](@ref)
-- [`first_progenitor_at`](@ref): optional for performance
-- [`descendant`](@ref)
-- [`next_progenitor_sibling`](@ref)
-- [`prev_progenitor_sibling`](@ref): optional for performance
-- [`first_progenitor_sibling`](@ref): optional for performance
-- [`first_progenitors`](@ref): optional for performance
-- [`first_progenitors_and_self`](@ref): optional for performance
-- [`descendants`](@ref): optional for performance
-- [`descendant_at`](@ref): optional for performance
-- [`descendants_and_self`](@ref): optional for performance
-- [`direct_progenitors`](@ref): optional for performance
-- [`progenitor_siblings`](@ref): optional for performance
-- [`get_tree(::AbstractMergerTreeNode)`](@ref): if `tree` is not a field
-- [`get_snapshot(::AbstractMergerTreeNode)`](@ref): if `snapshot` is not a field
-- `Base.:(==)`: for some of the default traversal methods to work
+This type is not exported; it is accessible as `CosmoReaderBase.AbstractMergerTreeNode`.
 
-This is not exported.
+The methods that subtypes implement are listed in [Implementing a Reader](@ref).
 """
 abstract type AbstractMergerTreeNode end
 
@@ -54,6 +30,17 @@ Base.broadcastable(node::AbstractMergerTreeNode) = Ref(node)
 Returns the merger tree of the simulation the halo belongs to.
 
 See [`get_tree(::AbstractCosmoSimulation)`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> halo = Halo(get_snapshot(sim, 2), 1);
+
+julia> get_tree(halo) == get_tree(sim)
+true
+```
 """
 get_tree(h::AbstractHalo; kwargs...) = get_tree(h |> get_snapshot |> get_simulation; kwargs...)
 
@@ -63,6 +50,17 @@ get_tree(h::AbstractHalo; kwargs...) = get_tree(h |> get_snapshot |> get_simulat
 Returns the merger tree of the merger tree halo node.
 
 By default returns `halonode.tree`.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> node = get_tree_node(Subhalo(get_snapshot(sim, 2), 1));
+
+julia> get_tree(node) == get_tree(sim)
+true
+```
 """
 get_tree(h::AbstractMergerTreeNode) = h.tree
 
@@ -72,15 +70,39 @@ get_tree(h::AbstractMergerTreeNode) = h.tree
 Returns the simulation to which the merger tree belongs.
 
 By default returns `tree.simulation`.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> tree = get_tree(sim);
+
+julia> get_simulation(tree) == sim
+true
+```
 """
 get_simulation(tree::AbstractMergerTree) = tree.simulation
 
 """
-    get_snapshot(halnode::AbstractMergerTreeNode)
+    get_snapshot(halonode::AbstractMergerTreeNode)
 
 Returns the snapshot of the merger tree halo node.
 
 By default returns `halonode.snapshot`.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> snapshot = get_snapshot(sim, 2);
+
+julia> node = get_tree_node(Subhalo(snapshot, 1));
+
+julia> get_snapshot(node) == snapshot
+true
+```
 """
 get_snapshot(h::AbstractMergerTreeNode) = h.snapshot
 
@@ -90,8 +112,19 @@ get_snapshot(h::AbstractMergerTreeNode) = h.snapshot
 Returns `true` if the halo node has the passed property.
 
 Also see [`read_prop`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> node = get_tree_node(Subhalo(get_snapshot(sim, 2), 1));
+
+julia> has_prop(node, :msub), has_prop(node, :rvir)
+(true, false)
+```
 """
-function has_prop(::AbstractMergerTreeNode, prop) end
+has_prop(::AbstractMergerTreeNode, prop)
 
 """
     read_prop(halonode::AbstractMergerTreeNode, prop; units=:physical, unitful=false)
@@ -103,34 +136,78 @@ Returns the property of the halo node.
   units, respectively
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> snapshot = get_snapshot(sim, 2);
+
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 1.0)
+
+julia> node = get_tree_node(Subhalo(snapshot, 1));
+
+julia> read_prop(node, :msub)
+4.0
+
+julia> read_prop(node, :msub; unitful=true)
+4.0 M⊙
+```
 """
-function read_prop(halonode::AbstractMergerTreeNode, prop; kwargs...)
+function read_prop(halonode::AbstractMergerTreeNode, prop; units::Symbol=:physical, unitful::Bool=false)
     val = read_prop_simunits(halonode, prop)
-    return convert_halonode_prop(val, prop, halonode; kwargs...)
+    return convert_halonode_prop(val, prop, halonode; units, unitful)
 end
 
 """
-    read_prop_simunits(halonode::AbstractMergerTreeNode, prop::Symbol)
+    CosmoReaderBase.read_prop_simunits(halonode::AbstractMergerTreeNode, prop::Symbol)
 
 Returns the halo property in simulation units.
 
 Contrary to [`read_prop`](@ref), this function always reads in the value from the simulation.
 
-This is not exported.
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> node = get_tree_node(Subhalo(get_snapshot(sim, 2), 1));
+
+julia> CosmoReaderBase.read_prop_simunits(node, :msub)
+2.0
+```
 """
-function read_prop_simunits(::AbstractMergerTreeNode, ::Symbol) end
+read_prop_simunits(::AbstractMergerTreeNode, ::Symbol)
+
+function convert_halonode_prop end
 
 """
-    convert_halonode_prop(val, prop::Symbol, halonode::AbstractMergerTreeNode; units::Symbol, unitful::Bool)
+    CosmoReaderBase.convert_halonode_prop(val, prop::Symbol, halonode::AbstractMergerTreeNode; units::Symbol, unitful::Bool)
 
 Returns the halo node's property or properties converted from simulation units to the specified units.
 
 For the allowed values of `units` and `unitful`, see [`read_prop`](@ref).
 The passed value can be a scalar value (`Number`) or an array of values (`AbstractArray`).
 
-This is not exported.
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> snapshot = get_snapshot(sim, 2);
+
+julia> cosmology(snapshot).h, redshift(snapshot)
+(0.5, 1.0)
+
+julia> node = get_tree_node(Subhalo(snapshot, 1));
+
+julia> CosmoReaderBase.convert_halonode_prop(2.0, :msub, node; units=:physical, unitful=true)
+4.0 M⊙
+```
 """
-function convert_halonode_prop(_, ::Symbol, ::AbstractMergerTreeNode) end
+convert_halonode_prop(_, ::Symbol, ::AbstractMergerTreeNode)
 
 """
     get_halo(halonode::AbstractMergerTreeNode) -> Halo
@@ -138,103 +215,320 @@ function convert_halonode_prop(_, ::Symbol, ::AbstractMergerTreeNode) end
 Returns the halo object corresponding to the halo node from the merger tree.
 
 By default returns the halo of the corresponding subhalo.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> node = get_tree_node(Subhalo(get_snapshot(sim, 2), 1));
+
+julia> get_halo(node)
+Halo 1 at z = 1.0 in Box
+```
 """
 get_halo(h::AbstractMergerTreeNode) = get_halo(get_subhalo(h))
+
+function get_subhalo end
 
 """
     get_subhalo(::AbstractMergerTreeNode) -> Subhalo
 
 Returns the subhalo object corresponding to the halo node from the merger tree.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> node = get_tree_node(Subhalo(get_snapshot(sim, 2), 1));
+
+julia> get_subhalo(node)
+Subhalo 1 at z = 1.0 in Box
+```
 """
-function get_subhalo(::AbstractMergerTreeNode) end
+get_subhalo(::AbstractMergerTreeNode)
 
 """
-    get_tree_node(halo::AbstractHalo) -> AbstractMergerTreeNode
+    get_tree_node(halo::AbstractHalo; kwargs...) -> AbstractMergerTreeNode
 
 Returns the merger tree node corresponding to the halo object.
 
-For a `Halo` object, by default the halo node corresponding to its first subhalo is returned.
+The keyword arguments are passed on to [`get_tree`](@ref).
+For a `Halo`, see [`get_tree_node(::AbstractMergerTree, ::Halo)`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> subhalo = Subhalo(get_snapshot(sim, 2), 1);
+
+julia> node = get_tree_node(subhalo);
+
+julia> get_subhalo(node) == subhalo
+true
+```
 """
-get_tree_node(h::Subhalo; kwargs...) = get_tree_node(get_tree(h; kwargs...), h)
-get_tree_node(h::Halo; kwargs...) = get_tree_node(get_tree(h; kwargs...), h)
-
-function get_tree_node(::AbstractMergerTree, h::Subhalo) end
-
-get_tree_node(tree::AbstractMergerTree, h::Halo) = get_tree_node(tree, get_main_subhalo(h))
-
+get_tree_node(h::AbstractHalo; kwargs...) = get_tree_node(get_tree(h; kwargs...), h)
 
 """
-    first_progenitor(halo::AbstractHalo) -> AbstractHalo
-    first_progenitor(halonode::AbstractMergerTreeNode) -> AbstractMergerTreeNode
+    get_tree_node(tree::AbstractMergerTree, subhalo::Subhalo) -> AbstractMergerTreeNode
+
+Returns the node of the merger tree that corresponds to the subhalo.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> tree = get_tree(sim);
+
+julia> node = get_tree_node(tree, Subhalo(get_snapshot(sim, 2), 2));
+
+julia> get_subhalo(node)
+Subhalo 2 at z = 1.0 in Box
+```
+"""
+get_tree_node(::AbstractMergerTree, ::Subhalo)
+
+"""
+    get_tree_node(tree::AbstractMergerTree, halo::Halo) -> AbstractMergerTreeNode
+
+Returns the node of the merger tree that corresponds to the main subhalo of the halo.
+
+Merger trees of halos instead of subhalos can implement this method.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> tree = get_tree(sim);
+
+julia> node = get_tree_node(tree, Halo(get_snapshot(sim, 2), 1));
+
+julia> get_subhalo(node)
+Subhalo 1 at z = 1.0 in Box
+```
+"""
+function get_tree_node(tree::AbstractMergerTree, h::Halo)
+    s = get_main_subhalo(h)
+    isnothing(s) &&
+        throw(ArgumentError("halo $(get_id(h)) has no subhalos and so no node in the merger tree"))
+    return get_tree_node(tree, s)
+end
+
+function first_progenitor end
+
+"""
+    first_progenitor(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
+    first_progenitor(halonode::AbstractMergerTreeNode) -> Union{AbstractMergerTreeNode,Nothing}
 
 Returns the first or main progenitor of the halo, or `nothing` if it does not exist.
 
 The progenitor is not necessarily from the immediate previous snapshot of the passed halo.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> snapshot = get_snapshot(sim, 2);
+
+julia> first_progenitor(Subhalo(snapshot, 1))
+Subhalo 1 at z = 2.0 in Box
+```
 """
-function first_progenitor(::AbstractMergerTreeNode) end
+first_progenitor(::AbstractMergerTreeNode)
+
+function descendant end
 
 """
-    descendant(halo::AbstractHalo) -> AbstractHalo
-    descendant(halonode::AbstractMergerTreeNode) -> AbstractMergerTreeNode
+    descendant(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
+    descendant(halonode::AbstractMergerTreeNode) -> Union{AbstractMergerTreeNode,Nothing}
 
 Returns the descendant of the halo, or `nothing` if it does not exist.
 
 The descendant is not necessarily from the immediate next snapshot of the passed halo.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> snapshot = get_snapshot(sim, 2);
+
+julia> descendant(Subhalo(snapshot, 2))
+Subhalo 1 at z = 0.0 in Box
+```
 """
-function descendant(::AbstractMergerTreeNode) end
+descendant(::AbstractMergerTreeNode)
+
+function next_progenitor_sibling end
 
 """
-    next_progenitor_sibling(halo::AbstractHalo) -> AbstractHalo
-    next_progenitor_sibling(halonode::AbstractMergerTreeNode) -> AbstractMergerTreeNode
+    next_progenitor_sibling(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
+    next_progenitor_sibling(halonode::AbstractMergerTreeNode) -> Union{AbstractMergerTreeNode,Nothing}
 
 Returns the next progenitor sibling of the halo, or `nothing` if it does not exist.
 
 Next progenitor sibling means the next halo that has the same descendant as the passed halo.
 The sibling progenitor is not necessarily from the same snapshot as the passed halo.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> snapshot = get_snapshot(sim, 2);
+
+julia> next_progenitor_sibling(Subhalo(snapshot, 1))
+Subhalo 2 at z = 1.0 in Box
+```
 """
-function next_progenitor_sibling(::AbstractMergerTreeNode) end
+next_progenitor_sibling(::AbstractMergerTreeNode)
+
+# Throws for a node that is not among the progenitors of its descendant.
+_throw_inconsistent_tree() = throw(
+    ArgumentError("the merger tree is inconsistent: the node is not among the progenitors of its descendant"),
+)
 
 """
-    prev_progenitor_sibling(halo::AbstractHalo) -> AbstractHalo
-    prev_progenitor_sibling(halonode::AbstractMergerTreeNode) -> AbstractMergerTreeNode
+    prev_progenitor_sibling(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
+    prev_progenitor_sibling(halonode::AbstractMergerTreeNode) -> Union{AbstractMergerTreeNode,Nothing}
 
 Returns the previous progenitor sibling of the halo, or `nothing` if it does not exist.
 
-Previous progenitor sibling means the next halo that has the same descendant as the passed halo.
+Previous progenitor sibling means the halo before the passed halo among the halos with the same descendant.
 The sibling progenitor is not necessarily from the same snapshot as the passed halo.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> snapshot = get_snapshot(sim, 2);
+
+julia> prev_progenitor_sibling(Subhalo(snapshot, 2))
+Subhalo 1 at z = 1.0 in Box
+```
 """
 function prev_progenitor_sibling(node::AbstractMergerTreeNode)
     sibling_node = first_progenitor_sibling(node)
+    isnothing(sibling_node) && return nothing # node has no descendant
     sibling_node == node && return nothing # node is the first sibling
     while true
         next_sibling_node = next_progenitor_sibling(sibling_node)
-        isnothing(next_sibling_node) && error("Tree corrupt: descendant is not progenitor of the given node")
+        isnothing(next_sibling_node) && _throw_inconsistent_tree()
         next_sibling_node == node && return sibling_node
         sibling_node = next_sibling_node
     end
 end
 
 """
-    first_progenitor_sibling(halo::AbstractHalo) -> AbstractHalo
-    first_progenitor_sibling(halonode::AbstractMergerTreeNode) -> AbstractMergerTreeNode
+    first_progenitor_sibling(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
+    first_progenitor_sibling(halonode::AbstractMergerTreeNode) -> Union{AbstractMergerTreeNode,Nothing}
 
 Returns the first or main progenitor sibling of the halo, or `nothing` if it does not exist.
 
-First progenitor sibling means the main halo that has the same descendant as the passed halo, i.e., the
-halo that the passed halo merged into.
+First progenitor sibling means the first progenitor of the descendant of the passed halo, i.e., the halo that the
+passed halo merged into, or the passed halo itself if it is the first progenitor.
 The sibling progenitor is not necessarily from the same snapshot as the passed halo.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> snapshot = get_snapshot(sim, 2);
+
+julia> first_progenitor_sibling(Subhalo(snapshot, 2))
+Subhalo 1 at z = 1.0 in Box
+
+julia> first_progenitor_sibling(Subhalo(snapshot, 1))
+Subhalo 1 at z = 1.0 in Box
+```
 """
 function first_progenitor_sibling(node::AbstractMergerTreeNode)
-    node |> descendant |> first_progenitor
+    desc = descendant(node)
+    isnothing(desc) && return nothing
+    first = first_progenitor(desc)
+    isnothing(first) && _throw_inconsistent_tree()
+    return first
 end
 
 
-struct FirstProgenitors{N,T}
-    node::T
+# The iterators over the relations of a merger tree node hold that node, and are shown as the calls that create them.
+struct FirstProgenitors{N<:AbstractMergerTreeNode}
+    node::N
+    self::Bool
 end
 
-Base.eltype(::Type{FirstProgenitors{N,T}}) where {N,T} = N
-Base.IteratorSize(::Type{<:FirstProgenitors}) = Base.SizeUnknown()
+struct Descendants{N<:AbstractMergerTreeNode}
+    node::N
+    self::Bool
+end
+
+struct DirectProgenitors{N<:AbstractMergerTreeNode}
+    node::N
+end
+
+struct ProgenitorSiblings{N<:AbstractMergerTreeNode}
+    node::N
+end
+
+const NodeIterator{N} = Union{FirstProgenitors{N},Descendants{N},DirectProgenitors{N},ProgenitorSiblings{N}}
+
+Base.eltype(::Type{<:NodeIterator{N}}) where {N} = N
+Base.IteratorSize(::Type{<:NodeIterator}) = Base.SizeUnknown()
+
+# The first node of the iterator, and the node that follows `node`.
+_first_node(S::FirstProgenitors) = S.self ? S.node : first_progenitor(S.node)
+_first_node(S::Descendants) = S.self ? S.node : descendant(S.node)
+_first_node(S::DirectProgenitors) = first_progenitor(S.node)
+_first_node(S::ProgenitorSiblings) = next_progenitor_sibling(S.node)
+_next_node(::FirstProgenitors, node) = first_progenitor(node)
+_next_node(::Descendants, node) = descendant(node)
+_next_node(::Union{DirectProgenitors,ProgenitorSiblings}, node) = next_progenitor_sibling(node)
+
+Base.iterate(S::NodeIterator, node=_first_node(S)) = isnothing(node) ? nothing : (node, _next_node(S, node))
+
+_function_name(S::FirstProgenitors) = S.self ? "first_progenitors_and_self" : "first_progenitors"
+_function_name(S::Descendants) = S.self ? "descendants_and_self" : "descendants"
+_function_name(::DirectProgenitors) = "direct_progenitors"
+_function_name(::ProgenitorSiblings) = "progenitor_siblings"
+
+function Base.show(io::IO, S::NodeIterator)
+    print(io, _function_name(S), "(")
+    show(io, S.node)
+    print(io, ")")
+    return nothing
+end
+
+# Iterator over the halos or subhalos of the nodes of `nodes`, which iterates over relations of `halo`.
+struct HaloRelations{H<:Union{Halo,Subhalo},I<:NodeIterator}
+    halo::H
+    nodes::I
+end
+
+Base.IteratorSize(::Type{<:HaloRelations}) = Base.SizeUnknown()
+Base.IteratorEltype(::Type{<:HaloRelations}) = Base.EltypeUnknown()
+
+function Base.iterate(S::HaloRelations, state...)
+    next = iterate(S.nodes, state...)
+    isnothing(next) && return nothing
+    node, nextstate = next
+    return _halo_of_node(S.halo, node), nextstate
+end
+
+function Base.show(io::IO, S::HaloRelations)
+    print(io, _function_name(S.nodes), "(")
+    show(io, S.halo)
+    _print_snapshot(io, get_snapshot(S.halo))
+    print(io, ")")
+    return nothing
+end
 
 """
     first_progenitors(halo::AbstractHalo)
@@ -246,11 +540,24 @@ Note it is possible that snapshots are skipped from one halo to its progenitor d
 being identified in all snapshots.
 
 Also see [`first_progenitors_and_self`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> subhalo = Subhalo(get_last_snapshot(sim), 1);
+
+julia> first_progenitors(subhalo)
+first_progenitors(Subhalo 1 at z = 0.0 in Box)
+
+julia> [redshift(prog) for prog in first_progenitors(subhalo)]
+2-element Vector{Float64}:
+ 1.0
+ 2.0
+```
 """
-function first_progenitors(node::N) where {N<:AbstractMergerTreeNode}
-    prognode = first_progenitor(node)
-    FirstProgenitors{N,typeof(prognode)}(prognode)
-end
+first_progenitors(node::AbstractMergerTreeNode) = FirstProgenitors(node, false)
 
 """
     first_progenitors_and_self(halo::AbstractHalo)
@@ -263,20 +570,22 @@ Note it is possible that snapshots are skipped from one halo to its progenitor d
 being identified in all snapshots.
 
 Also see [`first_progenitors`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> subhalo = Subhalo(get_last_snapshot(sim), 1);
+
+julia> [redshift(prog) for prog in first_progenitors_and_self(subhalo)]
+3-element Vector{Float64}:
+ 0.0
+ 1.0
+ 2.0
+```
 """
-function first_progenitors_and_self(node::N) where {N<:AbstractMergerTreeNode}
-    FirstProgenitors{N,typeof(node)}(node)
-end
-
-Base.iterate(S::FirstProgenitors, node=S.node) = isnothing(node) ? nothing : (node, first_progenitor(node))
-
-
-struct Descendants{N,T}
-    node::T
-end
-
-Base.eltype(::Type{Descendants{N,T}}) where {N,T} = N
-Base.IteratorSize(::Type{<:Descendants}) = Base.SizeUnknown()
+first_progenitors_and_self(node::AbstractMergerTreeNode) = FirstProgenitors(node, true)
 
 
 """
@@ -289,37 +598,49 @@ Note it is possible that snapshots are skipped from one halo to its descendant d
 being identified in all snapshots.
 
 Also see [`descendants_and_self`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> subhalo = Subhalo(get_first_snapshot(sim), 1);
+
+julia> [redshift(desc) for desc in descendants(subhalo)]
+2-element Vector{Float64}:
+ 1.0
+ 0.0
+```
 """
-function descendants(node::N) where {N<:AbstractMergerTreeNode}
-    descnode = descendant(node)
-    Descendants{N,typeof(descnode)}(descnode)
-end
+descendants(node::AbstractMergerTreeNode) = Descendants(node, false)
 
 """
     descendants_and_self(halo::AbstractHalo)
     descendants_and_self(halonode::AbstractMergerTreeNode)
 
-Returns an iterator over the halo and its respective first progenitors of the passed halo node forward through
+Returns an iterator over the halo and its respective descendants forward through
 the snapshots.
 
 Note it is possible that snapshots are skipped from one halo to its descendant due to halos not always
 being identified in all snapshots.
 
 Also see [`descendants`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> subhalo = Subhalo(get_first_snapshot(sim), 1);
+
+julia> [redshift(desc) for desc in descendants_and_self(subhalo)]
+3-element Vector{Float64}:
+ 2.0
+ 1.0
+ 0.0
+```
 """
-function descendants_and_self(node::N) where {N<:AbstractMergerTreeNode}
-    Descendants{N,typeof(node)}(node)
-end
-
-Base.iterate(S::Descendants, node=S.node) = isnothing(node) ? nothing : (node, descendant(node))
-
-
-struct DirectProgenitors{N,T}
-    node::T
-end
-
-Base.eltype(::Type{DirectProgenitors{N,T}}) where {N,T} = N
-Base.IteratorSize(::Type{<:DirectProgenitors}) = Base.SizeUnknown()
+descendants_and_self(node::AbstractMergerTreeNode) = Descendants(node, true)
 
 """
     direct_progenitors(halo::AbstractHalo)
@@ -332,31 +653,85 @@ being identified in all snapshots.
 It is also possible that the halos following the first are not ordered by size or mass.
 
 Also see [`progenitor_siblings`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> subhalo = Subhalo(get_last_snapshot(sim), 1);
+
+julia> [prog.id for prog in direct_progenitors(subhalo)]
+2-element Vector{Int64}:
+ 1
+ 2
+```
 """
-function direct_progenitors(node::N) where {N<:AbstractMergerTreeNode}
-    prognode = first_progenitor(node)
-    DirectProgenitors{N,typeof(prognode)}(prognode)
-end
+direct_progenitors(node::AbstractMergerTreeNode) = DirectProgenitors(node)
 
 """
     progenitor_siblings(halo::AbstractHalo)
     progenitor_siblings(halonode::AbstractMergerTreeNode)
 
-Returns an iterator over all smaller halos that merge into the same descendant of the passed halo node.
+Returns an iterator over the progenitor siblings that follow the passed halo node, i.e., the halos reached by
+repeatedly calling [`next_progenitor_sibling`](@ref).
+
+For the first progenitor of a descendant, these are all smaller halos that merge into the same descendant. For any
+other progenitor, the siblings that come before it are not included, and neither is the halo itself.
 
 Note it is possible that not all progenitor siblings are from the same snapshot as the passed halo due to halos
 not always being identified in all snapshots.
 Depending on the merger tree, these will not necessarily be ordered by size or mass.
 
 Also see [`direct_progenitors`](@ref).
-"""
-function progenitor_siblings(node::N) where {N<:AbstractMergerTreeNode}
-    sibnode = next_progenitor_sibling(node)
-    DirectProgenitors{N,typeof(sibnode)}(sibnode)
-end
 
-Base.iterate(S::DirectProgenitors, node=S.node) =
-    isnothing(node) ? nothing : (node, next_progenitor_sibling(node))
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> subhalo = Subhalo(get_snapshot(sim, 2), 1);
+
+julia> [sibling.id for sibling in progenitor_siblings(subhalo)]
+1-element Vector{Int64}:
+ 2
+```
+"""
+progenitor_siblings(node::AbstractMergerTreeNode) = ProgenitorSiblings(node)
+
+"""
+    main_branch(halo::AbstractHalo) -> Vector
+    main_branch(halonode::AbstractMergerTreeNode) -> Vector
+
+Returns a vector of the first progenitors of the passed halo, the halo, and its descendants, from the earliest to the
+latest in time. Unlike [`first_progenitors`](@ref) and [`descendants`](@ref), which return lazy iterators,
+`main_branch` traverses the whole branch of the merger tree when it is called.
+
+If the halo merges into a halo that it is not the first progenitor of, the descendants are those of that halo.
+
+Also see [`first_progenitors`](@ref) and [`descendants`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> subhalo = Subhalo(get_snapshot(sim, 2), 1);
+
+julia> [redshift(halo) for halo in main_branch(subhalo)]
+3-element Vector{Float64}:
+ 2.0
+ 1.0
+ 0.0
+```
+"""
+main_branch(node::AbstractMergerTreeNode) =
+    [reverse!(collect(first_progenitors(node))); node; collect(descendants(node))]
+function main_branch(h::Union{Halo,Subhalo}; kwargs...)
+    node = get_tree_node(h; kwargs...)::AbstractMergerTreeNode
+    progenitors = collect(HaloRelations(h, first_progenitors(node)))
+    return [reverse!(progenitors); h; collect(HaloRelations(h, descendants(node)))]
+end
 
 
 for func in [
@@ -386,145 +761,159 @@ for func in [
     :direct_progenitors,
     :progenitor_siblings,
 ]
-    quote
-        function $func(h::Halo; kwargs...)
-            f = node -> get_halo(node)
-            Iterators.map(f, $func(get_tree_node(h; kwargs...)))
-        end
-
-        function $func(h::Subhalo; kwargs...)
-            f = node -> get_subhalo(node)
-            Iterators.map(f, $func(get_tree_node(h; kwargs...)))
-        end
-    end |> eval
+    @eval $func(h::Union{Halo,Subhalo}; kwargs...) =
+        HaloRelations(h, $func(get_tree_node(h; kwargs...)::AbstractMergerTreeNode))
 end
 
 
-"""
-    first_progenitor_at(halo::Union{AbstractHalo,AbstractMergerTreeNode}, z::Real)
+# Returns the element of `nodes` or `start` with the scale factor closest to that at redshift `z`. The iteration
+# stops after the first element beyond `z`, as determined by `isbeyond(z_node, z)`.
+# Returns the node of `start` and `nodes` whose scale factor is closest to the one at `z`, or `nothing` if `start` is
+# already beyond `z`, i.e. `z` lies in the other direction of the tree.
+function _closest_to_redshift(start, nodes, z::Real, isbeyond)
+    current = prev = start
+    current_z = prev_z = redshift(get_snapshot(start))
+    isbeyond(current_z, z) && return nothing
 
-Returns the closest first progenitor to the given redshift.
-
-See [`first_progenitors`](@ref).
-"""
-function first_progenitor_at(halo::Union{AbstractHalo,AbstractMergerTreeNode}, z::Real; kwargs...)
-    currentprog = halo
-    prevprog = halo
-    current_z = prev_z = redshift(get_snapshot(halo))
-
-    for prog in first_progenitors(halo; kwargs...)
-        prog_z = redshift(get_snapshot(prog))
-        prevprog, currentprog = currentprog, prog
-        prev_z, current_z = current_z, prog_z
-        prog_z > z && break
+    for node in nodes
+        node_z = redshift(get_snapshot(node))
+        prev, current = current, node
+        prev_z, current_z = current_z, node_z
+        isbeyond(node_z, z) && break
     end
 
-    a = 1 / (1 + z)
-    current_a = 1 / (1 + current_z)
-    prev_a = 1 / (1 + prev_z)
+    a = scale_factor(z)
+    current_a = scale_factor(current_z)
+    prev_a = scale_factor(prev_z)
 
-    if abs(current_a - a) < abs(prev_a - a)
-        return currentprog
-    else
-        return prevprog
-    end
+    return abs(current_a - a) < abs(prev_a - a) ? current : prev
 end
 
-"""
-    first_progenitor_at(halo::Union{AbstractHalo,AbstractMergerTreeNode}; id)
-    first_progenitor_at(halo::Union{AbstractHalo,AbstractMergerTreeNode}, snapshot::AbstractSnapshot)
-
-Returns the first progenitor at the snapshot (of the given ID) or `nothing` if there is no progenitor at the snapshot.
-
-See [`first_progenitors`](@ref).
-"""
-function first_progenitor_at(halonode::AbstractMergerTreeNode; id)
-    snapshot = get_snapshot(halonode |> get_snapshot |> get_simulation, id)
-    for prog in first_progenitors(halonode)
-        snapshot == get_snapshot(prog) && return prog
+# Returns the node in `nodes` at the snapshot with the given id, or `nothing`.
+function _node_at(halonode::AbstractMergerTreeNode, nodes, snapid)
+    snapshot = get_snapshot(get_simulation(get_snapshot(halonode)), snapid)
+    for node in nodes
+        snapshot == get_snapshot(node) && return node
     end
     return nothing
 end
 
-function first_progenitor_at(halo::Halo; id, kwargs...)
-    node = get_tree_node(halo; kwargs...)
-    return first_progenitor_at(node; id) |> get_halo
-end
+_halo_of_node(::Halo, node) = isnothing(node) ? nothing : get_halo(node)
+_halo_of_node(::Subhalo, node) = isnothing(node) ? nothing : get_subhalo(node)
 
-function first_progenitor_at(halo::Subhalo; id, kwargs...)
-    node = get_tree_node(halo; kwargs...)
-    return first_progenitor_at(node; id) |> get_subhalo
-end
+"""
+    first_progenitor_at(halo::AbstractHalo, z::Real; kwargs...)
+    first_progenitor_at(halonode::AbstractMergerTreeNode, z::Real)
 
-function first_progenitor_at(
-    halonode::Union{AbstractHalo,AbstractMergerTreeNode},
-    snapshot::AbstractSnapshot;
-    kwargs...,
-)
-    return first_progenitor_at(halonode; id=get_snapshotid(snapshot), kwargs...)
-end
+Returns the first progenitor whose scale factor is closest to the one at redshift `z`, which can be the passed
+halo itself, or `nothing` if `z` is lower than the redshift of the halo.
+
+The keyword arguments are passed on to [`get_tree`](@ref).
+See [`first_progenitors`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> subhalo = Subhalo(get_last_snapshot(sim), 1);
+
+julia> first_progenitor_at(subhalo, 1.2)
+Subhalo 1 at z = 1.0 in Box
+```
+"""
+first_progenitor_at(halonode::AbstractMergerTreeNode, z::Real) =
+    _closest_to_redshift(halonode, first_progenitors(halonode), z, >)
+first_progenitor_at(halo::AbstractHalo, z::Real; kwargs...) =
+    _halo_of_node(halo, first_progenitor_at(get_tree_node(halo; kwargs...), z))
+
+"""
+    first_progenitor_at(halo::AbstractHalo; snapid, kwargs...)
+    first_progenitor_at(halo::AbstractHalo, snapshot::AbstractSnapshot; kwargs...)
+    first_progenitor_at(halonode::AbstractMergerTreeNode; snapid)
+    first_progenitor_at(halonode::AbstractMergerTreeNode, snapshot::AbstractSnapshot)
+
+Returns the first progenitor at the snapshot `snapshot` or of the snapshot ID `snapid`, which can be the passed halo itself, or `nothing`
+if there is no progenitor at the snapshot.
+
+The keyword arguments are passed on to [`get_tree`](@ref).
+See [`first_progenitors`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> subhalo = Subhalo(get_last_snapshot(sim), 1);
+
+julia> first_progenitor_at(subhalo; snapid=1)
+Subhalo 1 at z = 2.0 in Box
+```
+"""
+first_progenitor_at(halonode::AbstractMergerTreeNode; snapid) =
+    _node_at(halonode, first_progenitors_and_self(halonode), snapid)
+first_progenitor_at(halo::AbstractHalo; snapid, kwargs...) =
+    _halo_of_node(halo, first_progenitor_at(get_tree_node(halo; kwargs...); snapid))
+first_progenitor_at(halonode::AbstractMergerTreeNode, snapshot::AbstractSnapshot) =
+    first_progenitor_at(halonode; snapid=get_snapshotid(snapshot))
+first_progenitor_at(halo::AbstractHalo, snapshot::AbstractSnapshot; kwargs...) =
+    first_progenitor_at(halo; snapid=get_snapshotid(snapshot), kwargs...)
 
 
 """
-    descendant_at(halo::Union{AbstractHalo,AbstractMergerTreeNode}, z::Real)
+    descendant_at(halo::AbstractHalo, z::Real; kwargs...)
+    descendant_at(halonode::AbstractMergerTreeNode, z::Real)
 
-Returns the closest descendant to the given redshift.
+Returns the descendant whose scale factor is closest to the one at redshift `z`, which can be the passed halo
+itself, or `nothing` if `z` is higher than the redshift of the halo.
 
+The keyword arguments are passed on to [`get_tree`](@ref).
 See [`descendants`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> subhalo = Subhalo(get_first_snapshot(sim), 1);
+
+julia> descendant_at(subhalo, 0.1)
+Subhalo 1 at z = 0.0 in Box
+```
 """
-function descendant_at(halo::Union{AbstractHalo,AbstractMergerTreeNode}, z::Real; kwargs...)
-    currentdesc = halo
-    prevdesc = halo
-    current_z = prev_z = redshift(get_snapshot(halo))
-
-    for desc in descendants(halo; kwargs...)
-        desc_z = redshift(get_snapshot(desc))
-        prevdesc, currentdesc = currentdesc, desc
-        prev_z, current_z = current_z, desc_z
-        desc_z < z && break
-    end
-
-    a = 1 / (1 + z)
-    current_a = 1 / (1 + current_z)
-    prev_a = 1 / (1 + prev_z)
-
-    if abs(current_a - a) < abs(prev_a - a)
-        return currentdesc
-    else
-        return prevdesc
-    end
-end
+descendant_at(halonode::AbstractMergerTreeNode, z::Real) =
+    _closest_to_redshift(halonode, descendants(halonode), z, <)
+descendant_at(halo::AbstractHalo, z::Real; kwargs...) =
+    _halo_of_node(halo, descendant_at(get_tree_node(halo; kwargs...), z))
 
 """
-    descendant_at(halo::Union{AbstractHalo,AbstractMergerTreeNode}; id)
-    descendant_at(halo::Union{AbstractHalo,AbstractMergerTreeNode}, snapshot::AbstractSnapshot)
+    descendant_at(halo::AbstractHalo; snapid, kwargs...)
+    descendant_at(halo::AbstractHalo, snapshot::AbstractSnapshot; kwargs...)
+    descendant_at(halonode::AbstractMergerTreeNode; snapid)
+    descendant_at(halonode::AbstractMergerTreeNode, snapshot::AbstractSnapshot)
 
-Returns the descendant at the snapshot (of the given ID) or `nothing` if there is no descendant at the snapshot.
+Returns the descendant at the snapshot `snapshot` or of the snapshot ID `snapid`, which can be the passed halo itself, or `nothing` if
+there is no descendant at the snapshot.
 
+The keyword arguments are passed on to [`get_tree`](@ref).
 See [`descendants`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> subhalo = Subhalo(get_first_snapshot(sim), 1);
+
+julia> descendant_at(subhalo, get_snapshot(sim, 2))
+Subhalo 1 at z = 1.0 in Box
+```
 """
-function descendant_at(halonode::AbstractMergerTreeNode; id)
-    snapshot = get_snapshot(halonode |> get_snapshot |> get_simulation, id)
-    for prog in descendants(halonode)
-        snapshot == get_snapshot(prog) && return prog
-    end
-    return nothing
-end
-
-function descendant_at(halo::Halo; id, kwargs...)
-    node = get_tree_node(halo; kwargs...)
-    return descendant_at(node; id) |> get_halo
-end
-
-function descendant_at(halo::Subhalo; id, kwargs...)
-    node = get_tree_node(halo; kwargs...)
-    return descendant_at(node; id) |> get_subhalo
-end
-
-function descendant_at(
-    halonode::Union{AbstractHalo,AbstractMergerTreeNode},
-    snapshot::AbstractSnapshot;
-    kwargs...,
-)
-    return descendant_at(halonode; id=get_snapshotid(snapshot), kwargs...)
-end
+descendant_at(halonode::AbstractMergerTreeNode; snapid) =
+    _node_at(halonode, descendants_and_self(halonode), snapid)
+descendant_at(halo::AbstractHalo; snapid, kwargs...) =
+    _halo_of_node(halo, descendant_at(get_tree_node(halo; kwargs...); snapid))
+descendant_at(halonode::AbstractMergerTreeNode, snapshot::AbstractSnapshot) =
+    descendant_at(halonode; snapid=get_snapshotid(snapshot))
+descendant_at(halo::AbstractHalo, snapshot::AbstractSnapshot; kwargs...) =
+    descendant_at(halo; snapid=get_snapshotid(snapshot), kwargs...)

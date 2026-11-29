@@ -1,0 +1,196 @@
+```@meta
+CurrentModule = CosmoReaderBase
+```
+
+# Implementing a Reader
+
+A reader is a package that implements the interface of CosmoReaderBase for a simulation format. It subtypes the
+abstract types of CosmoReaderBase and implements the methods listed on this page. All other functions of
+CosmoReaderBase, such as [`read_particles!`](@ref), [`simulation_time`](@ref), and the traversal of merger trees,
+are defined in terms of these methods.
+
+Users of a reader work with the types and functions of both CosmoReaderBase and
+[CosmoParticles](https://github.com/lucasvalenzuela/CosmoParticles.jl), e.g., `redshift` and the geometries such as
+`CosmoSphere`. A reader should therefore re-export both packages, e.g., with
+[Reexport.jl](https://github.com/JuliaLang/Reexport.jl):
+
+```julia
+module MyReader
+
+using Reexport
+@reexport using CosmoReaderBase
+@reexport using CosmoParticles
+
+end
+```
+
+## Types
+
+A reader defines subtypes of the following types:
+- [`AbstractCosmoReaderConfig`](@ref) for the configuration of the simulation, which is then a
+  [`CosmoSimulation`](@ref) with that configuration, or alternatively [`AbstractCosmoSimulation`](@ref) for the
+  simulation
+- [`AbstractSnapshot`](@ref) for the snapshots
+- [`AbstractMergerTree`](@ref) and [`AbstractMergerTreeNode`](@ref) for the merger tree and its nodes, if the
+  simulation has a merger tree
+
+Particles are read into a [`SimulationParticleCollection`](@ref), and halos and subhalos are represented by
+[`Halo`](@ref) and [`Subhalo`](@ref) with the snapshot type of the reader as their first type parameter.
+
+## Methods
+
+Functions with keyword arguments in the tables have to accept them with the given defaults. The keywords `units`
+and `unitful` select the units of the returned values, see [`read_particles(::AbstractSnapshot)`](@ref). Where
+the tables list them without defaults, their defaults are `units::Symbol=:physical` and `unitful::Bool=false`,
+unless the notes say that they have none. Methods can accept further keyword arguments, such as
+`verbose::Bool=false`.
+
+Properties with unknown units can be returned as they are stored: [`convert_sim_to`](@ref) does not convert a
+property without an entry in `simunits` from simulation units and adds no unit to it, also with `unitful=true`.
+
+### Methods for simulations
+
+The methods that return snapshots can take reader-specific keyword arguments, e.g., to select which files of the
+simulation output to read. The default methods of `get_nearest_snapshot` pass their keyword arguments on to
+`snapshots`.
+
+| Method                                                    | Keyword arguments                         | Notes                               |
+|:----------------------------------------------------------|:------------------------------------------|:------------------------------------|
+| [`get_name(sim)`](@ref get_name)                          |                                           |                                     |
+| [`is_cosmological(sim)`](@ref is_cosmological)            |                                           |                                     |
+| [`isperiodic(sim)`](@ref isperiodic)                      |                                           |                                     |
+| [`cosmology(sim)`](@ref cosmology(::AbstractCosmoSimulation)) |                                       | for cosmological simulations        |
+| [`boxcorners(sim)`](@ref boxcorners(::AbstractCosmoSimulation)) | `units=:comoving`, `unitful=false`  |                                     |
+| [`get_snapshot(sim, snapid)`](@ref get_snapshot(::AbstractCosmoSimulation, snapid)) | reader-specific |                         |
+| [`get_nearest_snapshot(sim, z)`](@ref get_nearest_snapshot(::AbstractCosmoSimulation, ::Real)) | reader-specific | optional for performance |
+| [`get_nearest_snapshot(sim; time)`](@ref get_nearest_snapshot(::AbstractCosmoSimulation)) | `units`, reader-specific | optional for performance |
+| [`get_first_snapshot(sim)`](@ref get_first_snapshot)      | reader-specific                           |                                     |
+| [`get_last_snapshot(sim)`](@ref get_last_snapshot)        | reader-specific                           |                                     |
+| [`snapshots(sim)`](@ref snapshots)                        | `rev=false`, reader-specific              | in chronological order              |
+| [`nsnapshots(sim)`](@ref nsnapshots)                      | reader-specific                           | optional for performance            |
+| [`has_tree(sim)`](@ref has_tree)                          |                                           | defaults to `false`                 |
+| [`get_tree(sim)`](@ref get_tree(::AbstractCosmoSimulation)) | reader-specific                         | if the simulation has a merger tree |
+| [`particle_types(config)`](@ref particle_types)           |                                           | for [`CosmoSimulation`](@ref)s      |
+| [`particle_properties(config)`](@ref particle_properties) |                                           | for [`CosmoSimulation`](@ref)s      |
+| [`halo_properties(config)`](@ref halo_properties)         |                                           | for [`CosmoSimulation`](@ref)s      |
+| [`subhalo_properties(config)`](@ref subhalo_properties)   |                                           | for [`CosmoSimulation`](@ref)s      |
+| [`get_config(sim)`](@ref get_config), [`get_dir(sim)`](@ref get_dir) |                                | defaults only for [`CosmoSimulation`](@ref)s |
+
+### Methods for snapshots
+
+Snapshot types that define [`==`](@extref Base.:(==)) also have to define a matching [`hash`](@extref Base.hash),
+since the equality and hashing of particle collections, halos, and halo lists use those of their snapshots.
+
+| Method                                                      | Keyword arguments                   | Notes                                |
+|:------------------------------------------------------------|:------------------------------------|:-------------------------------------|
+| [`prev_snapshot(snapshot)`](@ref prev_snapshot)             | reader-specific                     | `nothing` for the first snapshot     |
+| [`next_snapshot(snapshot)`](@ref next_snapshot)             | reader-specific                     | `nothing` for the last snapshot      |
+| [`redshift(snapshot)`](@ref CosmoParticles.redshift)        |                                     | for cosmological simulations         |
+| [`simulation_time_isolated(snapshot)`](@ref simulation_time_isolated) | `units`, `unitful`        | for non-cosmological simulations     |
+| [`position_property(snapshot, T)`](@ref CosmoReaderBase.position_property) |                      | defaults to `:pos`                   |
+| [`id_property(snapshot, T)`](@ref CosmoReaderBase.id_property)  |                                     | defaults to `:id`                    |
+| [`velocity_property(snapshot, T)`](@ref CosmoReaderBase.velocity_property) |                      | defaults to `:vel`                   |
+| [`property_identifiers(snapshot, prop, T)`](@ref CosmoReaderBase.property_identifiers) |          | defaults to `[prop]`; for positions and IDs with several identifiers |
+| [`get_simulation(snapshot)`](@ref get_simulation), [`get_snapshotid(snapshot)`](@ref get_snapshotid) | | if `sim` and `id` are not fields |
+
+### Methods for particles
+
+The collections returned by these methods record their units with
+[`record_units!`](@ref CosmoReaderBase.record_units!). With `typeprops`, they hold exactly the requested particle
+types and at least the requested properties. Readers may return further properties, such as the ID or position
+property used to select the particles by their IDs or within a cuboid, but no further particle types.
+
+| Method                                                                        | Keyword arguments                              |
+|:------------------------------------------------------------------------------|:-----------------------------------------------|
+| [`read_particles(snapshot)`](@ref read_particles(::AbstractSnapshot))         | `units`, `unitful`                             |
+| `read_particles(snapshot, type::Symbol)`                                      | `units`, `unitful`                             |
+| `read_particles(snapshot, typeprops)`                                         | `units`, `unitful`                             |
+| [`read_particles(snapshot, typeprops, ids)`](@ref read_particles(::AbstractSnapshot, ::AbstractVector{<:Union{Tuple,Pair}}, ::AbstractVector)) | `units`, `unitful`; the particles can be in any order |
+| [`read_particles_in_cuboid(snapshot, typeprops, lowerleft, upperright)`](@ref read_particles_in_cuboid) | `units`, `unitful`, `shift_to_center=false` |
+
+### Methods for halos and subhalos
+
+The [`Halos`](@ref) and [`Subhalos`](@ref) returned by `read_halos` and `read_subhalos` hold the ID property (see
+[`id_property`](@ref CosmoReaderBase.id_property)) also if it is not requested, since indexing them requires it.
+
+| Method                                                                         | Keyword arguments  | Notes                                    |
+|:-------------------------------------------------------------------------------|:-------------------|:-----------------------------------------|
+| [`read_halos(snapshot, props[, ids])`](@ref read_halos)                        | `units`, `unitful` | with `ids`, in the order of `ids`        |
+| [`read_subhalos(snapshot, props[, ids])`](@ref read_subhalos)                  | `units`, `unitful` | with `ids`, in the order of `ids`        |
+| [`read_particle_ids(halo)`](@ref read_particle_ids)                            |                    | for `Halo`s and `Subhalo`s; returns a new array on each call |
+| [`has_prop(halo, prop)`](@ref has_prop(::AbstractHalo, ::Symbol))              |                    | for `Halo`s and `Subhalo`s               |
+| [`read_prop_simunits(halo, prop)`](@ref read_prop_simunits(::AbstractHalo, ::Symbol)) | reader-specific | for `Halo`s and `Subhalo`s; receives the further keyword arguments of `read_prop` |
+| [`convert_halo_prop(val, prop, halo)`](@ref convert_halo_prop)                 | `units`, `unitful` | for `Halo`s and `Subhalo`s, without defaults |
+| [`get_subhalos(halo)`](@ref get_subhalos)                                      |                    |                                          |
+| [`get_main_subhalo(halo)`](@ref get_main_subhalo)                              |                    |                                          |
+| [`get_halo(subhalo)`](@ref get_halo(::Subhalo))                                |                    |                                          |
+| [`get_parent_subhalo(subhalo)`](@ref get_parent_subhalo)                       |                    | returns `nothing` for formats without parent subhalos |
+
+### Methods for merger trees
+
+| Method                                                                                  | Keyword arguments  | Notes                                    |
+|:----------------------------------------------------------------------------------------|:-------------------|:-----------------------------------------|
+| [`get_tree_node(tree, subhalo)`](@ref get_tree_node(::AbstractMergerTree, ::Subhalo))   |                    |                                          |
+| [`get_tree_node(tree, halo)`](@ref get_tree_node(::AbstractMergerTree, ::Halo))         |                    | if the tree represents `Halo`s           |
+| [`get_subhalo(node)`](@ref get_subhalo)                                                 |                    |                                          |
+| [`get_halo(node)`](@ref get_halo(::AbstractMergerTreeNode))                             |                    | if the tree represents `Halo`s           |
+| [`first_progenitor(node)`](@ref first_progenitor)                                       |                    |                                          |
+| [`descendant(node)`](@ref descendant)                                                   |                    |                                          |
+| [`next_progenitor_sibling(node)`](@ref next_progenitor_sibling)                         |                    |                                          |
+| [`has_prop(node, prop)`](@ref has_prop(::AbstractMergerTreeNode, prop))                 |                    |                                          |
+| [`read_prop_simunits(node, prop)`](@ref read_prop_simunits(::AbstractMergerTreeNode, ::Symbol)) |            |                                          |
+| [`convert_halonode_prop(val, prop, node)`](@ref convert_halonode_prop)                  | `units`, `unitful` | without defaults                         |
+| [`==`](@extref Base.:(==))                                                              |                    | used by the traversal methods            |
+| [`get_simulation(tree)`](@ref get_simulation(::AbstractMergerTree))                     |                    | if `simulation` is not a field           |
+| [`get_tree(node)`](@ref get_tree(::AbstractMergerTreeNode)), [`get_snapshot(node)`](@ref get_snapshot(::AbstractMergerTreeNode)) | | if `tree` and `snapshot` are not fields |
+
+The other traversal functions, such as [`first_progenitors`](@ref) and [`descendant_at`](@ref), can be implemented
+for performance.
+
+## Testing a reader
+
+[`test_interface`](@ref CosmoReaderBase.test_interface) tests the methods of a reader for one of its simulations,
+e.g., in the test suite of the reader:
+
+```julia
+using MyReader
+using Test
+
+@testset "MyReader" begin
+    sim = MySimulation("path/to/simulation")
+    CosmoReaderBase.test_interface(sim; snapid=10, typeprops=[:dm => [:mass]], haloid=1, subhaloid=1)
+end
+```
+
+```@docs
+CosmoReaderBase.test_interface
+```
+
+## Updating a reader from version 0.2
+
+A reader written for version 0.2 of CosmoReaderBase needs the following changes for version 0.3. The other methods
+are described in the tables above.
+
+- Implement [`get_parent_subhalo`](@ref), returning `nothing` for formats without parent subhalos. It no longer has
+  a default method.
+- Implement [`particle_types(config)`](@ref particle_types) for [`CosmoSimulation`](@ref)s, like
+  [`particle_properties`](@ref).
+- Implement [`has_prop(halo, prop)`](@ref has_prop(::AbstractHalo, ::Symbol)) for `Halo`s and `Subhalo`s.
+- Implement [`get_tree(sim)`](@ref get_tree(::AbstractCosmoSimulation)) for simulations with a merger tree; it has
+  no default method that returns `nothing`. Simulations without a merger tree keep the default `has_tree(sim) = false`.
+- Record the units of the particle collections returned by the methods for particles with
+  [`record_units!`](@ref CosmoReaderBase.record_units!).
+- Return exactly the requested particle types. Further properties may be returned and are kept.
+- Return the halos and subhalos read by their IDs in the order of the IDs, holding the ID property.
+- Return a new array from [`read_particle_ids`](@ref) on each call.
+- Accept `units` and `unitful` as keyword arguments without defaults in
+  [`convert_halo_prop`](@ref) and [`convert_halonode_prop`](@ref).
+- Index a [`PropertyConfig`](@ref CosmoReaderBase.ConfigManager.PropertyConfig) only with `Symbol` identifiers. For the
+  names in the simulation output, use [`hasname`](@ref CosmoReaderBase.ConfigManager.hasname) and
+  [`propertyidentifier`](@ref CosmoReaderBase.ConfigManager.propertyidentifier).
+- Implement [`position_property`](@ref CosmoReaderBase.position_property),
+  [`id_property`](@ref CosmoReaderBase.id_property), [`velocity_property`](@ref CosmoReaderBase.velocity_property), and
+  [`property_identifiers`](@ref CosmoReaderBase.property_identifiers) if the positions, IDs, or velocities are not
+  called `:pos`, `:id`, and `:vel`, or have several identifiers.
+- Run [`test_interface`](@ref CosmoReaderBase.test_interface) in the test suite of the reader, which checks most of
+  these points.

@@ -2,9 +2,13 @@ using CosmoReaderBase
 using Documenter
 using DocumenterInterLinks
 
-DocMeta.setdocmeta!(CosmoReaderBase, :DocTestSetup, :(using CosmoReaderBase); recursive=true)
+include("doctestsetup.jl")
 
-links = InterLinks("Julia" => "https://docs.julialang.org/en/v1/")
+links = InterLinks(
+    "Julia" => "https://docs.julialang.org/en/v1/",
+    "CosmoParticles" => "https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/",
+    "NamedRowArrays" => "https://lucasvalenzuela.github.io/NamedRowArrays.jl/stable/",
+)
 
 makedocs(;
     plugins=[links],
@@ -23,6 +27,7 @@ makedocs(;
         "Particle Collections" => "particlecollections.md",
         "Reading" => "reading.md",
         "Merger Trees" => "trees.md",
+        "Implementing a Reader" => "implementing.md",
         "Utils" => "configutils.md",
     ],
 )

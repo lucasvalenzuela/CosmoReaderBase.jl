@@ -8,19 +8,11 @@ CurrentModule = CosmoReaderBase
 
 Simulations can be loaded through implementing packages of the `CosmoReaderBase` API. In general, this means
 that `CosmoReaderBase` does not have to be installed directly, but only the implementing package.
-Currently, only [`GadgetReader.jl`](https://gitlab.com/juliacosmosims/GadgetReader.jl) implements the API for
+Currently, only [`GadgetReader.jl`](https://github.com/lucasvalenzuela/GadgetReader.jl) implements the API for
 simulations written in the Gadget 2 format.
 
-For example, using [`CASTSims.jl`](https://gitlab.com/juliacosmosims/CASTSims.jl) for simulations of the CAST
-group:
-```julia
-using CASTSims, GadgetReader
-
-sim = Box4() # loads the default configuration object defined in CASTSims
-sim isa CosmoSimulation
-```
-
-For more ways of loading simulations, refer to the documentation pages of the respective packages.
+For how to load simulations, refer to the documentation pages of the respective packages. The examples below
+assume that a simulation object `sim` has been loaded.
 
 
 ## Loading a Snapshot
@@ -31,6 +23,7 @@ and [Snapshots](@ref) for more details):
 - `get_first_snapshot(sim)`: the first available snapshot
 - `get_last_snapshot(sim)`: the last available snapshot
 - `get_nearest_snapshot(sim, z)`: the nearest snapshot to the given redshift in terms of the scale factor
+- `get_nearest_snapshot(sim; time)`: the nearest snapshot to the given simulation time
 - `get_snapshot(sim, id)`: obtaining the snapshot of the given ID (this depends on the simulation, typically
   this is an integer)
 - `snapshots(sim)`: an iterator over all available snapshots
@@ -173,11 +166,11 @@ read_prop(halo, :rvir; units=:physical, unitful=false)
 The halos and subhalos in the hierarchy of halos can be obtained in the following ways:
 
 Taking a halo as argument:
-- [`get_halo(::AbstractHalo)`](@ref)
+- [`get_subhalos`](@ref)
 - [`get_main_subhalo`](@ref)
 
 Taking a subhalo as argument:
-- [`get_subhalos`](@ref)
+- [`get_halo(::Subhalo)`](@ref)
 - [`get_parent_subhalo`](@ref)
 - [`is_main_subhalo`](@ref)
 
@@ -185,7 +178,7 @@ Taking a subhalo as argument:
 ### Properties of Multiple Halos
 
 Halo data can be read with [`read_halos`](@ref) and [`read_subhalos`](@ref). The resulting `Halos` and `Subhalos`
-objects or `AbstractParticles` and can be worked with as documented in
+objects are `AbstractParticles` and can be worked with as documented in
 [`CosmoParticles.jl`](https://lucasvalenzuela.github.io/CosmoParticles.jl/stable/).
 
 ```julia
@@ -197,7 +190,7 @@ halos isa AbstractParticles  # = true
 halos.pos
 
 
-# invidiual Halo objects can be obtained in the following ways:
+# individual Halo objects can be obtained in the following ways:
 halo = halos[1]
 
 for halo in halos
@@ -221,7 +214,7 @@ with [`get_tree(sim)`](@ref).
 Each subhalo (and/or halo) of a simulation has a counterpart halo node in the merger tree. To switch between the
 two types, use [`get_halo(::AbstractMergerTreeNode)`](@ref), [`get_subhalo(::AbstractMergerTreeNode)`](@ref), and
 [`get_tree_node`](@ref). Generally, a limited set of properties are available for halo nodes, which can be
-checked with [`has_prop(::AbstractMergerTreeNode, prop)`](@ref) and loaded with [`read_prop(::AbstractMergerTreeNode, prop)`].
+checked with [`has_prop(::AbstractMergerTreeNode, prop)`](@ref) and loaded with [`read_prop(::AbstractMergerTreeNode, prop)`](@ref).
 
 The following methods can be used to traverse the merger tree, using either the halo/subhalo objects or the halo
 nodes as arguments (see [Traversing](@ref) for more details):

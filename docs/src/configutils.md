@@ -6,6 +6,10 @@ CurrentModule = CosmoReaderBase
 
 ## Configuration Utils
 
+```@docs
+ConfigManager
+```
+
 ### Property Configuration
 
 Use `PropertyConfig` to create the configuration for particle and subfind properties
@@ -19,11 +23,11 @@ ConfigManager.set_units!
 ConfigManager.set_rownames!
 ConfigManager.delete!(::ConfigManager.PropertyConfig, ::Symbol)
 ConfigManager.getindex(::ConfigManager.PropertyConfig, ::Symbol)
-ConfigManager.getindex(::ConfigManager.PropertyConfig, _)
 ConfigManager.get(::ConfigManager.PropertyConfig, ::Symbol, _)
-ConfigManager.get(::ConfigManager.PropertyConfig, _, _)
 ConfigManager.haskey(::ConfigManager.PropertyConfig, ::Symbol)
-ConfigManager.haskey(::ConfigManager.PropertyConfig, _)
+ConfigManager.propertyidentifier
+ConfigManager.propertyidentifiers
+ConfigManager.hasname(::ConfigManager.PropertyConfig, _)
 ConfigManager.properties
 ```
 
@@ -43,17 +47,21 @@ ConfigManager.delete!(::ConfigManager.ParticleTypeConfig, ::Symbol)
 ConfigManager.getindex(::ConfigManager.ParticleTypeConfig, ::Symbol)
 ConfigManager.get(::ConfigManager.ParticleTypeConfig, ::Symbol, _)
 ConfigManager.haskey(::ConfigManager.ParticleTypeConfig, ::Symbol)
+ConfigManager.hasname(::ConfigManager.ParticleTypeConfig, _)
 ```
 
 
-## Developer Utils
+## Developer documentation
 
 ```@docs
 AbstractSnapParams
 SnapParams
 convert_by_factor
+convert_by_factor!
 convert_sim_to
+convert_sim_to!
 convert_to_sim
+convert_to_sim!
 assert_unit_type
 assert_pos_of_unit_type
 ```
