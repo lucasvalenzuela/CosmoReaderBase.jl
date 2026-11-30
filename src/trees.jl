@@ -713,10 +713,9 @@ function main_branch(h::Union{Halo,Subhalo}; kwargs...)
 end
 
 
-# Returns the element of `nodes` or `start` with the scale factor closest to that at redshift `z`. The iteration
-# stops after the first element beyond `z`, as determined by `isbeyond(z_node, z)`.
-# Returns the node of `start` and `nodes` whose scale factor is closest to the one at `z`, or `nothing` if `start` is
-# already beyond `z`, i.e. `z` lies in the other direction of the tree.
+# Returns the node of `start` and `nodes` whose scale factor is closest to the one at redshift `z`, or `nothing` if
+# `start` is already beyond `z`, i.e. `z` lies in the other direction of the tree. The iteration stops after the
+# first node beyond `z`, as determined by `isbeyond(z_node, z)`.
 function _closest_to_redshift(start, nodes, z::Real, isbeyond)
     current = prev = start
     current_z = prev_z = redshift(get_snapshot(start))
