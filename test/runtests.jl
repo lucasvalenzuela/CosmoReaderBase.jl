@@ -2051,6 +2051,7 @@ end
             :node_props =>
                 ["Merger tree/Properties/property :SubhaloMass", "Merger tree/Properties/property :pos"],
             :no_first_progenitor => ["Merger tree/Relations/MergerTreeInterface/Descendants"],
+            :tree_cycle => ["Merger tree/Relations/MergerTreeInterface/Progenitors"],
             :velocity_property => ["Particles/Particles by ID in other units", "Particles/Velocity property"],
             :halo_order => ["Halo/read_halos", "Subhalo/read_subhalos"],
             :property_tables => ["Particle types and properties"],

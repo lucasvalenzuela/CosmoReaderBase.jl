@@ -499,7 +499,7 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops, f
         @test get_tree(node) == tree
 
         @testset "Relations" begin
-            MergerTreeInterface.test_interface(_related_nodes(node); fof)
+            MergerTreeInterface.test_interface(_related_nodes(node, _MAXSTEPS); fof, maxsteps=_MAXSTEPS)
         end
 
         @testset "Properties" begin
@@ -515,10 +515,17 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops, f
     end
 end
 
-# The nodes of the main branch of `node` and their direct progenitors.
-function _related_nodes(node::AbstractSimulationMergerTreeNode)
-    branch = collect(main_branch(node))
-    return unique!([branch; [prog for n in branch for prog in direct_progenitors(n)]])
+# The maximum number of steps along a chain of related nodes, beyond which the chain counts as not ending.
+const _MAXSTEPS = 10^6
+
+# The nodes of the main branch of `node` and their direct progenitors. The chains of nodes are cut after `maxsteps`
+# steps, so that MergerTreeInterface.test_interface reports chains that do not end.
+function _related_nodes(node::AbstractSimulationMergerTreeNode, maxsteps)
+    progenitors = collect(Iterators.take(first_progenitors(node), maxsteps))
+    branch = [reverse!(progenitors); node; collect(Iterators.take(descendants(node), maxsteps))]
+    return unique!(
+        [branch; [prog for n in branch for prog in Iterators.take(direct_progenitors(n), maxsteps)]],
+    )
 end
 
 end
