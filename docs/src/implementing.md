@@ -187,10 +187,11 @@ the merger trees with [MergerTreeInterface](https://github.com/lucasvalenzuela/M
 - Subtype [`AbstractSimulationMergerTreeNode`](@ref) for the merger tree nodes, the former
   `CosmoReaderBase.AbstractMergerTreeNode`. `CosmoReaderBase.AbstractMergerTreeNode` no longer exists.
 - Return nodes of the same type as the passed node from
-  [`first_progenitor`](@extref MergerTreeInterface.first_progenitor), [`descendant`](@extref MergerTreeInterface.descendant), and
+  [`first_progenitor`](@extref MergerTreeInterface.first_progenitor),
+  [`descendant`](@extref MergerTreeInterface.descendant), and
   [`next_progenitor_sibling`](@extref MergerTreeInterface.next_progenitor_sibling), with return types that are
-  inferred as `Union{Nothing,typeof(node)}`. The methods defined for `CosmoReaderBase.first_progenitor` and the
-  other functions extend the functions of MergerTreeInterface, which are the same functions.
+  inferred as `Union{Nothing,typeof(node)}`. CosmoReaderBase reexports these functions from MergerTreeInterface, so
+  methods defined for `CosmoReaderBase.first_progenitor` and the others need no change.
 - Implement [`==`](@extref Base.:(==)) and [`hash`](@extref Base.hash) for the nodes if `===` does not identify the
   nodes of the same halo.
 - Implement [`first_halo_in_fof`](@extref MergerTreeInterface.first_halo_in_fof) and
@@ -198,6 +199,9 @@ the merger trees with [MergerTreeInterface](https://github.com/lucasvalenzuela/M
   groups, and test them with `fof=true` in [`test_interface`](@ref CosmoReaderBase.test_interface).
 - Expect an `ErrorException` instead of an `ArgumentError` from the traversal functions for inconsistent merger
   trees, e.g., in the tests of the reader.
+- Pass a `subhaloid` to [`test_interface`](@ref CosmoReaderBase.test_interface) whose subhalo is not the first
+  progenitor of its descendant, so that the progenitor siblings are tested. `test_interface` now tests the merger
+  tree with [`MergerTreeInterface.test_interface`](@extref), which also checks the inferred return types and `==`.
 
 ## Updating a reader from version 0.2
 
