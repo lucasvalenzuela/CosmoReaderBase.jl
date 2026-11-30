@@ -19,6 +19,7 @@ include("testinterface.jl")
 function __init__()
     Base.Experimental.register_error_hint(MethodError) do io, exc, _, _
         exc.f === test_interface &&
+            isnothing(Base.get_extension(CosmoReaderBase, :CosmoReaderBaseTestExt)) &&
             print(io, "\ntest_interface is defined when Test is loaded, e.g., with `using Test`.")
     end
 end
