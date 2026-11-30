@@ -3,6 +3,21 @@ module CosmoReaderBase
 import Cosmology
 import Cosmology: cosmology, lookback_time, scale_factor
 using CosmoParticles
+import MergerTreeInterface
+import MergerTreeInterface:
+    first_progenitor,
+    descendant,
+    next_progenitor_sibling,
+    get_tree,
+    first_progenitor_sibling,
+    prev_progenitor_sibling,
+    first_progenitors,
+    first_progenitors_and_self,
+    descendants,
+    descendants_and_self,
+    direct_progenitors,
+    progenitor_siblings,
+    main_branch
 using OrderedCollections: OrderedDict
 using Unitful
 

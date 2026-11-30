@@ -1875,15 +1875,17 @@ end
         @test main_branch(sub2) isa Vector{typeof(sub2)}
         # a node that its descendant does not have as progenitor makes the merger tree inconsistent
         st = get_snapshot(mocksim(; defect=:tree_siblings), 1)
-        @test_throws "the merger tree is inconsistent: the node is not among the progenitors of its descendant" prev_progenitor_sibling(
-            Subhalo(st, 2),
-        )
+        nodet = get_tree_node(Subhalo(st, 2))
+        @test_throws ErrorException(
+            "inconsistent merger tree at $(repr(nodet)): the halo is not a progenitor of its descendant",
+        ) prev_progenitor_sibling(Subhalo(st, 2))
         # a descendant without a first progenitor makes the merger tree inconsistent
         sf = get_snapshot(mocksim(; defect=:no_first_progenitor), 1)
+        nodef = get_tree_node(Subhalo(sf, 2))
         for f in (first_progenitor_sibling, prev_progenitor_sibling)
-            @test_throws "the merger tree is inconsistent: the node is not among the progenitors of its descendant" f(
-                Subhalo(sf, 2),
-            )
+            @test_throws ErrorException(
+                "inconsistent merger tree at $(repr(nodef)): the descendant of the halo has no progenitors",
+            ) f(Subhalo(sf, 2))
         end
         # merger tree nodes can hold properties that subhalos lack
         @test has_prop(node, :SubhaloMass) && !has_prop(get_subhalo(node), :SubhaloMass)
@@ -1949,16 +1951,12 @@ end
             ]
                 it = f(node)
                 @test eltype(it) == N
-                @test Base.infer_return_type(iterate, (typeof(it),)) <:
-                      Union{Nothing,Tuple{N,Union{Nothing,N}}}
-                @test Base.infer_return_type(iterate, (typeof(it), N)) <:
-                      Union{Nothing,Tuple{N,Union{Nothing,N}}}
+                @test Base.infer_return_type(iterate, (typeof(it),)) <: Union{Nothing,Tuple{N,N}}
+                @test Base.infer_return_type(iterate, (typeof(it), N)) <: Union{Nothing,Tuple{N,N}}
                 @test length(collect(it)) == n
                 hit = f(sub(s2, 1))
-                @test Base.infer_return_type(iterate, (typeof(hit),)) <:
-                      Union{Nothing,Tuple{S,Union{Nothing,N}}}
-                @test Base.infer_return_type(iterate, (typeof(hit), N)) <:
-                      Union{Nothing,Tuple{S,Union{Nothing,N}}}
+                @test Base.infer_return_type(iterate, (typeof(hit),)) <: Union{Nothing,Tuple{S,N}}
+                @test Base.infer_return_type(iterate, (typeof(hit), N)) <: Union{Nothing,Tuple{S,N}}
                 @test length(collect(hit)) == n
             end
         end

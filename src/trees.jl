@@ -12,17 +12,20 @@ abstract type AbstractMergerTree{S} end
 Base.broadcastable(tree::AbstractMergerTree) = Ref(tree)
 
 """
-    abstract type AbstractSimulationMergerTreeNode end
+    abstract type AbstractSimulationMergerTreeNode <: MergerTreeInterface.AbstractMergerTreeNode end
 
 Abstract type representing a halo in the merger tree of a simulation.
+
+The nodes implement the interface of
+[`MergerTreeInterface.AbstractMergerTreeNode`](@extref), which provides the functions that traverse the
+merger tree, such as [`first_progenitor`](@extref MergerTreeInterface.first_progenitor) and
+[`first_progenitors`](@extref MergerTreeInterface.first_progenitors).
 
 This type is not exported; it is accessible as `CosmoReaderBase.AbstractSimulationMergerTreeNode`.
 
 The methods that subtypes implement are listed in [Implementing a Reader](@ref).
 """
-abstract type AbstractSimulationMergerTreeNode end
-
-Base.broadcastable(node::AbstractSimulationMergerTreeNode) = Ref(node)
+abstract type AbstractSimulationMergerTreeNode <: MergerTreeInterface.AbstractMergerTreeNode end
 
 """
     get_tree(halo::AbstractHalo) -> AbstractMergerTree
@@ -324,15 +327,26 @@ function get_tree_node(tree::AbstractMergerTree, h::Halo)
     return get_tree_node(tree, s)
 end
 
-function first_progenitor end
+for func in [
+    :first_progenitor,
+    :descendant,
+    :next_progenitor_sibling,
+    :prev_progenitor_sibling,
+    :first_progenitor_sibling,
+]
+    @eval $func(h::Union{Halo,Subhalo}; kwargs...) =
+        _halo_of_node(h, $func(get_tree_node(h; kwargs...)::AbstractSimulationMergerTreeNode))
+end
 
 """
-    first_progenitor(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
-    first_progenitor(halonode::AbstractSimulationMergerTreeNode) -> Union{AbstractSimulationMergerTreeNode,Nothing}
+    first_progenitor(halo::Union{Halo,Subhalo}; kwargs...) -> Union{typeof(halo),Nothing}
 
 Returns the first or main progenitor of the halo, or `nothing` if it does not exist.
 
 The progenitor is not necessarily from the immediate previous snapshot of the passed halo.
+
+The keyword arguments are passed on to [`get_tree`](@ref get_tree(::AbstractHalo)). For merger tree nodes, see
+[`first_progenitor`](@extref MergerTreeInterface.first_progenitor).
 
 # Examples
 ```jldoctest
@@ -345,17 +359,17 @@ julia> first_progenitor(Subhalo(snapshot, 1))
 Subhalo 1 at z = 2.0 in Box
 ```
 """
-first_progenitor(::AbstractSimulationMergerTreeNode)
-
-function descendant end
+first_progenitor(::Union{Halo,Subhalo})
 
 """
-    descendant(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
-    descendant(halonode::AbstractSimulationMergerTreeNode) -> Union{AbstractSimulationMergerTreeNode,Nothing}
+    descendant(halo::Union{Halo,Subhalo}; kwargs...) -> Union{typeof(halo),Nothing}
 
 Returns the descendant of the halo, or `nothing` if it does not exist.
 
 The descendant is not necessarily from the immediate next snapshot of the passed halo.
+
+The keyword arguments are passed on to [`get_tree`](@ref get_tree(::AbstractHalo)). For merger tree nodes, see
+[`descendant`](@extref MergerTreeInterface.descendant).
 
 # Examples
 ```jldoctest
@@ -368,18 +382,18 @@ julia> descendant(Subhalo(snapshot, 2))
 Subhalo 1 at z = 0.0 in Box
 ```
 """
-descendant(::AbstractSimulationMergerTreeNode)
-
-function next_progenitor_sibling end
+descendant(::Union{Halo,Subhalo})
 
 """
-    next_progenitor_sibling(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
-    next_progenitor_sibling(halonode::AbstractSimulationMergerTreeNode) -> Union{AbstractSimulationMergerTreeNode,Nothing}
+    next_progenitor_sibling(halo::Union{Halo,Subhalo}; kwargs...) -> Union{typeof(halo),Nothing}
 
 Returns the next progenitor sibling of the halo, or `nothing` if it does not exist.
 
 Next progenitor sibling means the next halo that has the same descendant as the passed halo.
 The sibling progenitor is not necessarily from the same snapshot as the passed halo.
+
+The keyword arguments are passed on to [`get_tree`](@ref get_tree(::AbstractHalo)). For merger tree nodes, see
+[`next_progenitor_sibling`](@extref MergerTreeInterface.next_progenitor_sibling).
 
 # Examples
 ```jldoctest
@@ -392,21 +406,18 @@ julia> next_progenitor_sibling(Subhalo(snapshot, 1))
 Subhalo 2 at z = 1.0 in Box
 ```
 """
-next_progenitor_sibling(::AbstractSimulationMergerTreeNode)
-
-# Throws for a node that is not among the progenitors of its descendant.
-_throw_inconsistent_tree() = throw(
-    ArgumentError("the merger tree is inconsistent: the node is not among the progenitors of its descendant"),
-)
+next_progenitor_sibling(::Union{Halo,Subhalo})
 
 """
-    prev_progenitor_sibling(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
-    prev_progenitor_sibling(halonode::AbstractSimulationMergerTreeNode) -> Union{AbstractSimulationMergerTreeNode,Nothing}
+    prev_progenitor_sibling(halo::Union{Halo,Subhalo}; kwargs...) -> Union{typeof(halo),Nothing}
 
 Returns the previous progenitor sibling of the halo, or `nothing` if it does not exist.
 
 Previous progenitor sibling means the halo before the passed halo among the halos with the same descendant.
 The sibling progenitor is not necessarily from the same snapshot as the passed halo.
+
+The keyword arguments are passed on to [`get_tree`](@ref get_tree(::AbstractHalo)). For merger tree nodes, see
+[`prev_progenitor_sibling`](@extref MergerTreeInterface.prev_progenitor_sibling).
 
 # Examples
 ```jldoctest
@@ -419,27 +430,19 @@ julia> prev_progenitor_sibling(Subhalo(snapshot, 2))
 Subhalo 1 at z = 1.0 in Box
 ```
 """
-function prev_progenitor_sibling(node::AbstractSimulationMergerTreeNode)
-    sibling_node = first_progenitor_sibling(node)
-    isnothing(sibling_node) && return nothing # node has no descendant
-    sibling_node == node && return nothing # node is the first sibling
-    while true
-        next_sibling_node = next_progenitor_sibling(sibling_node)
-        isnothing(next_sibling_node) && _throw_inconsistent_tree()
-        next_sibling_node == node && return sibling_node
-        sibling_node = next_sibling_node
-    end
-end
+prev_progenitor_sibling(::Union{Halo,Subhalo})
 
 """
-    first_progenitor_sibling(halo::AbstractHalo) -> Union{AbstractHalo,Nothing}
-    first_progenitor_sibling(halonode::AbstractSimulationMergerTreeNode) -> Union{AbstractSimulationMergerTreeNode,Nothing}
+    first_progenitor_sibling(halo::Union{Halo,Subhalo}; kwargs...) -> Union{typeof(halo),Nothing}
 
 Returns the first or main progenitor sibling of the halo, or `nothing` if it does not exist.
 
 First progenitor sibling means the first progenitor of the descendant of the passed halo, i.e., the halo that the
 passed halo merged into, or the passed halo itself if it is the first progenitor.
 The sibling progenitor is not necessarily from the same snapshot as the passed halo.
+
+The keyword arguments are passed on to [`get_tree`](@ref get_tree(::AbstractHalo)). For merger tree nodes, see
+[`first_progenitor_sibling`](@extref MergerTreeInterface.first_progenitor_sibling).
 
 # Examples
 ```jldoctest
@@ -455,64 +458,13 @@ julia> first_progenitor_sibling(Subhalo(snapshot, 1))
 Subhalo 1 at z = 1.0 in Box
 ```
 """
-function first_progenitor_sibling(node::AbstractSimulationMergerTreeNode)
-    desc = descendant(node)
-    isnothing(desc) && return nothing
-    first = first_progenitor(desc)
-    isnothing(first) && _throw_inconsistent_tree()
-    return first
-end
+first_progenitor_sibling(::Union{Halo,Subhalo})
 
 
-# The iterators over the relations of a merger tree node hold that node, and are shown as the calls that create them.
-struct FirstProgenitors{N<:AbstractSimulationMergerTreeNode}
-    node::N
-    self::Bool
-end
-
-struct Descendants{N<:AbstractSimulationMergerTreeNode}
-    node::N
-    self::Bool
-end
-
-struct DirectProgenitors{N<:AbstractSimulationMergerTreeNode}
-    node::N
-end
-
-struct ProgenitorSiblings{N<:AbstractSimulationMergerTreeNode}
-    node::N
-end
-
-const NodeIterator{N} = Union{FirstProgenitors{N},Descendants{N},DirectProgenitors{N},ProgenitorSiblings{N}}
-
-Base.eltype(::Type{<:NodeIterator{N}}) where {N} = N
-Base.IteratorSize(::Type{<:NodeIterator}) = Base.SizeUnknown()
-
-# The first node of the iterator, and the node that follows `node`.
-_first_node(S::FirstProgenitors) = S.self ? S.node : first_progenitor(S.node)
-_first_node(S::Descendants) = S.self ? S.node : descendant(S.node)
-_first_node(S::DirectProgenitors) = first_progenitor(S.node)
-_first_node(S::ProgenitorSiblings) = next_progenitor_sibling(S.node)
-_next_node(::FirstProgenitors, node) = first_progenitor(node)
-_next_node(::Descendants, node) = descendant(node)
-_next_node(::Union{DirectProgenitors,ProgenitorSiblings}, node) = next_progenitor_sibling(node)
-
-Base.iterate(S::NodeIterator, node=_first_node(S)) = isnothing(node) ? nothing : (node, _next_node(S, node))
-
-_function_name(S::FirstProgenitors) = S.self ? "first_progenitors_and_self" : "first_progenitors"
-_function_name(S::Descendants) = S.self ? "descendants_and_self" : "descendants"
-_function_name(::DirectProgenitors) = "direct_progenitors"
-_function_name(::ProgenitorSiblings) = "progenitor_siblings"
-
-function Base.show(io::IO, S::NodeIterator)
-    print(io, _function_name(S), "(")
-    show(io, S.node)
-    print(io, ")")
-    return nothing
-end
-
-# Iterator over the halos or subhalos of the nodes of `nodes`, which iterates over relations of `halo`.
-struct HaloRelations{H<:Union{Halo,Subhalo},I<:NodeIterator}
+# Iterator over the halos or subhalos of the nodes of `nodes`, which iterates over the relation `f` of `halo`, so
+# that it is shown as the call `f(halo)`.
+struct HaloRelations{F,H<:Union{Halo,Subhalo},I}
+    f::F
     halo::H
     nodes::I
 end
@@ -528,23 +480,37 @@ function Base.iterate(S::HaloRelations, state...)
 end
 
 function Base.show(io::IO, S::HaloRelations)
-    print(io, _function_name(S.nodes), "(")
+    print(io, nameof(S.f), "(")
     show(io, S.halo)
     _print_snapshot(io, get_snapshot(S.halo))
     print(io, ")")
     return nothing
 end
 
+for func in [
+    :first_progenitors,
+    :first_progenitors_and_self,
+    :descendants,
+    :descendants_and_self,
+    :direct_progenitors,
+    :progenitor_siblings,
+]
+    @eval $func(h::Union{Halo,Subhalo}; kwargs...) =
+        HaloRelations($func, h, $func(get_tree_node(h; kwargs...)::AbstractSimulationMergerTreeNode))
+end
+
 """
-    first_progenitors(halo::AbstractHalo)
-    first_progenitors(halonode::AbstractSimulationMergerTreeNode)
+    first_progenitors(halo::Union{Halo,Subhalo}; kwargs...)
 
 Returns an iterator over the respective first progenitors of the passed halo back through the snapshots.
 
 Note it is possible that snapshots are skipped from one halo to its progenitor due to halos not always
 being identified in all snapshots.
 
-Also see [`first_progenitors_and_self`](@ref).
+The keyword arguments are passed on to [`get_tree`](@ref get_tree(::AbstractHalo)). For merger tree nodes, see
+[`first_progenitors`](@extref MergerTreeInterface.first_progenitors).
+
+Also see [`first_progenitors_and_self`](@ref first_progenitors_and_self(::Union{Halo,Subhalo})).
 
 # Examples
 ```jldoctest
@@ -562,11 +528,10 @@ julia> [redshift(prog) for prog in first_progenitors(subhalo)]
  2.0
 ```
 """
-first_progenitors(node::AbstractSimulationMergerTreeNode) = FirstProgenitors(node, false)
+first_progenitors(::Union{Halo,Subhalo})
 
 """
-    first_progenitors_and_self(halo::AbstractHalo)
-    first_progenitors_and_self(halonode::AbstractSimulationMergerTreeNode)
+    first_progenitors_and_self(halo::Union{Halo,Subhalo}; kwargs...)
 
 Returns an iterator over the halo and its respective first progenitors of the passed halo back through
 the snapshots.
@@ -574,7 +539,10 @@ the snapshots.
 Note it is possible that snapshots are skipped from one halo to its progenitor due to halos not always
 being identified in all snapshots.
 
-Also see [`first_progenitors`](@ref).
+The keyword arguments are passed on to [`get_tree`](@ref get_tree(::AbstractHalo)). For merger tree nodes, see
+[`first_progenitors_and_self`](@extref MergerTreeInterface.first_progenitors_and_self).
+
+Also see [`first_progenitors`](@ref first_progenitors(::Union{Halo,Subhalo})).
 
 # Examples
 ```jldoctest
@@ -590,19 +558,20 @@ julia> [redshift(prog) for prog in first_progenitors_and_self(subhalo)]
  2.0
 ```
 """
-first_progenitors_and_self(node::AbstractSimulationMergerTreeNode) = FirstProgenitors(node, true)
-
+first_progenitors_and_self(::Union{Halo,Subhalo})
 
 """
-    descendants(halo::AbstractHalo)
-    descendants(halonode::AbstractSimulationMergerTreeNode)
+    descendants(halo::Union{Halo,Subhalo}; kwargs...)
 
 Returns an iterator over the respective descendants of the passed halo forward through the snapshots.
 
 Note it is possible that snapshots are skipped from one halo to its descendant due to halos not always
 being identified in all snapshots.
 
-Also see [`descendants_and_self`](@ref).
+The keyword arguments are passed on to [`get_tree`](@ref get_tree(::AbstractHalo)). For merger tree nodes, see
+[`descendants`](@extref MergerTreeInterface.descendants).
+
+Also see [`descendants_and_self`](@ref descendants_and_self(::Union{Halo,Subhalo})).
 
 # Examples
 ```jldoctest
@@ -617,11 +586,10 @@ julia> [redshift(desc) for desc in descendants(subhalo)]
  0.0
 ```
 """
-descendants(node::AbstractSimulationMergerTreeNode) = Descendants(node, false)
+descendants(::Union{Halo,Subhalo})
 
 """
-    descendants_and_self(halo::AbstractHalo)
-    descendants_and_self(halonode::AbstractSimulationMergerTreeNode)
+    descendants_and_self(halo::Union{Halo,Subhalo}; kwargs...)
 
 Returns an iterator over the halo and its respective descendants forward through
 the snapshots.
@@ -629,7 +597,10 @@ the snapshots.
 Note it is possible that snapshots are skipped from one halo to its descendant due to halos not always
 being identified in all snapshots.
 
-Also see [`descendants`](@ref).
+The keyword arguments are passed on to [`get_tree`](@ref get_tree(::AbstractHalo)). For merger tree nodes, see
+[`descendants_and_self`](@extref MergerTreeInterface.descendants_and_self).
+
+Also see [`descendants`](@ref descendants(::Union{Halo,Subhalo})).
 
 # Examples
 ```jldoctest
@@ -645,11 +616,10 @@ julia> [redshift(desc) for desc in descendants_and_self(subhalo)]
  0.0
 ```
 """
-descendants_and_self(node::AbstractSimulationMergerTreeNode) = Descendants(node, true)
+descendants_and_self(::Union{Halo,Subhalo})
 
 """
-    direct_progenitors(halo::AbstractHalo)
-    direct_progenitors(halonode::AbstractSimulationMergerTreeNode)
+    direct_progenitors(halo::Union{Halo,Subhalo}; kwargs...)
 
 Returns an iterator over all direct progenitors of the passed halo starting with the largest.
 
@@ -657,7 +627,10 @@ Note it is possible that not all direct progenitors are from the same snapshot d
 being identified in all snapshots.
 It is also possible that the halos following the first are not ordered by size or mass.
 
-Also see [`progenitor_siblings`](@ref).
+The keyword arguments are passed on to [`get_tree`](@ref get_tree(::AbstractHalo)). For merger tree nodes, see
+[`direct_progenitors`](@extref MergerTreeInterface.direct_progenitors).
+
+Also see [`progenitor_siblings`](@ref progenitor_siblings(::Union{Halo,Subhalo})).
 
 # Examples
 ```jldoctest
@@ -672,14 +645,13 @@ julia> [prog.id for prog in direct_progenitors(subhalo)]
  2
 ```
 """
-direct_progenitors(node::AbstractSimulationMergerTreeNode) = DirectProgenitors(node)
+direct_progenitors(::Union{Halo,Subhalo})
 
 """
-    progenitor_siblings(halo::AbstractHalo)
-    progenitor_siblings(halonode::AbstractSimulationMergerTreeNode)
+    progenitor_siblings(halo::Union{Halo,Subhalo}; kwargs...)
 
-Returns an iterator over the progenitor siblings that follow the passed halo node, i.e., the halos reached by
-repeatedly calling [`next_progenitor_sibling`](@ref).
+Returns an iterator over the progenitor siblings that follow the passed halo, i.e., the halos reached by
+repeatedly calling [`next_progenitor_sibling`](@ref next_progenitor_sibling(::Union{Halo,Subhalo})).
 
 For the first progenitor of a descendant, these are all smaller halos that merge into the same descendant. For any
 other progenitor, the siblings that come before it are not included, and neither is the halo itself.
@@ -688,7 +660,10 @@ Note it is possible that not all progenitor siblings are from the same snapshot 
 not always being identified in all snapshots.
 Depending on the merger tree, these will not necessarily be ordered by size or mass.
 
-Also see [`direct_progenitors`](@ref).
+The keyword arguments are passed on to [`get_tree`](@ref get_tree(::AbstractHalo)). For merger tree nodes, see
+[`progenitor_siblings`](@extref MergerTreeInterface.progenitor_siblings).
+
+Also see [`direct_progenitors`](@ref direct_progenitors(::Union{Halo,Subhalo})).
 
 # Examples
 ```jldoctest
@@ -702,19 +677,20 @@ julia> [sibling.id for sibling in progenitor_siblings(subhalo)]
  2
 ```
 """
-progenitor_siblings(node::AbstractSimulationMergerTreeNode) = ProgenitorSiblings(node)
+progenitor_siblings(::Union{Halo,Subhalo})
 
 """
-    main_branch(halo::AbstractHalo) -> Vector
-    main_branch(halonode::AbstractSimulationMergerTreeNode) -> Vector
+    main_branch(halo::Union{Halo,Subhalo}; kwargs...) -> Vector
 
 Returns a vector of the first progenitors of the passed halo, the halo, and its descendants, from the earliest to the
-latest in time. Unlike [`first_progenitors`](@ref) and [`descendants`](@ref), which return lazy iterators,
-`main_branch` traverses the whole branch of the merger tree when it is called.
+latest in time. Unlike [`first_progenitors`](@ref first_progenitors(::Union{Halo,Subhalo})) and
+[`descendants`](@ref descendants(::Union{Halo,Subhalo})), which return lazy iterators, `main_branch` traverses the
+whole branch of the merger tree when it is called.
 
 If the halo merges into a halo that it is not the first progenitor of, the descendants are those of that halo.
 
-Also see [`first_progenitors`](@ref) and [`descendants`](@ref).
+The keyword arguments are passed on to [`get_tree`](@ref get_tree(::AbstractHalo)). For merger tree nodes, see
+[`main_branch`](@extref MergerTreeInterface.main_branch).
 
 # Examples
 ```jldoctest
@@ -730,44 +706,10 @@ julia> [redshift(halo) for halo in main_branch(subhalo)]
  0.0
 ```
 """
-main_branch(node::AbstractSimulationMergerTreeNode) =
-    [reverse!(collect(first_progenitors(node))); node; collect(descendants(node))]
 function main_branch(h::Union{Halo,Subhalo}; kwargs...)
     node = get_tree_node(h; kwargs...)::AbstractSimulationMergerTreeNode
-    progenitors = collect(HaloRelations(h, first_progenitors(node)))
-    return [reverse!(progenitors); h; collect(HaloRelations(h, descendants(node)))]
-end
-
-
-for func in [
-    :first_progenitor,
-    :descendant,
-    :next_progenitor_sibling,
-    :prev_progenitor_sibling,
-    :first_progenitor_sibling,
-]
-    quote
-        function $func(h::Halo; kwargs...)
-            node = $func(get_tree_node(h; kwargs...))
-            return isnothing(node) ? nothing : get_halo(node)
-        end
-        function $func(h::Subhalo; kwargs...)
-            node = $func(get_tree_node(h; kwargs...))
-            return isnothing(node) ? nothing : get_subhalo(node)
-        end
-    end |> eval
-end
-
-for func in [
-    :first_progenitors,
-    :first_progenitors_and_self,
-    :descendants,
-    :descendants_and_self,
-    :direct_progenitors,
-    :progenitor_siblings,
-]
-    @eval $func(h::Union{Halo,Subhalo}; kwargs...) =
-        HaloRelations(h, $func(get_tree_node(h; kwargs...)::AbstractSimulationMergerTreeNode))
+    progenitors = collect(HaloRelations(first_progenitors, h, first_progenitors(node)))
+    return [reverse!(progenitors); h; collect(HaloRelations(descendants, h, descendants(node)))]
 end
 
 
