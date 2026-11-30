@@ -9,14 +9,18 @@ import MergerTreeInterface:
     descendant,
     next_progenitor_sibling,
     get_tree,
+    first_halo_in_fof,
+    next_halo_in_fof,
     first_progenitor_sibling,
     prev_progenitor_sibling,
+    prev_halo_in_fof,
     first_progenitors,
     first_progenitors_and_self,
     descendants,
     descendants_and_self,
     direct_progenitors,
     progenitor_siblings,
+    halos_in_fof,
     main_branch
 using OrderedCollections: OrderedDict
 using Unitful
@@ -108,12 +112,16 @@ export
     next_progenitor_sibling,
     prev_progenitor_sibling,
     first_progenitor_sibling,
+    first_halo_in_fof,
+    next_halo_in_fof,
+    prev_halo_in_fof,
     first_progenitors,
     first_progenitors_and_self,
     descendants,
     descendants_and_self,
     direct_progenitors,
     progenitor_siblings,
+    halos_in_fof,
     main_branch
 
 # interface for packages that implement simulation types
