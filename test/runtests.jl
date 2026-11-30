@@ -2075,6 +2075,17 @@ end
             @test failing_testsets(only(ts.results)) == failing
         end
 
+        # the progenitor siblings are tested with a subhalo that is not the first progenitor of its descendant
+        ts = @testset CollectingTestSet "siblings" begin
+            CRB.test_interface(
+                mocksim(; defect=:tree_siblings);
+                snapid=2,
+                typeprops=[:dm => [:mass]],
+                subhaloid=2,
+            )
+        end
+        @test failing_testsets(only(ts.results)) == ["Merger tree/Relations/MergerTreeInterface/Descendants"]
+
         # the merger tree is tested for FoF groups with fof=true, which the mock nodes do not implement
         ts = @testset CollectingTestSet "fof" begin
             CRB.test_interface(mocksim(); snapid=2, typeprops=[:dm => [:mass]], subhaloid=1, fof=true)
