@@ -9,14 +9,14 @@ CurrentModule = CosmoReaderBase
 ```@docs
 AbstractMergerTree
 get_simulation(::AbstractMergerTree)
-AbstractMergerTreeNode
+AbstractSimulationMergerTreeNode
 get_tree(::AbstractHalo)
-get_tree(::AbstractMergerTreeNode)
-get_snapshot(::AbstractMergerTreeNode)
-has_prop(::AbstractMergerTreeNode, prop)
-read_prop(::AbstractMergerTreeNode, prop)
-get_halo(::AbstractMergerTreeNode)
-get_subhalo(::AbstractMergerTreeNode)
+get_tree(::AbstractSimulationMergerTreeNode)
+get_snapshot(::AbstractSimulationMergerTreeNode)
+has_prop(::AbstractSimulationMergerTreeNode, prop)
+read_prop(::AbstractSimulationMergerTreeNode, prop)
+get_halo(::AbstractSimulationMergerTreeNode)
+get_subhalo(::AbstractSimulationMergerTreeNode)
 get_tree_node
 ```
 
@@ -26,7 +26,7 @@ The functions take subhalos, halos, or merger tree nodes. In the default impleme
 of subhalos: a halo stands for the node of its main subhalo, and the nodes found from it are returned as the halos of
 their subhalos. Since several subhalos can belong to the same halo, the progenitor siblings and direct progenitors of
 a halo can include the halo itself or the same halo more than once. Readers whose merger trees have nodes for halos
-can implement [`get_halo(::AbstractMergerTreeNode)`](@ref) and
+can implement [`get_halo(::AbstractSimulationMergerTreeNode)`](@ref) and
 [`get_tree_node(::AbstractMergerTree, ::Halo)`](@ref) to change this (see the developer documentation below).
 
 ```@docs
@@ -54,10 +54,10 @@ main_branch
 ## Developer documentation
 
 In the default implementation, only subhalos are assumed to have equivalent halo nodes in a merger tree.
-If this is not the case, [`get_halo(::AbstractMergerTreeNode)`](@ref) and [`get_tree_node(::AbstractMergerTree, ::Halo)`](@ref) have to
+If this is not the case, [`get_halo(::AbstractSimulationMergerTreeNode)`](@ref) and [`get_tree_node(::AbstractMergerTree, ::Halo)`](@ref) have to
 be implemented.
 
 ```@docs
-read_prop_simunits(::AbstractMergerTreeNode, ::Symbol)
+read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Symbol)
 convert_halonode_prop
 ```

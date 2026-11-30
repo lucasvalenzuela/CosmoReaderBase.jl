@@ -31,7 +31,7 @@ A reader defines subtypes of the following types:
   [`CosmoSimulation`](@ref) with that configuration, or alternatively [`AbstractCosmoSimulation`](@ref) for the
   simulation
 - [`AbstractSnapshot`](@ref) for the snapshots
-- [`AbstractMergerTree`](@ref) and [`AbstractMergerTreeNode`](@ref) for the merger tree and its nodes, if the
+- [`AbstractMergerTree`](@ref) and [`AbstractSimulationMergerTreeNode`](@ref) for the merger tree and its nodes, if the
   simulation has a merger tree
 
 Particles are read into a [`SimulationParticleCollection`](@ref), and halos and subhalos are represented by
@@ -133,16 +133,16 @@ The [`Halos`](@ref) and [`Subhalos`](@ref) returned by `read_halos` and `read_su
 | [`get_tree_node(tree, subhalo)`](@ref get_tree_node(::AbstractMergerTree, ::Subhalo))   |                    |                                          |
 | [`get_tree_node(tree, halo)`](@ref get_tree_node(::AbstractMergerTree, ::Halo))         |                    | if the tree represents `Halo`s           |
 | [`get_subhalo(node)`](@ref get_subhalo)                                                 |                    |                                          |
-| [`get_halo(node)`](@ref get_halo(::AbstractMergerTreeNode))                             |                    | if the tree represents `Halo`s           |
+| [`get_halo(node)`](@ref get_halo(::AbstractSimulationMergerTreeNode))                             |                    | if the tree represents `Halo`s           |
 | [`first_progenitor(node)`](@ref first_progenitor)                                       |                    |                                          |
 | [`descendant(node)`](@ref descendant)                                                   |                    |                                          |
 | [`next_progenitor_sibling(node)`](@ref next_progenitor_sibling)                         |                    |                                          |
-| [`has_prop(node, prop)`](@ref has_prop(::AbstractMergerTreeNode, prop))                 |                    |                                          |
-| [`read_prop_simunits(node, prop)`](@ref read_prop_simunits(::AbstractMergerTreeNode, ::Symbol)) |            |                                          |
+| [`has_prop(node, prop)`](@ref has_prop(::AbstractSimulationMergerTreeNode, prop))                 |                    |                                          |
+| [`read_prop_simunits(node, prop)`](@ref read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Symbol)) |            |                                          |
 | [`convert_halonode_prop(val, prop, node)`](@ref convert_halonode_prop)                  | `units`, `unitful` | without defaults                         |
 | [`==`](@extref Base.:(==))                                                              |                    | used by the traversal methods            |
 | [`get_simulation(tree)`](@ref get_simulation(::AbstractMergerTree))                     |                    | if `simulation` is not a field           |
-| [`get_tree(node)`](@ref get_tree(::AbstractMergerTreeNode)), [`get_snapshot(node)`](@ref get_snapshot(::AbstractMergerTreeNode)) | | if `tree` and `snapshot` are not fields |
+| [`get_tree(node)`](@ref get_tree(::AbstractSimulationMergerTreeNode)), [`get_snapshot(node)`](@ref get_snapshot(::AbstractSimulationMergerTreeNode)) | | if `tree` and `snapshot` are not fields |
 
 The other traversal functions, such as [`first_progenitors`](@ref) and [`descendant_at`](@ref), can be implemented
 for performance.

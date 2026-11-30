@@ -6,7 +6,7 @@ using CosmoReaderBase:
     AbstractCosmoSimulation,
     AbstractHalo,
     AbstractMergerTree,
-    AbstractMergerTreeNode,
+    AbstractSimulationMergerTreeNode,
     _add_prop,
     get_id,
     get_name,
@@ -491,7 +491,7 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops)
         @test tree isa AbstractMergerTree
         @test get_simulation(tree) == sim
         node = get_tree_node(tree, subhalo)
-        @test node isa AbstractMergerTreeNode
+        @test node isa AbstractSimulationMergerTreeNode
         @test get_subhalo(node) == subhalo
         @test get_snapshot(node) == get_snapshot(subhalo)
         @test get_tree(node) == tree

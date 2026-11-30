@@ -34,7 +34,7 @@ The keyword argument `defect` of `mocksim` breaks one part of the implementation
 module MockSims
 
 using CosmoReaderBase
-using CosmoReaderBase: AbstractHalo, AbstractMergerTree, AbstractMergerTreeNode, SnapParams
+using CosmoReaderBase: AbstractHalo, AbstractMergerTree, AbstractSimulationMergerTreeNode, SnapParams
 using CosmoReaderBase.ConfigManager: ConfigManager, PropertyConfig, add_property!
 using CosmoParticles
 using Cosmology: Cosmology
@@ -437,7 +437,7 @@ struct MockTree{S<:MockSimulation} <: AbstractMergerTree{S}
     simulation::S
 end
 
-struct MockNode{T<:MockTree,AS<:MockSnapshot} <: AbstractMergerTreeNode
+struct MockNode{T<:MockTree,AS<:MockSnapshot} <: AbstractSimulationMergerTreeNode
     tree::T
     snapshot::AS
     subid::Int
@@ -472,7 +472,7 @@ struct BareSnapshot{S} <: AbstractSnapshot{S}
     sim::S
     id::Int
 end
-struct BareNode <: AbstractMergerTreeNode end
+struct BareNode <: AbstractSimulationMergerTreeNode end
 
 baresim() = CosmoSimulation(BareConfig(), "baredir")
 
