@@ -18,6 +18,7 @@ using CosmoReaderBase:
     simulation_time_isolated,
     velocity_property
 using Cosmology: Cosmology
+using MergerTreeInterface: MergerTreeInterface
 using Test: @test, @test_skip, @test_throws, @testset
 using Unitful: Quantity, Unitful, dimension, unit, ustrip
 
@@ -30,6 +31,7 @@ function CosmoReaderBase.test_interface(
     haloprops::AbstractVector{Symbol}=Symbol[],
     subhaloprops::AbstractVector{Symbol}=Symbol[],
     nodeprops::AbstractVector{Symbol}=Symbol[],
+    fof::Bool=false,
 )
     @testset "CosmoReaderBase interface" begin
         snapshot = get_snapshot(sim, snapid)
@@ -54,7 +56,7 @@ function CosmoReaderBase.test_interface(
             subhalo = Subhalo(snapshot, subhaloid)
             _test_subhalo(subhalo, subhaloprops)
             if has_tree(sim)
-                _test_tree(sim, subhalo, nodeprops)
+                _test_tree(sim, subhalo, nodeprops, fof)
             else
                 _skip("Merger tree", "the simulation has no merger tree")
             end
@@ -485,7 +487,7 @@ function _test_subhalo(subhalo::Subhalo, subhaloprops)
     end
 end
 
-function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops)
+function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops, fof)
     @testset "Merger tree" begin
         tree = get_tree(sim)
         @test tree isa AbstractMergerTree
@@ -497,12 +499,7 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops)
         @test get_tree(node) == tree
 
         @testset "Relations" begin
-            progenitor = first_progenitor(node)
-            isnothing(progenitor) || @test descendant(progenitor) == node
-            desc = descendant(node)
-            isnothing(desc) || @test node in direct_progenitors(desc)
-            sibling = next_progenitor_sibling(node)
-            isnothing(sibling) || @test descendant(sibling) == desc
+            MergerTreeInterface.test_interface(_related_nodes(node); fof)
         end
 
         @testset "Properties" begin
@@ -516,6 +513,12 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops)
             end
         end
     end
+end
+
+# The nodes of the main branch of `node` and their direct progenitors.
+function _related_nodes(node::AbstractSimulationMergerTreeNode)
+    branch = collect(main_branch(node))
+    return unique!([branch; [prog for n in branch for prog in direct_progenitors(n)]])
 end
 
 end

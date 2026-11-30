@@ -2050,6 +2050,7 @@ end
             ],
             :node_props =>
                 ["Merger tree/Properties/property :SubhaloMass", "Merger tree/Properties/property :pos"],
+            :no_first_progenitor => ["Merger tree/Relations/MergerTreeInterface/Descendants"],
             :velocity_property => ["Particles/Particles by ID in other units", "Particles/Velocity property"],
             :halo_order => ["Halo/read_halos", "Subhalo/read_subhalos"],
             :property_tables => ["Particle types and properties"],
@@ -2072,6 +2073,12 @@ end
             end
             @test failing_testsets(only(ts.results)) == failing
         end
+
+        # the merger tree is tested for FoF groups with fof=true, which the mock nodes do not implement
+        ts = @testset CollectingTestSet "fof" begin
+            CRB.test_interface(mocksim(); snapid=2, typeprops=[:dm => [:mass]], subhaloid=1, fof=true)
+        end
+        @test "Merger tree/Relations/MergerTreeInterface/FoF groups" in failing_testsets(only(ts.results))
 
         # the parts that are not tested are recorded as skipped
         skipped(ts) = [
