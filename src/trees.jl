@@ -456,6 +456,10 @@ The relations of the node, such as [`first_progenitor`](@extref MergerTreeInterf
 `tree`. They require the relations of `node` to return nodes of its own type. Two nodes are equal if their trees
 are identical (`===`) and their wrapped nodes are equal (`==`).
 
+The properties of `node` are also properties of the node itself, e.g., `halonode.snapnum` for `halonode.node.snapnum`,
+except for properties named `tree` or `node`, which are the fields of the node. With a literal name, the access is
+inferred as precisely as for `node`.
+
 The snapshot of the node is computed from `node` when it is requested, with
 [`get_snapshotid(tree, node)`](@ref get_snapshotid(::AbstractMergerTree, ::Any)), which the reader implements
 for its tree type. The traversal functions that find nodes at a snapshot ID, such as [`first_progenitor_at`](@ref),
@@ -482,6 +486,11 @@ get_snapshotid(::AbstractMergerTree, node)
 
 get_snapshotid(h::SimulationMergerTreeNode) = get_snapshotid(h.tree, h.node)
 get_snapshot(h::SimulationMergerTreeNode) = get_snapshot(get_simulation(h.tree), get_snapshotid(h))
+
+@inline Base.getproperty(h::SimulationMergerTreeNode, prop::Symbol) =
+    prop === :tree ? getfield(h, :tree) :
+    prop === :node ? getfield(h, :node) : getproperty(getfield(h, :node), prop)
+Base.propertynames(h::SimulationMergerTreeNode) = (:tree, :node, propertynames(getfield(h, :node))...)
 
 _wrap(::SimulationMergerTreeNode, ::Nothing) = nothing
 _wrap(h::SimulationMergerTreeNode{T,N}, node::N) where {T,N} = SimulationMergerTreeNode{T,N}(h.tree, node)

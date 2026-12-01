@@ -1984,6 +1984,14 @@ end
             @test get_tree(node) === tree
             @test read_prop(node, :SubhaloMass) == read_prop(sub(w2, 1), :msub)
             @test get_snapshotid(get_tree_node(sub(s3, 1))) == 3
+            # the properties of the wrapped node are properties of the node, besides its fields tree and node
+            @test (node.snapid, node.subid) == (2, 1)
+            @test node.tree === tree && node.node === InnerNode(2, 1)
+            @test propertynames(node) == (:tree, :node, :snapid, :subid)
+            @test hasproperty(node, :subid) && !hasproperty(node, :mvir)
+            @test_throws FieldError node.mvir
+            @test Base.infer_return_type(n -> n.subid, (typeof(node),)) === Int
+            @test Base.infer_return_type(n -> n.node, (typeof(node),)) === InnerNode
 
             # the relations are those of the wrapped nodes, with the same tree
             wrap(n) = isnothing(n) ? nothing : CRB.SimulationMergerTreeNode(tree, n)
