@@ -2134,6 +2134,20 @@ end
                 @test fromsub.columns == columns.columns
                 @test read_tree_columns(Halo(get_snapshot(treesim, 3), 1), [:msub]; relations).columns ==
                       columns.columns
+                fromtree = read_tree_columns(
+                    get_tree(treesim),
+                    Subhalo(get_snapshot(treesim, 3), 1),
+                    [:msub];
+                    relations,
+                )
+                @test fromtree.columns == columns.columns
+                # the further keyword arguments reach get_tree, which does not accept this one
+                @test_throws "no method matching get_tree" read_tree_columns(
+                    Subhalo(get_snapshot(treesim, 3), 1),
+                    [:msub];
+                    relations,
+                    nonsense=1,
+                )
             end
 
             root = get_tree_node(Subhalo(get_snapshot(sim, 3), 1))

@@ -241,9 +241,13 @@ end
 const _RELATION_FUNCTIONS =
     (; first_progenitor, descendant, next_progenitor_sibling, first_halo_in_fof, next_halo_in_fof)
 
+# The relations that every merger tree has.
+const _DEFAULT_RELATIONS = (:first_progenitor, :descendant, :next_progenitor_sibling)
+
 """
     read_tree_columns(halonode::AbstractSimulationMergerTreeNode, props; relations, units=:physical, unitful=false)
     read_tree_columns(halo::AbstractHalo, props; relations, units=:physical, unitful=false, kwargs...)
+    read_tree_columns(tree::AbstractMergerTree, halo::AbstractHalo, props; relations, units=:physical, unitful=false)
 
 Returns a `ColumnTree` of MergerTreeInterface of the nodes in the merger tree of the halo, i.e., of
 `nodes_in_tree`, in that order, with the columns of the
@@ -260,8 +264,11 @@ for the nodes, in the units given by `units` and `unitful`: a vector for scalar 
 without copying it. The properties of the nodes of the returned tree, e.g., `node.mvir` or `node.pos`, are thus
 inferred as precisely as the columns.
 
-For a halo, the tree is that of its node from [`get_tree_node`](@ref), to which the further keyword arguments are
-passed.
+For a halo, the merger tree is [`get_tree(halo; kwargs...)`](@ref get_tree(::AbstractHalo)) with the further
+keyword arguments, or `tree`, and the nodes are those in the tree of the node of the halo, i.e., of
+[`get_tree_node(tree, halo)`](@ref get_tree_node(::AbstractMergerTree, ::Subhalo)). Readers can implement the
+method for their tree type to read the columns without constructing nodes, e.g., only the requested data of the
+tree from the files.
 
 # Examples
 ```jldoctest
@@ -282,7 +289,7 @@ julia> [node.msub for node in first_progenitors_and_self(tree[1])]
 function read_tree_columns(
     halonode::AbstractSimulationMergerTreeNode,
     props;
-    relations=(:first_progenitor, :descendant, :next_progenitor_sibling),
+    relations=_DEFAULT_RELATIONS,
     units::Symbol=:physical,
     unitful::Bool=false,
 )
@@ -310,11 +317,20 @@ end
 read_tree_columns(
     h::AbstractHalo,
     props;
-    relations=(:first_progenitor, :descendant, :next_progenitor_sibling),
+    relations=_DEFAULT_RELATIONS,
     units::Symbol=:physical,
     unitful::Bool=false,
     kwargs...,
-) = read_tree_columns(get_tree_node(h; kwargs...), props; relations, units, unitful)
+) = read_tree_columns(get_tree(h; kwargs...), h, props; relations, units, unitful)
+
+read_tree_columns(
+    tree::AbstractMergerTree,
+    h::AbstractHalo,
+    props;
+    relations=_DEFAULT_RELATIONS,
+    units::Symbol=:physical,
+    unitful::Bool=false,
+) = read_tree_columns(get_tree_node(tree, h), props; relations, units, unitful)
 
 # The rows of the nodes related to each node by `f` among `rows`, or 0 for none.
 function _relation_rows(f, treenodes, rows)
