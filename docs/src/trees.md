@@ -20,6 +20,7 @@ AbstractSimulationMergerTreeNode
 get_tree(::AbstractHalo)
 get_tree(::AbstractSimulationMergerTreeNode)
 get_snapshot(::AbstractSimulationMergerTreeNode)
+get_snapshotid(::AbstractSimulationMergerTreeNode)
 has_prop(::AbstractSimulationMergerTreeNode, prop)
 read_prop(::AbstractSimulationMergerTreeNode, prop)
 get_halo(::AbstractSimulationMergerTreeNode)
@@ -68,4 +69,13 @@ If this is not the case, [`get_halo(::AbstractSimulationMergerTreeNode)`](@ref) 
 ```@docs
 read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Symbol)
 convert_halonode_prop
+```
+
+Readers whose merger trees are read by a package that implements MergerTreeInterface, such as
+[LHaloTreeReader](https://github.com/lucasvalenzuela/LHaloTreeReader.jl), can wrap its nodes in a
+[`SimulationMergerTreeNode`](@ref CosmoReaderBase.SimulationMergerTreeNode) (see [Implementing a Reader](@ref)).
+
+```@docs
+CosmoReaderBase.SimulationMergerTreeNode
+get_snapshotid(::AbstractMergerTree, ::Any)
 ```

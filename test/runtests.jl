@@ -1968,6 +1968,72 @@ end
             @test_throws "halo 3 has no subhalos and so no node in the merger tree" get_tree_node(Halo(s3, 3))
             @test_throws "halo 3 has no subhalos" first_progenitor(Halo(s3, 3))
         end
+
+        @testset "SimulationMergerTreeNode" begin
+            wsim = mocksim(; wrapped=true)
+            w1, w2, w3 = get_snapshot.(wsim, 1:3)
+            tree = get_tree(wsim)
+            treenode(s) = get_tree_node(tree, s)
+            node = treenode(sub(w2, 1))
+            @test node isa CRB.SimulationMergerTreeNode{<:WrappedMockTree,InnerNode}
+            @test node.node == InnerNode(2, 1)
+            @test get_snapshotid(node) == 2
+            @test get_snapshot(node) == w2
+            @test get_subhalo(node) == sub(w2, 1)
+            @test get_halo(node) == Halo(w2, 1)
+            @test get_tree(node) === tree
+            @test read_prop(node, :SubhaloMass) == read_prop(sub(w2, 1), :msub)
+            @test get_snapshotid(get_tree_node(sub(s3, 1))) == 3
+
+            # the relations are those of the wrapped nodes, with the same tree
+            wrap(n) = isnothing(n) ? nothing : CRB.SimulationMergerTreeNode(tree, n)
+            for f in (
+                    first_progenitor,
+                    descendant,
+                    next_progenitor_sibling,
+                    first_progenitor_sibling,
+                    prev_progenitor_sibling,
+                    first_halo_in_fof,
+                    next_halo_in_fof,
+                    prev_halo_in_fof,
+                ),
+                (snapid, subid) in ((1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (3, 1))
+
+                n = treenode(sub(get_snapshot(wsim, snapid), subid))
+                @test f(n) == wrap(f(n.node))
+                @test isnothing(f(n)) || get_tree(f(n)) === tree
+            end
+            @test collect(halos_in_fof(treenode(sub(w1, 2)))) == treenode.([sub(w1, 1), sub(w1, 2)])
+            @test collect(halos_in_fof(treenode(sub(w1, 3)))) == [treenode(sub(w1, 3))]
+            # the subhalos are related as in the merger tree of the same relations without wrapped nodes
+            for (snapid, subid) in ((1, 1), (2, 2), (3, 1)),
+                f in (first_progenitors_and_self, descendants, direct_progenitors)
+
+                ids(nodes) = [(get_snapshotid(n), get_subhalo(n).id) for n in nodes]
+                wrapped = f(treenode(sub(get_snapshot(wsim, snapid), subid)))
+                @test ids(wrapped) == ids(f(get_tree_node(sub(get_snapshot(sim, snapid), subid))))
+            end
+
+            # nodes are equal if their trees are identical and their wrapped nodes are equal
+            @test treenode(sub(w2, 1)) == node
+            @test hash(treenode(sub(w2, 1))) == hash(node)
+            @test node != treenode(sub(w2, 2))
+            other = get_tree(mocksim(; wrapped=true, extraprop=true))
+            @test typeof(other) === typeof(tree) && other !== tree
+            @test get_tree_node(other, sub(w2, 1)) != node
+            @test length(Set([node, treenode(sub(w2, 1)), treenode(sub(w2, 2))])) == 2
+
+            # the nodes at a snapshot are found by their snapshot IDs
+            @test first_progenitor_at(treenode(sub(w3, 1)); snapid=1) == treenode(sub(w1, 1))
+            @test descendant_at(treenode(sub(w1, 2)); snapid=3) == treenode(sub(w3, 1))
+            @test first_progenitor_at(treenode(sub(w2, 2)); snapid=1) === nothing
+            @test first_progenitor_at(sub(w3, 1), w2) == sub(w2, 1)
+            @test_throws "snapshot 4 does not exist" first_progenitor_at(node; snapid=4)
+            @test_throws "snapshot 4 does not exist" descendant_at(get_tree_node(sub(s1, 1)); snapid=4)
+
+            @test repr(node) == "SimulationMergerTreeNode($(repr(InnerNode(2, 1))))"
+            @test repr(MIME("text/plain"), node) == "Merger tree node at z = 1.0 in Box"
+        end
     end
 
     @testset "test_interface" begin
@@ -1977,6 +2043,16 @@ end
             typeprops=[:dm => [:mass], :gas => [:mass]],
             haloid=1,
             subhaloid=1,
+        )
+        # subhalo 2 at snapshot 2 is not the first progenitor of its descendant
+        CRB.test_interface(
+            mocksim(; wrapped=true);
+            snapid=2,
+            typeprops=[:dm => [:mass]],
+            haloid=1,
+            subhaloid=2,
+            nodeprops=[:SubhaloMass],
+            fof=true,
         )
         CRB.test_interface(
             mocksim();

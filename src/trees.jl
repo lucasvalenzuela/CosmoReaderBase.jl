@@ -327,6 +327,101 @@ function get_tree_node(tree::AbstractMergerTree, h::Halo)
     return get_tree_node(tree, s)
 end
 
+"""
+    get_snapshotid(halonode::AbstractSimulationMergerTreeNode)
+
+Returns the ID of the snapshot of the merger tree halo node.
+
+By default returns the ID of [`get_snapshot(halonode)`](@ref get_snapshot(::AbstractSimulationMergerTreeNode)).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> node = get_tree_node(Subhalo(get_snapshot(sim, 2), 1));
+
+julia> get_snapshotid(node)
+2
+```
+"""
+get_snapshotid(h::AbstractSimulationMergerTreeNode) = get_snapshotid(get_snapshot(h))
+
+"""
+    struct SimulationMergerTreeNode{T<:AbstractMergerTree,N<:MergerTreeInterface.AbstractMergerTreeNode} <: AbstractSimulationMergerTreeNode
+        tree::T
+        node::N
+    end
+
+Node of the merger tree `tree` of a simulation that wraps the node `node` of another implementation of
+[MergerTreeInterface](https://github.com/lucasvalenzuela/MergerTreeInterface.jl), e.g., of a package that reads
+the files of a merger tree.
+
+The relations of the node, such as [`first_progenitor`](@extref MergerTreeInterface.first_progenitor) and
+[`first_halo_in_fof`](@extref MergerTreeInterface.first_halo_in_fof), are those of `node`, wrapped with the same
+`tree`. They require the relations of `node` to return nodes of its own type. Two nodes are equal if their trees
+are identical (`===`) and their wrapped nodes are equal (`==`).
+
+The snapshot of the node is computed from `node` when it is requested, with
+[`get_snapshotid(tree, node)`](@ref get_snapshotid(::AbstractMergerTree, ::Any)), which the reader implements
+for its tree type. The traversal functions that find nodes at a snapshot ID, such as [`first_progenitor_at`](@ref),
+use only the snapshot IDs and construct no snapshots.
+
+This type is not exported; it is accessible as `CosmoReaderBase.SimulationMergerTreeNode`. The methods that a
+reader implements for it are listed in [Implementing a Reader](@ref).
+"""
+struct SimulationMergerTreeNode{T<:AbstractMergerTree,N<:MergerTreeInterface.AbstractMergerTreeNode} <:
+       AbstractSimulationMergerTreeNode
+    tree::T
+    node::N
+end
+
+"""
+    CosmoReaderBase.get_snapshotid(tree::AbstractMergerTree, node)
+
+Returns the ID of the snapshot of the halo of `node`, the node wrapped by a
+[`SimulationMergerTreeNode`](@ref CosmoReaderBase.SimulationMergerTreeNode) of the merger tree `tree`.
+
+Readers whose merger tree nodes are `SimulationMergerTreeNode`s implement this method for their tree type.
+"""
+get_snapshotid(::AbstractMergerTree, node)
+
+get_snapshotid(h::SimulationMergerTreeNode) = get_snapshotid(h.tree, h.node)
+get_snapshot(h::SimulationMergerTreeNode) = get_snapshot(get_simulation(h.tree), get_snapshotid(h))
+
+_wrap(::SimulationMergerTreeNode, ::Nothing) = nothing
+_wrap(h::SimulationMergerTreeNode{T,N}, node::N) where {T,N} = SimulationMergerTreeNode{T,N}(h.tree, node)
+
+for func in [
+    :first_progenitor,
+    :descendant,
+    :next_progenitor_sibling,
+    :first_progenitor_sibling,
+    :prev_progenitor_sibling,
+    :first_halo_in_fof,
+    :next_halo_in_fof,
+    :prev_halo_in_fof,
+]
+    @eval $func(h::SimulationMergerTreeNode) = _wrap(h, $func(h.node))
+end
+
+Base.:(==)(a::SimulationMergerTreeNode, b::SimulationMergerTreeNode) = a.tree === b.tree && a.node == b.node
+Base.hash(h::SimulationMergerTreeNode, u::UInt) =
+    hash(h.node, hash(objectid(h.tree), hash(SimulationMergerTreeNode, u)))
+
+function Base.show(io::IO, h::SimulationMergerTreeNode)
+    print(io, "SimulationMergerTreeNode(")
+    show(io, h.node)
+    print(io, ")")
+    return nothing
+end
+
+function Base.show(io::IO, ::MIME"text/plain", h::SimulationMergerTreeNode)
+    print(io, "Merger tree node")
+    _print_snapshot(io, get_snapshot(h))
+    return nothing
+end
+
 for func in [
     :first_progenitor,
     :descendant,
@@ -738,11 +833,13 @@ function _closest_to_redshift(start, nodes, z::Real, isbeyond)
     return abs(current_a - a) < abs(prev_a - a) ? current : prev
 end
 
-# Returns the node in `nodes` at the snapshot with the given id, or `nothing`.
+# Returns the node in `nodes` at the snapshot with the given id, or `nothing`. `get_snapshot` throws for IDs of
+# snapshots that the simulation does not have. The nodes are compared by their snapshot IDs, which
+# `SimulationMergerTreeNode`s return without constructing their snapshots.
 function _node_at(halonode::AbstractSimulationMergerTreeNode, nodes, snapid)
-    snapshot = get_snapshot(get_simulation(get_snapshot(halonode)), snapid)
+    id = get_snapshotid(get_snapshot(get_simulation(get_tree(halonode)), snapid))
     for node in nodes
-        snapshot == get_snapshot(node) && return node
+        get_snapshotid(node) == id && return node
     end
     return nothing
 end

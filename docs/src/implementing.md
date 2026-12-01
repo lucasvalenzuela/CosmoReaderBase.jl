@@ -32,7 +32,9 @@ A reader defines subtypes of the following types:
   simulation
 - [`AbstractSnapshot`](@ref) for the snapshots
 - [`AbstractMergerTree`](@ref) and [`AbstractSimulationMergerTreeNode`](@ref) for the merger tree and its nodes,
-  if the simulation has a merger tree
+  if the simulation has a merger tree; alternatively, the nodes can be
+  [`SimulationMergerTreeNode`](@ref CosmoReaderBase.SimulationMergerTreeNode)s (see
+  [Methods for merger trees](@ref))
 
 Particles are read into a [`SimulationParticleCollection`](@ref), and halos and subhalos are represented by
 [`Halo`](@ref) and [`Subhalo`](@ref) with the snapshot type of the reader as their first type parameter.
@@ -150,6 +152,25 @@ of CosmoReaderBase for nodes.
 | [`==`](@extref Base.:(==)), [`hash`](@extref Base.hash)                                  |                    | if `===` does not identify the nodes of the same halo |
 | [`get_simulation(tree)`](@ref get_simulation(::AbstractMergerTree))                      |                    | if `simulation` is not a field            |
 | [`get_tree(node)`](@ref get_tree(::AbstractSimulationMergerTreeNode)), [`get_snapshot(node)`](@ref get_snapshot(::AbstractSimulationMergerTreeNode)) |                    | if `tree` and `snapshot` are not fields   |
+
+A merger tree that a package reads which implements MergerTreeInterface itself, e.g.,
+[LHaloTreeReader](https://github.com/lucasvalenzuela/LHaloTreeReader.jl), can use
+[`SimulationMergerTreeNode`](@ref CosmoReaderBase.SimulationMergerTreeNode) for its nodes, which holds the merger
+tree of the reader and a node of the package. Its relations, `==`, `hash`, `get_tree`, and `get_snapshot` are
+defined, and the reader implements, for its tree type `T` and its nodes `SimulationMergerTreeNode{<:T}`:
+
+| Method                                                                                   | Keyword arguments  | Notes                                     |
+|:-----------------------------------------------------------------------------------------|:-------------------|:------------------------------------------|
+| [`get_tree_node(tree, subhalo)`](@ref get_tree_node(::AbstractMergerTree, ::Subhalo))    |                    |                                           |
+| [`get_snapshotid(tree, node)`](@ref get_snapshotid(::AbstractMergerTree, ::Any))         |                    | `node` is the wrapped node                |
+| [`get_subhalo(node)`](@ref get_subhalo)                                                  |                    |                                           |
+| [`has_prop(node, prop)`](@ref has_prop(::AbstractSimulationMergerTreeNode, prop))        |                    |                                           |
+| [`read_prop_simunits(node, prop)`](@ref read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Symbol)) |  |                                           |
+| [`convert_halonode_prop(val, prop, node)`](@ref convert_halonode_prop)                   | `units`, `unitful` | without defaults                          |
+| [`get_simulation(tree)`](@ref get_simulation(::AbstractMergerTree))                      |                    | if `simulation` is not a field            |
+
+The snapshot of a `SimulationMergerTreeNode` is computed from its snapshot ID when it is requested, so that the
+traversal functions construct no snapshots.
 
 The functions that MergerTreeInterface defines in terms of these, such as
 [`prev_progenitor_sibling`](@extref MergerTreeInterface.prev_progenitor_sibling) and
