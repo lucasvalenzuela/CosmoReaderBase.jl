@@ -1993,6 +1993,20 @@ end
             @test Base.infer_return_type(n -> n.subid, (typeof(node),)) === Int
             @test Base.infer_return_type(n -> n.node, (typeof(node),)) === InnerNode
 
+            # the nodes in the tree are the wrapped nodes in the tree of the wrapped node
+            treenodes = nodes_in_tree(node)
+            @test treenodes isa AbstractVector{typeof(node)}
+            @test isconcretetype(Base.infer_return_type(nodes_in_tree, (typeof(node),)))
+            @test treenodes == [CRB.SimulationMergerTreeNode(tree, n) for n in nodes_in_tree(node.node)]
+            @test length(treenodes) == 6 && all(n -> get_tree(n) === tree, treenodes)
+            @test_throws BoundsError treenodes[0]
+            @test read_prop(treenodes, :SubhaloMass) == [read_prop(n, :SubhaloMass) for n in treenodes]
+            # vectors of wrapped nodes keep their axes, and other collections are collected into a vector
+            offset = CRB._wrap_nodes(node, OffsetVector([InnerNode(2, 1), InnerNode(2, 2)], -3))
+            @test axes(offset) == (-2:-1,) && offset[-1] == treenode(sub(w2, 2))
+            @test CRB._wrap_nodes(node, (InnerNode(2, 1), InnerNode(2, 2))) ==
+                  treenode.([sub(w2, 1), sub(w2, 2)])
+
             # the relations are those of the wrapped nodes, with the same tree
             wrap(n) = isnothing(n) ? nothing : CRB.SimulationMergerTreeNode(tree, n)
             for f in (

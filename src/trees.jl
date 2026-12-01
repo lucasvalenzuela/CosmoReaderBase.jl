@@ -456,6 +456,9 @@ The relations of the node, such as [`first_progenitor`](@extref MergerTreeInterf
 `tree`. They require the relations of `node` to return nodes of its own type. Two nodes are equal if their trees
 are identical (`===`) and their wrapped nodes are equal (`==`).
 
+`nodes_in_tree` returns the nodes of `nodes_in_tree(node)`, wrapped with the same `tree`. If those are a vector,
+the returned vector has its axes and wraps each node when it is accessed, without traversing the tree.
+
 The properties of `node` are also properties of the node itself, e.g., `halonode.snapnum` for `halonode.node.snapnum`,
 except for properties named `tree` or `node`, which are the fields of the node. With a literal name, the access is
 inferred as precisely as for `node`.
@@ -507,6 +510,23 @@ for func in [
 ]
     @eval $func(h::SimulationMergerTreeNode) = _wrap(h, $func(h.node))
 end
+
+# The nodes of a vector of wrapped nodes, which are wrapped with the same tree when they are accessed.
+struct WrappedNodes{T,N,V<:AbstractVector{N}} <: AbstractVector{SimulationMergerTreeNode{T,N}}
+    tree::T
+    nodes::V
+end
+
+Base.size(nodes::WrappedNodes) = size(nodes.nodes)
+Base.axes(nodes::WrappedNodes) = axes(nodes.nodes)
+Base.getindex(nodes::WrappedNodes{T,N}, i::Int) where {T,N} =
+    SimulationMergerTreeNode{T,N}(nodes.tree, nodes.nodes[i])
+
+nodes_in_tree(h::SimulationMergerTreeNode) = _wrap_nodes(h, nodes_in_tree(h.node))
+_wrap_nodes(h::SimulationMergerTreeNode{T,N}, nodes::AbstractVector{N}) where {T,N} =
+    WrappedNodes{T,N,typeof(nodes)}(h.tree, nodes)
+_wrap_nodes(h::SimulationMergerTreeNode{T,N}, nodes) where {T,N} =
+    SimulationMergerTreeNode{T,N}[SimulationMergerTreeNode{T,N}(h.tree, node) for node in nodes]
 
 Base.:(==)(a::SimulationMergerTreeNode, b::SimulationMergerTreeNode) = a.tree === b.tree && a.node == b.node
 Base.hash(h::SimulationMergerTreeNode, u::UInt) =

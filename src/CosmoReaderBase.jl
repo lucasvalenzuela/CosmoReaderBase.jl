@@ -21,6 +21,7 @@ import MergerTreeInterface:
     direct_progenitors,
     progenitor_siblings,
     halos_in_fof,
+    nodes_in_tree,
     main_branch
 using OrderedCollections: OrderedDict
 using Unitful
@@ -122,6 +123,7 @@ export
     direct_progenitors,
     progenitor_siblings,
     halos_in_fof,
+    nodes_in_tree,
     main_branch
 
 # interface for packages that implement simulation types
