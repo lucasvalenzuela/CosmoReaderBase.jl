@@ -6,6 +6,7 @@ using CosmoParticles
 using Cosmology: Cosmology
 using ExplicitImports
 using JET
+using MergerTreeInterface: MergerTreeInterface
 using OffsetArrays: OffsetArray, OffsetVector
 using Unitful
 using UnitfulAstro
@@ -2091,6 +2092,59 @@ end
             # readers that implement read_prop_simunits for several nodes return values with the axes of the nodes
             @eval CRB.read_prop_simunits(::AbstractVector{BareNode}, ::Symbol) = [1.0]
             @test_throws DimensionMismatch read_prop([BareNode(), BareNode()], :msub)
+        end
+
+        @testset "read_tree_columns" begin
+            for (treesim, relations) in (
+                (sim, (:first_progenitor, :descendant, :next_progenitor_sibling)),
+                (mocksim(; wrapped=true), keys(CRB._RELATION_FUNCTIONS)),
+            )
+                root = get_tree_node(Subhalo(get_snapshot(treesim, 3), 1))
+                treenodes = collect(nodes_in_tree(root))
+                for units in (:sim, :physical), unitful in (false, true)
+                    columns = read_tree_columns(root, [:msub, :pos]; relations, units, unitful)
+                    @test columns isa ColumnTree && length(columns) == length(treenodes) == 6
+                    @test keys(columns.columns) == (relations..., :msub, :pos)
+                    @test columns.msub == read_prop(treenodes, :msub; units, unitful)
+                    @test [n.pos for n in columns] == [read_prop(n, :pos; units, unitful) for n in treenodes]
+                    Tmsub = Base.infer_return_type(n -> n.msub, (eltype(columns),))
+                    @test isconcretetype(Tmsub) && Tmsub === eltype(columns.msub)
+                    @test isconcretetype(Base.infer_return_type(n -> n.pos, (eltype(columns),)))
+                end
+                # the relation columns hold the rows of the related nodes of the tree
+                columns = read_tree_columns(root, [:msub]; relations)
+                row(n) = isnothing(n) ? 0 : findfirst(==(n), treenodes)
+                for name in relations
+                    @test getproperty(columns, name) ==
+                          [row(CRB._RELATION_FUNCTIONS[name](n)) for n in treenodes]
+                end
+                MergerTreeInterface.test_interface(collect(columns); fof=length(relations) == 5)
+                # halos are read through their nodes, with the further keyword arguments passed to get_tree
+                fromsub =
+                    read_tree_columns(Subhalo(get_snapshot(treesim, 3), 1), [:msub]; relations, verbose=true)
+                @test fromsub.columns == columns.columns
+                @test read_tree_columns(Halo(get_snapshot(treesim, 3), 1), [:msub]; relations).columns ==
+                      columns.columns
+            end
+
+            root = get_tree_node(Subhalo(get_snapshot(sim, 3), 1))
+            @test read_tree_columns(root, Symbol[]; relations=(:descendant,)).columns |> keys ==
+                  (:descendant,)
+            @test_throws "mvir is not a relation; the relations are first_progenitor, descendant, " *
+                         "next_progenitor_sibling, first_halo_in_fof, next_halo_in_fof" read_tree_columns(
+                root,
+                [:msub];
+                relations=(:mvir,),
+            )
+            @test_throws "the property descendant has the name of a relation column" read_tree_columns(
+                root,
+                [:descendant],
+            )
+            # related nodes that are not among the nodes in the tree make the tree inconsistent
+            treenodes = collect(nodes_in_tree(root))
+            rows = Dict(treenodes[i] => i for i in 2:6)
+            @test_throws "inconsistent merger tree at $(repr(treenodes[2])): descendant is not among the nodes in the " *
+                         "tree" CRB._relation_rows(descendant, treenodes, rows)
         end
     end
 

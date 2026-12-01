@@ -234,6 +234,103 @@ function _convert_halonode_props(vals, prop, halonodes, snapids; units, unitful)
     return out
 end
 
+# The functions of the relations that `read_tree_columns` can read, by the names of their columns.
+const _RELATION_FUNCTIONS =
+    (; first_progenitor, descendant, next_progenitor_sibling, first_halo_in_fof, next_halo_in_fof)
+
+"""
+    read_tree_columns(halonode::AbstractSimulationMergerTreeNode, props; relations, units=:physical, unitful=false)
+    read_tree_columns(halo::AbstractHalo, props; relations, units=:physical, unitful=false, kwargs...)
+
+Returns a `ColumnTree` of MergerTreeInterface of the nodes in the merger tree of the halo, i.e., of
+`nodes_in_tree`, in that order, with the columns of the
+relations `relations` and of the properties `props` of the nodes.
+
+The relation columns hold the indices of the related nodes in the returned tree, or 0 if there is none.
+`relations` is a tuple of the names of the relation functions `:first_progenitor`, `:descendant`,
+`:next_progenitor_sibling`, `:first_halo_in_fof`, and `:next_halo_in_fof`; the default are the first three,
+which every merger tree has.
+
+The property columns hold the values of [`read_prop`](@ref read_prop(::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop))
+for the nodes, in the units given by `units` and `unitful`: a vector for scalar properties, and the columns of the
+matrix, i.e., one vector per node, for vector properties such as positions. The properties of the nodes of the
+returned tree, e.g., `node.mvir`, are thus inferred as precisely as the columns.
+
+For a halo, the tree is that of its node from [`get_tree_node`](@ref), to which the further keyword arguments are
+passed.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> tree = read_tree_columns(Subhalo(get_snapshot(sim, 3), 1), [:msub])
+ColumnTree with 6 nodes
+ first_progenitor descendant next_progenitor_sibling msub
+
+julia> [node.msub for node in first_progenitors_and_self(tree[1])]
+3-element Vector{Float64}:
+ 4.0
+ 4.0
+ 4.0
+```
+"""
+function read_tree_columns(
+    halonode::AbstractSimulationMergerTreeNode,
+    props;
+    relations=(:first_progenitor, :descendant, :next_progenitor_sibling),
+    units::Symbol=:physical,
+    unitful::Bool=false,
+)
+    for name in relations
+        haskey(_RELATION_FUNCTIONS, name) || throw(
+            ArgumentError(
+                "$name is not a relation; the relations are $(join(keys(_RELATION_FUNCTIONS), ", "))",
+            ),
+        )
+    end
+    for prop in props
+        prop in relations && throw(ArgumentError("the property $prop has the name of a relation column"))
+    end
+    # the rows of the tree are one-based, whatever the axes of the collection of nodes
+    nodes = nodes_in_tree(halonode)
+    treenodes = copyto!(Vector{eltype(nodes)}(undef, length(nodes)), nodes)
+    rows = Dict(node => i for (i, node) in pairs(treenodes))
+    relationcolumns = map(name -> _relation_rows(_RELATION_FUNCTIONS[name], treenodes, rows), relations)
+    propcolumns = map(prop -> _column(read_prop(treenodes, prop; units, unitful)), props)
+    return ColumnTree(
+        merge(NamedTuple{Tuple(relations)}(relationcolumns), NamedTuple{Tuple(props)}(Tuple(propcolumns))),
+    )
+end
+
+read_tree_columns(
+    h::AbstractHalo,
+    props;
+    relations=(:first_progenitor, :descendant, :next_progenitor_sibling),
+    units::Symbol=:physical,
+    unitful::Bool=false,
+    kwargs...,
+) = read_tree_columns(get_tree_node(h; kwargs...), props; relations, units, unitful)
+
+# The rows of the nodes related to each node by `f` among `rows`, or 0 for none.
+function _relation_rows(f, treenodes, rows)
+    return map(treenodes) do node
+        related = f(node)
+        isnothing(related) && return 0
+        return get(rows, related) do
+            throw(
+                ErrorException(
+                    "inconsistent merger tree at $(repr(node)): $(nameof(f)) is not among the nodes in the tree",
+                ),
+            )
+        end
+    end
+end
+
+# A column of a ColumnTree: the vector of a scalar property, or the columns of a matrix of a vector property.
+_column(vals::AbstractVector) = vals
+_column(vals::AbstractMatrix) = eachcol(vals)
+
 """
     CosmoReaderBase.read_prop_simunits(halonode::AbstractSimulationMergerTreeNode, prop::Symbol)
 

@@ -22,6 +22,7 @@ import MergerTreeInterface:
     progenitor_siblings,
     halos_in_fof,
     nodes_in_tree,
+    ColumnTree,
     main_branch
 using OrderedCollections: OrderedDict
 using Unitful
@@ -101,6 +102,7 @@ export
     read_halos,
     read_subhalos,
     read_particle_ids,
+    read_tree_columns,
 
     # Merger tree
     has_prop,
@@ -124,7 +126,8 @@ export
     progenitor_siblings,
     halos_in_fof,
     nodes_in_tree,
-    main_branch
+    main_branch,
+    ColumnTree
 
 # interface for packages that implement simulation types
 public AbstractCosmoReaderConfig,

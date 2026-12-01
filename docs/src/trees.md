@@ -61,6 +61,16 @@ progenitor_siblings(::Union{Halo,Subhalo})
 main_branch(::Union{Halo,Subhalo})
 ```
 
+## Merger Trees in Columns
+
+A merger tree can be read into a `ColumnTree` of MergerTreeInterface, which holds only the requested relations
+and properties of its nodes, in the requested units, as vectors. Traversing it and getting the properties of its
+nodes is type stable.
+
+```@docs
+read_tree_columns
+```
+
 ## Developer documentation
 
 In the default implementation, only subhalos are assumed to have equivalent halo nodes in a merger tree.
