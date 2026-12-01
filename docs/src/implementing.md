@@ -31,8 +31,8 @@ A reader defines subtypes of the following types:
   [`CosmoSimulation`](@ref) with that configuration, or alternatively [`AbstractCosmoSimulation`](@ref) for the
   simulation
 - [`AbstractSnapshot`](@ref) for the snapshots
-- [`AbstractMergerTree`](@ref) and [`AbstractMergerTreeNode`](@ref) for the merger tree and its nodes, if the
-  simulation has a merger tree
+- [`AbstractMergerTree`](@ref) and [`AbstractSimulationMergerTreeNode`](@ref) for the merger tree and its nodes,
+  if the simulation has a merger tree
 
 Particles are read into a [`SimulationParticleCollection`](@ref), and halos and subhalos are represented by
 [`Halo`](@ref) and [`Subhalo`](@ref) with the snapshot type of the reader as their first type parameter.
@@ -128,24 +128,33 @@ The [`Halos`](@ref) and [`Subhalos`](@ref) returned by `read_halos` and `read_su
 
 ### Methods for merger trees
 
-| Method                                                                                  | Keyword arguments  | Notes                                    |
-|:----------------------------------------------------------------------------------------|:-------------------|:-----------------------------------------|
-| [`get_tree_node(tree, subhalo)`](@ref get_tree_node(::AbstractMergerTree, ::Subhalo))   |                    |                                          |
-| [`get_tree_node(tree, halo)`](@ref get_tree_node(::AbstractMergerTree, ::Halo))         |                    | if the tree represents `Halo`s           |
-| [`get_subhalo(node)`](@ref get_subhalo)                                                 |                    |                                          |
-| [`get_halo(node)`](@ref get_halo(::AbstractMergerTreeNode))                             |                    | if the tree represents `Halo`s           |
-| [`first_progenitor(node)`](@ref first_progenitor)                                       |                    |                                          |
-| [`descendant(node)`](@ref descendant)                                                   |                    |                                          |
-| [`next_progenitor_sibling(node)`](@ref next_progenitor_sibling)                         |                    |                                          |
-| [`has_prop(node, prop)`](@ref has_prop(::AbstractMergerTreeNode, prop))                 |                    |                                          |
-| [`read_prop_simunits(node, prop)`](@ref read_prop_simunits(::AbstractMergerTreeNode, ::Symbol)) |            |                                          |
-| [`convert_halonode_prop(val, prop, node)`](@ref convert_halonode_prop)                  | `units`, `unitful` | without defaults                         |
-| [`==`](@extref Base.:(==))                                                              |                    | used by the traversal methods            |
-| [`get_simulation(tree)`](@ref get_simulation(::AbstractMergerTree))                     |                    | if `simulation` is not a field           |
-| [`get_tree(node)`](@ref get_tree(::AbstractMergerTreeNode)), [`get_snapshot(node)`](@ref get_snapshot(::AbstractMergerTreeNode)) | | if `tree` and `snapshot` are not fields |
+Merger tree nodes implement the interface of
+[MergerTreeInterface](https://github.com/lucasvalenzuela/MergerTreeInterface.jl) (see
+[`MergerTreeInterface.AbstractMergerTreeNode`](@extref)), whose functions CosmoReaderBase reexports, and the methods
+of CosmoReaderBase for nodes.
 
-The other traversal functions, such as [`first_progenitors`](@ref) and [`descendant_at`](@ref), can be implemented
-for performance.
+| Method                                                                                   | Keyword arguments  | Notes                                     |
+|:-----------------------------------------------------------------------------------------|:-------------------|:------------------------------------------|
+| [`get_tree_node(tree, subhalo)`](@ref get_tree_node(::AbstractMergerTree, ::Subhalo))    |                    |                                           |
+| [`get_tree_node(tree, halo)`](@ref get_tree_node(::AbstractMergerTree, ::Halo))          |                    | if the tree represents `Halo`s            |
+| [`get_subhalo(node)`](@ref get_subhalo)                                                  |                    |                                           |
+| [`get_halo(node)`](@ref get_halo(::AbstractSimulationMergerTreeNode))                    |                    | if the tree represents `Halo`s            |
+| [`first_progenitor(node)`](@extref MergerTreeInterface.first_progenitor)                 |                    | inferred as `Union{Nothing,typeof(node)}` |
+| [`descendant(node)`](@extref MergerTreeInterface.descendant)                             |                    | inferred as `Union{Nothing,typeof(node)}` |
+| [`next_progenitor_sibling(node)`](@extref MergerTreeInterface.next_progenitor_sibling)   |                    | inferred as `Union{Nothing,typeof(node)}` |
+| [`first_halo_in_fof(node)`](@extref MergerTreeInterface.first_halo_in_fof)               |                    | if the tree has friends-of-friends groups |
+| [`next_halo_in_fof(node)`](@extref MergerTreeInterface.next_halo_in_fof)                 |                    | if the tree has friends-of-friends groups |
+| [`has_prop(node, prop)`](@ref has_prop(::AbstractSimulationMergerTreeNode, prop))        |                    |                                           |
+| [`read_prop_simunits(node, prop)`](@ref read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Symbol)) |                    |                                           |
+| [`convert_halonode_prop(val, prop, node)`](@ref convert_halonode_prop)                   | `units`, `unitful` | without defaults                          |
+| [`==`](@extref Base.:(==)), [`hash`](@extref Base.hash)                                  |                    | if `===` does not identify the nodes of the same halo |
+| [`get_simulation(tree)`](@ref get_simulation(::AbstractMergerTree))                      |                    | if `simulation` is not a field            |
+| [`get_tree(node)`](@ref get_tree(::AbstractSimulationMergerTreeNode)), [`get_snapshot(node)`](@ref get_snapshot(::AbstractSimulationMergerTreeNode)) |                    | if `tree` and `snapshot` are not fields   |
+
+The functions that MergerTreeInterface defines in terms of these, such as
+[`prev_progenitor_sibling`](@extref MergerTreeInterface.prev_progenitor_sibling) and
+[`main_branch`](@extref MergerTreeInterface.main_branch), can be specialized for performance, as can
+[`first_progenitor_at`](@ref) and [`descendant_at`](@ref).
 
 ## Testing a reader
 
@@ -162,9 +171,37 @@ using Test
 end
 ```
 
+For a merger tree with friends-of-friends groups, `fof=true` also tests
+[`first_halo_in_fof`](@extref MergerTreeInterface.first_halo_in_fof) and
+[`next_halo_in_fof`](@extref MergerTreeInterface.next_halo_in_fof).
+
 ```@docs
 CosmoReaderBase.test_interface
 ```
+
+## Updating a reader from version 0.3
+
+A reader written for version 0.3 of CosmoReaderBase needs the following changes for version 0.4, which implements
+the merger trees with [MergerTreeInterface](https://github.com/lucasvalenzuela/MergerTreeInterface.jl).
+
+- Subtype [`AbstractSimulationMergerTreeNode`](@ref) for the merger tree nodes, the former
+  `CosmoReaderBase.AbstractMergerTreeNode`. `CosmoReaderBase.AbstractMergerTreeNode` no longer exists.
+- Return nodes of the same type as the passed node from
+  [`first_progenitor`](@extref MergerTreeInterface.first_progenitor),
+  [`descendant`](@extref MergerTreeInterface.descendant), and
+  [`next_progenitor_sibling`](@extref MergerTreeInterface.next_progenitor_sibling), with return types that are
+  inferred as `Union{Nothing,typeof(node)}`. CosmoReaderBase reexports these functions from MergerTreeInterface, so
+  methods defined for `CosmoReaderBase.first_progenitor` and the others need no change.
+- Implement [`==`](@extref Base.:(==)) and [`hash`](@extref Base.hash) for the nodes if `===` does not identify the
+  nodes of the same halo.
+- Implement [`first_halo_in_fof`](@extref MergerTreeInterface.first_halo_in_fof) and
+  [`next_halo_in_fof`](@extref MergerTreeInterface.next_halo_in_fof) for merger trees with friends-of-friends
+  groups, and test them with `fof=true` in [`test_interface`](@ref CosmoReaderBase.test_interface).
+- Expect an `ErrorException` instead of an `ArgumentError` from the traversal functions for inconsistent merger
+  trees, e.g., in the tests of the reader.
+- Pass a `subhaloid` to [`test_interface`](@ref CosmoReaderBase.test_interface) whose subhalo is not the first
+  progenitor of its descendant, so that the progenitor siblings are tested. `test_interface` now tests the merger
+  tree with [`MergerTreeInterface.test_interface`](@extref), which also checks the inferred return types and `==`.
 
 ## Updating a reader from version 0.2
 

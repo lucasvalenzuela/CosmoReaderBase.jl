@@ -6,7 +6,7 @@ using CosmoReaderBase:
     AbstractCosmoSimulation,
     AbstractHalo,
     AbstractMergerTree,
-    AbstractMergerTreeNode,
+    AbstractSimulationMergerTreeNode,
     _add_prop,
     get_id,
     get_name,
@@ -18,6 +18,7 @@ using CosmoReaderBase:
     simulation_time_isolated,
     velocity_property
 using Cosmology: Cosmology
+using MergerTreeInterface: MergerTreeInterface
 using Test: @test, @test_skip, @test_throws, @testset
 using Unitful: Quantity, Unitful, dimension, unit, ustrip
 
@@ -30,6 +31,7 @@ function CosmoReaderBase.test_interface(
     haloprops::AbstractVector{Symbol}=Symbol[],
     subhaloprops::AbstractVector{Symbol}=Symbol[],
     nodeprops::AbstractVector{Symbol}=Symbol[],
+    fof::Bool=false,
 )
     @testset "CosmoReaderBase interface" begin
         snapshot = get_snapshot(sim, snapid)
@@ -54,7 +56,7 @@ function CosmoReaderBase.test_interface(
             subhalo = Subhalo(snapshot, subhaloid)
             _test_subhalo(subhalo, subhaloprops)
             if has_tree(sim)
-                _test_tree(sim, subhalo, nodeprops)
+                _test_tree(sim, subhalo, nodeprops, fof)
             else
                 _skip("Merger tree", "the simulation has no merger tree")
             end
@@ -485,24 +487,19 @@ function _test_subhalo(subhalo::Subhalo, subhaloprops)
     end
 end
 
-function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops)
+function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops, fof)
     @testset "Merger tree" begin
         tree = get_tree(sim)
         @test tree isa AbstractMergerTree
         @test get_simulation(tree) == sim
         node = get_tree_node(tree, subhalo)
-        @test node isa AbstractMergerTreeNode
+        @test node isa AbstractSimulationMergerTreeNode
         @test get_subhalo(node) == subhalo
         @test get_snapshot(node) == get_snapshot(subhalo)
         @test get_tree(node) == tree
 
         @testset "Relations" begin
-            progenitor = first_progenitor(node)
-            isnothing(progenitor) || @test descendant(progenitor) == node
-            desc = descendant(node)
-            isnothing(desc) || @test node in direct_progenitors(desc)
-            sibling = next_progenitor_sibling(node)
-            isnothing(sibling) || @test descendant(sibling) == desc
+            MergerTreeInterface.test_interface(_related_nodes(node, _MAXSTEPS); fof, maxsteps=_MAXSTEPS)
         end
 
         @testset "Properties" begin
@@ -516,6 +513,19 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops)
             end
         end
     end
+end
+
+# The maximum number of steps along a chain of related nodes, beyond which the chain counts as not ending.
+const _MAXSTEPS = 10^6
+
+# The nodes of the main branch of `node` and their direct progenitors. The chains of nodes are cut after `maxsteps`
+# steps, so that MergerTreeInterface.test_interface reports chains that do not end.
+function _related_nodes(node::AbstractSimulationMergerTreeNode, maxsteps)
+    progenitors = collect(Iterators.take(first_progenitors(node), maxsteps))
+    branch = [reverse!(progenitors); node; collect(Iterators.take(descendants(node), maxsteps))]
+    return unique!(
+        [branch; [prog for n in branch for prog in Iterators.take(direct_progenitors(n), maxsteps)]],
+    )
 end
 
 end

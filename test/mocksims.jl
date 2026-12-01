@@ -26,6 +26,8 @@ The keyword argument `defect` of `mocksim` breaks one part of the implementation
 - `:halos_misaligned`: `read_halos` and `read_subhalos` return the values in reverse order of the IDs.
 - `:tree_siblings`: `next_progenitor_sibling` returns `nothing`, which makes the merger tree inconsistent.
 - `:no_first_progenitor`: `first_progenitor` returns `nothing`, which makes the merger tree inconsistent.
+- `:tree_cycle`: the first progenitor of subhalo 1 at the first snapshot is subhalo 1 at the last snapshot, so that
+  the chain of first progenitors does not end.
 - `:node_props`: `convert_halonode_prop` throws an error.
 - `:velocity_property`: `velocity_property` returns a property that the particle data does not hold.
 - `:extratype`: `read_particles` with IDs and `read_particles_in_cuboid` also return the particle type `:extra`.
@@ -34,7 +36,7 @@ The keyword argument `defect` of `mocksim` breaks one part of the implementation
 module MockSims
 
 using CosmoReaderBase
-using CosmoReaderBase: AbstractHalo, AbstractMergerTree, AbstractMergerTreeNode, SnapParams
+using CosmoReaderBase: AbstractHalo, AbstractMergerTree, AbstractSimulationMergerTreeNode, SnapParams
 using CosmoReaderBase.ConfigManager: ConfigManager, PropertyConfig, add_property!
 using CosmoParticles
 using Cosmology: Cosmology
@@ -437,7 +439,7 @@ struct MockTree{S<:MockSimulation} <: AbstractMergerTree{S}
     simulation::S
 end
 
-struct MockNode{T<:MockTree,AS<:MockSnapshot} <: AbstractMergerTreeNode
+struct MockNode{T<:MockTree,AS<:MockSnapshot} <: AbstractSimulationMergerTreeNode
     tree::T
     snapshot::AS
     subid::Int
@@ -453,8 +455,11 @@ function CRB.get_tree_node(tree::MockTree, s::Subhalo)
     return node(tree, k)
 end
 CRB.get_subhalo(n::MockNode) = Subhalo(n.snapshot, n.subid)
-CRB.first_progenitor(n::MockNode) =
-    hasdefect(n.snapshot, :no_first_progenitor) ? nothing : node(n.tree, TREE[key(n)][1])
+function CRB.first_progenitor(n::MockNode)
+    hasdefect(n.snapshot, :no_first_progenitor) && return nothing
+    hasdefect(n.snapshot, :tree_cycle) && key(n) == (1, 1) && return node(n.tree, (3, 1))
+    return node(n.tree, TREE[key(n)][1])
+end
 CRB.next_progenitor_sibling(n::MockNode) =
     hasdefect(n.snapshot, :tree_siblings) ? nothing : node(n.tree, TREE[key(n)][2])
 CRB.descendant(n::MockNode) = node(n.tree, TREE[key(n)][3])
@@ -472,7 +477,7 @@ struct BareSnapshot{S} <: AbstractSnapshot{S}
     sim::S
     id::Int
 end
-struct BareNode <: AbstractMergerTreeNode end
+struct BareNode <: AbstractSimulationMergerTreeNode end
 
 baresim() = CosmoSimulation(BareConfig(), "baredir")
 

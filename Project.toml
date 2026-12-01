@@ -1,11 +1,12 @@
 name = "CosmoReaderBase"
 uuid = "6579406a-6dd7-4184-8517-ba945250c43d"
 authors = ["Lucas Valenzuela"]
-version = "0.3.0"
+version = "0.4.0"
 
 [deps]
 CosmoParticles = "b2fead7a-f6ae-4e5b-9c3d-9b85ace3042d"
 Cosmology = "76746363-e552-5dba-9a5a-cef6fa9cc5ab"
+MergerTreeInterface = "eda9f0af-900b-4f2d-a1d9-5f44a50464b2"
 OrderedCollections = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
 Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 
@@ -18,6 +19,7 @@ CosmoReaderBaseTestExt = "Test"
 [compat]
 CosmoParticles = "0.4"
 Cosmology = "1"
+MergerTreeInterface = "0.1"
 OrderedCollections = "1.6, 2"
 Test = "1"
 Unitful = "1.29"

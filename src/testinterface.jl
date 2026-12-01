@@ -1,5 +1,5 @@
 """
-    CosmoReaderBase.test_interface(sim::AbstractCosmoSimulation; snapid, typeprops, haloid=nothing, subhaloid=nothing, haloprops=Symbol[], subhaloprops=Symbol[], nodeprops=Symbol[])
+    CosmoReaderBase.test_interface(sim::AbstractCosmoSimulation; snapid, typeprops, haloid=nothing, subhaloid=nothing, haloprops=Symbol[], subhaloprops=Symbol[], nodeprops=Symbol[], fof=false)
 
 Tests that the simulation implements the interface of CosmoReaderBase, for use in the test suites of readers.
 
@@ -13,8 +13,15 @@ for the halo with id `haloid` and the subhalo with id `subhaloid` if these are g
 `subhaloprops` as the properties read with [`read_halos`](@ref) and [`read_subhalos`](@ref), to which the position
 properties of the halos and subhalos are added. If the simulation has a merger tree, it is tested for the
 subhalo, which then has to be in the merger tree, and the properties `nodeprops` of its merger tree node are read.
-Merger tree nodes can name their properties differently from the subhalos and hold further ones. Reading particles in a cuboid is tested with each identifier of
-the position property (see [`property_identifiers`](@ref CosmoReaderBase.property_identifiers)).
+Merger tree nodes can name their properties differently from the subhalos and hold further ones. The nodes of
+the main branch of the subhalo and their direct progenitors are tested with
+[`MergerTreeInterface.test_interface`](@extref), with `fof=true` for merger trees whose nodes implement the
+functions for friends-of-friends groups, such as
+[`first_halo_in_fof`](@extref MergerTreeInterface.first_halo_in_fof). The progenitor siblings are only reached
+through [`next_progenitor_sibling`](@extref MergerTreeInterface.next_progenitor_sibling), so a subhalo that is
+not the first progenitor of its descendant also tests that its descendant has it among its progenitors. Reading
+particles in a cuboid is tested with each identifier of the position property (see
+[`property_identifiers`](@ref CosmoReaderBase.property_identifiers)).
 
 For a [`CosmoSimulation`](@ref), [`particle_types`](@ref) and [`particle_properties`](@ref) have to include the
 particle types and properties of `typeprops`; for other simulations, this part is recorded as skipped.
