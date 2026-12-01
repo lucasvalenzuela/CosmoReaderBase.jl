@@ -177,8 +177,10 @@ per node for vector properties such as positions. The last axis of the returned 
 
 The values are those of `read_prop(halonode, prop; units, unitful)` for each node, but the values are converted with
 one call of [`convert_halonode_prop`](@ref) per snapshot instead of one per node, and the returned array has a
-concrete element type. The return type is not inferred, so loops over the values are fastest behind a function
-barrier.
+concrete element type. With `units=:sim`, the values are those of
+[`read_prop_simunits`](@ref read_prop_simunits(::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)), and
+neither the snapshots nor their IDs are needed. The return type is not inferred, so loops over the values are
+fastest behind a function barrier.
 
 # Examples
 ```jldoctest
@@ -206,7 +208,8 @@ function read_prop(
             "read_prop_simunits returned values with axes $(axes(vals)) for nodes with axes $(axes(halonodes))",
         ),
     )
-    isempty(halonodes) && return vals
+    # values in simulation units are not converted, as by convert_halonode_prop
+    (units === :sim || isempty(halonodes)) && return vals
     return _convert_halonode_props(vals, prop, halonodes, map(get_snapshotid, halonodes); units, unitful)
 end
 

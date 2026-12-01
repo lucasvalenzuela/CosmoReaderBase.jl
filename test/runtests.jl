@@ -2092,6 +2092,11 @@ end
             # readers that implement read_prop_simunits for several nodes return values with the axes of the nodes
             @eval CRB.read_prop_simunits(::AbstractVector{BareNode}, ::Symbol) = [1.0]
             @test_throws DimensionMismatch read_prop([BareNode(), BareNode()], :msub)
+            # values in simulation units need neither the snapshots of the nodes nor their IDs, which bare nodes
+            # lack
+            @test read_prop([BareNode()], :msub; units=:sim) == [1.0]
+            @test read_prop([BareNode()], :msub; units=:sim, unitful=true) == [1.0]
+            @test_throws FieldError read_prop([BareNode()], :msub)
         end
 
         @testset "read_tree_columns" begin
