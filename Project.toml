@@ -20,7 +20,7 @@ CosmoReaderBaseTestExt = "Test"
 [compat]
 CosmoParticles = "0.4"
 Cosmology = "1"
-MergerTreeInterface = "0.1"
+MergerTreeInterface = "0.1.1"
 OrderedCollections = "1.6, 2"
 StaticArraysCore = "1.4"
 Test = "1"
