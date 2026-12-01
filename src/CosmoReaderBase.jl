@@ -25,6 +25,7 @@ import MergerTreeInterface:
     ColumnTree,
     main_branch
 using OrderedCollections: OrderedDict
+using StaticArraysCore: SVector
 using Unitful
 
 include("cosmosims.jl")

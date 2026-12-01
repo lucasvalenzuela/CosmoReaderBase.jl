@@ -8,6 +8,7 @@ using ExplicitImports
 using JET
 using MergerTreeInterface: MergerTreeInterface
 using OffsetArrays: OffsetArray, OffsetVector
+using StaticArraysCore: SVector
 using Unitful
 using UnitfulAstro
 
@@ -2114,7 +2115,10 @@ end
                     @test [n.pos for n in columns] == [read_prop(n, :pos; units, unitful) for n in treenodes]
                     Tmsub = Base.infer_return_type(n -> n.msub, (eltype(columns),))
                     @test isconcretetype(Tmsub) && Tmsub === eltype(columns.msub)
-                    @test isconcretetype(Base.infer_return_type(n -> n.pos, (eltype(columns),)))
+                    # vector properties are SVectors that reinterpret the matrix of read_prop
+                    pos = read_prop(treenodes, :pos; units, unitful)
+                    @test Base.infer_return_type(n -> n.pos, (eltype(columns),)) === SVector{3,eltype(pos)}
+                    @test columns.pos isa Base.ReinterpretArray && size(columns.pos) == (6,)
                 end
                 # the relation columns hold the rows of the related nodes of the tree
                 columns = read_tree_columns(root, [:msub]; relations)

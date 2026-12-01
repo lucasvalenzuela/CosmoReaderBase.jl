@@ -255,9 +255,10 @@ The relation columns hold the indices of the related nodes in the returned tree,
 which every merger tree has.
 
 The property columns hold the values of [`read_prop`](@ref read_prop(::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop))
-for the nodes, in the units given by `units` and `unitful`: a vector for scalar properties, and the columns of the
-matrix, i.e., one vector per node, for vector properties such as positions. The properties of the nodes of the
-returned tree, e.g., `node.mvir`, are thus inferred as precisely as the columns.
+for the nodes, in the units given by `units` and `unitful`: a vector for scalar properties, and a vector of
+`SVector`s, one per node, for vector properties such as positions, which reinterprets the matrix of `read_prop`
+without copying it. The properties of the nodes of the returned tree, e.g., `node.mvir` or `node.pos`, are thus
+inferred as precisely as the columns.
 
 For a halo, the tree is that of its node from [`get_tree_node`](@ref), to which the further keyword arguments are
 passed.
@@ -330,9 +331,10 @@ function _relation_rows(f, treenodes, rows)
     end
 end
 
-# A column of a ColumnTree: the vector of a scalar property, or the columns of a matrix of a vector property.
+# A column of a ColumnTree: the vector of a scalar property, or the matrix of a vector property reinterpreted as a
+# vector of `SVector`s, one per column, without copying.
 _column(vals::AbstractVector) = vals
-_column(vals::AbstractMatrix) = eachcol(vals)
+_column(vals::AbstractMatrix) = reinterpret(reshape, SVector{size(vals, 1),eltype(vals)}, vals)
 
 """
     CosmoReaderBase.read_prop_simunits(halonode::AbstractSimulationMergerTreeNode, prop::Symbol)
