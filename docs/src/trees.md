@@ -23,6 +23,7 @@ get_snapshot(::AbstractSimulationMergerTreeNode)
 get_snapshotid(::AbstractSimulationMergerTreeNode)
 has_prop(::AbstractSimulationMergerTreeNode, prop)
 read_prop(::AbstractSimulationMergerTreeNode, prop)
+read_prop(::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)
 get_halo(::AbstractSimulationMergerTreeNode)
 get_subhalo(::AbstractSimulationMergerTreeNode)
 get_tree_node
@@ -68,6 +69,7 @@ If this is not the case, [`get_halo(::AbstractSimulationMergerTreeNode)`](@ref) 
 
 ```@docs
 read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Symbol)
+read_prop_simunits(::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)
 convert_halonode_prop
 ```
 

@@ -148,7 +148,8 @@ of CosmoReaderBase for nodes.
 | [`next_halo_in_fof(node)`](@extref MergerTreeInterface.next_halo_in_fof)                 |                    | if the tree has friends-of-friends groups |
 | [`has_prop(node, prop)`](@ref has_prop(::AbstractSimulationMergerTreeNode, prop))        |                    |                                           |
 | [`read_prop_simunits(node, prop)`](@ref read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Symbol)) |                    |                                           |
-| [`convert_halonode_prop(val, prop, node)`](@ref convert_halonode_prop)                   | `units`, `unitful` | without defaults                          |
+| [`convert_halonode_prop(val, prop, node)`](@ref convert_halonode_prop)                   | `units`, `unitful` | without defaults; for scalars and arrays of values, depending on the node only through its snapshot |
+| [`read_prop_simunits(nodes, prop)`](@ref read_prop_simunits(::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)) |  | optional for performance                  |
 | [`==`](@extref Base.:(==)), [`hash`](@extref Base.hash)                                  |                    | if `===` does not identify the nodes of the same halo |
 | [`get_simulation(tree)`](@ref get_simulation(::AbstractMergerTree))                      |                    | if `simulation` is not a field            |
 | [`get_tree(node)`](@ref get_tree(::AbstractSimulationMergerTreeNode)), [`get_snapshot(node)`](@ref get_snapshot(::AbstractSimulationMergerTreeNode)) |                    | if `tree` and `snapshot` are not fields   |

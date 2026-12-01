@@ -2034,6 +2034,42 @@ end
             @test repr(node) == "SimulationMergerTreeNode($(repr(InnerNode(2, 1))))"
             @test repr(MIME("text/plain"), node) == "Merger tree node at z = 1.0 in Box"
         end
+
+        @testset "Properties of several nodes" begin
+            for treesim in (sim, mocksim(; wrapped=true))
+                last = get_snapshot(treesim, 3)
+                # nodes of all snapshots, not ordered by snapshot
+                nodes = [
+                    get_tree_node(Subhalo(get_snapshot(treesim, s), i)) for
+                    (s, i) in ((2, 2), (1, 1), (3, 1), (1, 3), (2, 1))
+                ]
+                for units in (:sim, :physical, :comoving), unitful in (false, true)
+                    vals = read_prop(nodes, :msub; units, unitful)
+                    @test vals == [read_prop(n, :msub; units, unitful) for n in nodes]
+                    @test isconcretetype(eltype(vals))
+                    # vector properties are returned with one column per node
+                    pos = read_prop(nodes, :pos; units, unitful)
+                    @test pos == reduce(hcat, [read_prop(n, :pos; units, unitful) for n in nodes])
+                    @test isconcretetype(eltype(pos))
+                end
+                @test CRB.read_prop_simunits(nodes, :msub) ==
+                      [CRB.read_prop_simunits(n, :msub) for n in nodes]
+                @test CRB.read_prop_simunits(nodes, :pos) ==
+                      reduce(hcat, [CRB.read_prop_simunits(n, :pos) for n in nodes])
+                # the last axis of the values is the axis of the nodes
+                onodes = OffsetArray(nodes, -2)
+                @test read_prop(onodes, :msub) == OffsetArray(read_prop(nodes, :msub), -2)
+                @test axes(read_prop(onodes, :pos)) == (Base.OneTo(3), axes(onodes, 1))
+                @test parent(read_prop(onodes, :pos)) == read_prop(nodes, :pos)
+                @test read_prop(view(nodes, 2:3), :msub) == read_prop(nodes[2:3], :msub)
+                branch = collect(first_progenitors_and_self(get_tree_node(Subhalo(last, 1))))
+                @test read_prop(branch, :msub; unitful=true) == read_prop.(branch, :msub; unitful=true)
+                @test isempty(read_prop(empty(nodes), :msub))
+            end
+            # readers that implement read_prop_simunits for several nodes return values with the axes of the nodes
+            @eval CRB.read_prop_simunits(::AbstractVector{BareNode}, ::Symbol) = [1.0]
+            @test_throws DimensionMismatch read_prop([BareNode(), BareNode()], :msub)
+        end
     end
 
     @testset "test_interface" begin

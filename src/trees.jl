@@ -170,6 +170,71 @@ function read_prop(
 end
 
 """
+    read_prop(halonodes::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop; units=:physical, unitful=false)
+
+Returns the property of each of the halo nodes, as a vector for scalar properties and as a matrix with one column
+per node for vector properties such as positions. The last axis of the returned array is the axis of `halonodes`.
+
+The values are those of `read_prop(halonode, prop; units, unitful)` for each node, but the values are converted with
+one call of [`convert_halonode_prop`](@ref) per snapshot instead of one per node, and the returned array has a
+concrete element type. The return type is not inferred, so loops over the values are fastest behind a function
+barrier.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> nodes = collect(first_progenitors_and_self(get_tree_node(Subhalo(get_snapshot(sim, 3), 1))));
+
+julia> read_prop(nodes, :msub)
+3-element Vector{Float64}:
+ 4.0
+ 4.0
+ 4.0
+```
+"""
+function read_prop(
+    halonodes::AbstractVector{<:AbstractSimulationMergerTreeNode},
+    prop;
+    units::Symbol=:physical,
+    unitful::Bool=false,
+)
+    vals = read_prop_simunits(halonodes, prop)
+    axes(vals, ndims(vals)) == axes(halonodes, 1) || throw(
+        DimensionMismatch(
+            "read_prop_simunits returned values with axes $(axes(vals)) for nodes with axes $(axes(halonodes))",
+        ),
+    )
+    isempty(halonodes) && return vals
+    return _convert_halonode_props(vals, prop, halonodes, map(get_snapshotid, halonodes); units, unitful)
+end
+
+# Converts the values of the nodes with one call of `convert_halonode_prop` for the nodes of each snapshot, which
+# share their conversion factor. The last dimension of `vals` runs over the nodes.
+function _convert_halonode_props(vals, prop, halonodes, snapids; units, unitful)
+    d = ndims(vals)
+    inds = sort!(collect(eachindex(snapids)); by=i -> snapids[i])
+    groups = Tuple{typeof(view(inds, 1:0)),Any}[]
+    lo = firstindex(inds)
+    while lo <= lastindex(inds)
+        hi = lo
+        while hi < lastindex(inds) && snapids[inds[hi + 1]] == snapids[inds[lo]]
+            hi += 1
+        end
+        group = view(inds, lo:hi)
+        groupvals = copy(selectdim(vals, d, group))
+        push!(groups, (group, convert_halonode_prop(groupvals, prop, halonodes[inds[lo]]; units, unitful)))
+        lo = hi + 1
+    end
+    out = similar(vals, mapreduce(g -> eltype(g[2]), promote_type, groups))
+    for (group, converted) in groups
+        selectdim(out, d, group) .= converted
+    end
+    return out
+end
+
+"""
     CosmoReaderBase.read_prop_simunits(halonode::AbstractSimulationMergerTreeNode, prop::Symbol)
 
 Returns the halo property in simulation units.
@@ -188,6 +253,35 @@ julia> CosmoReaderBase.read_prop_simunits(node, :msub)
 ```
 """
 read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Symbol)
+
+"""
+    CosmoReaderBase.read_prop_simunits(halonodes::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)
+
+Returns the property of each of the halo nodes in simulation units, as a vector for scalar properties and as a
+matrix with one column per node for vector properties. The last axis of the returned array is the axis of
+`halonodes`.
+
+By default calls [`read_prop_simunits`](@ref read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Symbol))
+for each node. Readers can implement this method to read the values with a type-stable loop.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> nodes = collect(first_progenitors_and_self(get_tree_node(Subhalo(get_snapshot(sim, 3), 1))));
+
+julia> CosmoReaderBase.read_prop_simunits(nodes, :msub)
+3-element Vector{Float64}:
+ 2.0
+ 2.0
+ 2.0
+```
+"""
+function read_prop_simunits(halonodes::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)
+    vals = map(halonode -> read_prop_simunits(halonode, prop), halonodes)
+    return !isempty(vals) && eltype(vals) <: AbstractVector ? stack(vals) : vals
+end
 
 function convert_halonode_prop end
 
