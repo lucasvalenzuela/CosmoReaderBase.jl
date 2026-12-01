@@ -2104,10 +2104,14 @@ end
 
         # the method is defined by the extension for Test
         @test hasmethod(CRB.test_interface, Tuple{CRB.AbstractCosmoSimulation})
-        @test contains(
-            sprint(showerror, MethodError(CRB.test_interface, (1,))),
-            "test_interface is defined when Test is loaded",
-        )
+        # the hint on loading Test is only shown without Test
+        hint = "test_interface is defined when Test is loaded"
+        @test !contains(sprint(showerror, MethodError(CRB.test_interface, (1,))), hint)
+        code = "using CosmoReaderBase; CosmoReaderBase.test_interface(1)"
+        out = IOBuffer()
+        cmd = `$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -e $code`
+        @test !success(pipeline(cmd; stdout=devnull, stderr=out))
+        @test contains(String(take!(out)), hint)
     end
 
     @testset "PropertyConfig" begin
