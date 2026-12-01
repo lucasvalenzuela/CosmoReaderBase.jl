@@ -683,14 +683,18 @@ progenitor_siblings(::Union{Halo,Subhalo})
     main_branch(halo::Union{Halo,Subhalo}; kwargs...) -> Vector
 
 Returns a vector of the first progenitors of the passed halo, the halo, and its descendants, from the earliest to the
-latest in time. Unlike [`first_progenitors`](@ref first_progenitors(::Union{Halo,Subhalo})) and
-[`descendants`](@ref descendants(::Union{Halo,Subhalo})), which return lazy iterators, `main_branch` traverses the
-whole branch of the merger tree when it is called.
+latest in time.
+
+The halos are those of the nodes returned by [`main_branch`](@extref MergerTreeInterface.main_branch) for the node
+of the halo. Its default implementation is not lazy, unlike
+[`first_progenitors`](@ref first_progenitors(::Union{Halo,Subhalo})) and
+[`descendants`](@ref descendants(::Union{Halo,Subhalo})): it traverses the whole branch of the merger tree when it is
+called and returns a `Vector`. Readers can specialize `main_branch` for their merger tree nodes, e.g., if the tree
+stores the branches, which this method then uses.
 
 If the halo merges into a halo that it is not the first progenitor of, the descendants are those of that halo.
 
-The keyword arguments are passed on to [`get_tree`](@ref get_tree(::AbstractHalo)). For merger tree nodes, see
-[`main_branch`](@extref MergerTreeInterface.main_branch).
+The keyword arguments are passed on to [`get_tree`](@ref get_tree(::AbstractHalo)).
 
 # Examples
 ```jldoctest
@@ -708,8 +712,7 @@ julia> [redshift(halo) for halo in main_branch(subhalo)]
 """
 function main_branch(h::Union{Halo,Subhalo}; kwargs...)
     node = get_tree_node(h; kwargs...)::AbstractSimulationMergerTreeNode
-    progenitors = collect(HaloRelations(first_progenitors, h, first_progenitors(node)))
-    return [reverse!(progenitors); h; collect(HaloRelations(descendants, h, descendants(node)))]
+    return [_halo_of_node(h, n) for n in main_branch(node)]
 end
 
 
