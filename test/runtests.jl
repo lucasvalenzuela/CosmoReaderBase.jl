@@ -2111,7 +2111,8 @@ end
                     tree = read_tree(root, [:msub, :pos]; relations, units, unitful)
                     @test tree isa CRB.SimulationColumnTree && length(tree) == length(treenodes) == 6
                     @test keys(tree.columntree.columns) == (relations..., :msub, :pos)
-                    @test (tree.simulation, tree.units, tree.unitful) === (treesim, units, unitful)
+                    @test (get_simulation(tree), tree.units, tree.unitful) === (treesim, units, unitful)
+                    @test tree.sourcetree == get_tree(treesim)
                     @test tree.msub == read_prop(treenodes, :msub; units, unitful)
                     @test [n.pos for n in tree] == [read_prop(n, :pos; units, unitful) for n in treenodes]
                     Tmsub = Base.infer_return_type(n -> n.msub, (eltype(tree),))
@@ -2147,16 +2148,24 @@ end
                     nonsense=1,
                 )
 
-                # the snapshot and subhalo IDs, which are read only on request
-                @test !hasproperty(tree, :snapshotid) && !hasproperty(tree, :subhaloid)
+                # the snapshot IDs and the values that identify the subhalos, which are read only on request
+                names = CRB.tree_subhalo_identifier_columns(get_tree(treesim))
+                @test CRB.tree_subhalo_identifier_columns(tree) == names
+                @test !any(name -> hasproperty(tree, name), (:snapshotid, names...))
                 @test keys(read_tree(root, [:msub, :snapshotid]).columntree.columns)[end] == :snapshotid
+                @test keys(read_tree(root, [last(names)]).columntree.columns)[end] == last(names)
                 idtree = read_tree(root, [:msub]; ids=true, relations)
+                @test keys(idtree.columntree.columns)[(end - length(names)):end] == (:snapshotid, names...)
                 @test idtree.snapshotid == get_snapshotid.(treenodes)
-                @test idtree.subhaloid == [CRB.get_id(get_subhalo(n)) for n in treenodes]
+                @test [CRB.get_tree_subhalo_identifiers(n) for n in idtree] == CRB.get_tree_subhalo_identifiers.(treenodes)
                 for (i, n) in pairs(treenodes)
+                    subhalo = get_subhalo(n)
                     @test get_snapshot(idtree[i]) == get_snapshot(n)
-                    @test get_subhalo(idtree[i]) == get_subhalo(n)
-                    @test get_tree_node(idtree, get_subhalo(n)) == idtree[i]
+                    @test get_subhalo(idtree[i]) == subhalo
+                    @test get_tree_node(idtree, subhalo) == idtree[i]
+                    identifiers = CRB.get_tree_subhalo_identifiers(get_tree(treesim), subhalo)
+                    @test CRB.get_tree_subhalo_identifiers(idtree, subhalo) == identifiers
+                    @test get_subhalo(idtree, get_snapshot(subhalo), identifiers) == subhalo
                 end
                 @test first_progenitor_at(idtree[1]; snapid=1) ==
                       idtree[findfirst(==(first_progenitor_at(root; snapid=1)), treenodes)]
@@ -2166,7 +2175,7 @@ end
                 )
                 @test_throws "the merger tree has no column snapshotid; read it with `ids=true` or by requesting " *
                              ":snapshotid" get_snapshot(tree[1])
-                @test_throws "the merger tree has no column subhaloid" get_subhalo(
+                @test_throws "the merger tree has no column $(first(names))" get_subhalo(
                     read_tree(root, [:snapshotid])[1],
                 )
                 @test_throws "the merger tree has no column snapshotid" get_tree_node(tree, get_subhalo(root))
@@ -2233,10 +2242,16 @@ end
                 [:descendant],
             )
             # the fields of the tree and of its nodes cannot be columns
-            @test_throws "a column cannot be named node" CRB.SimulationColumnTree(sim, (; node=[1.0]))
-            @test_throws "a column cannot be named units" CRB.SimulationColumnTree(sim, (; units=[1.0]))
+            @test_throws "a column cannot be named node" CRB.SimulationColumnTree(
+                get_tree(sim),
+                (; node=[1.0]),
+            )
+            @test_throws "a column cannot be named units" CRB.SimulationColumnTree(
+                get_tree(sim),
+                (; units=[1.0]),
+            )
             @test_throws "units has to be :sim, :physical, or :comoving, not :kpc" CRB.SimulationColumnTree(
-                sim,
+                get_tree(sim),
                 (; mvir=[1.0]);
                 units=:kpc,
             )

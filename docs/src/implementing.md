@@ -151,6 +151,9 @@ of CosmoReaderBase for nodes.
 | [`convert_halonode_prop(val, prop, node)`](@ref convert_halonode_prop)                   | `units`, `unitful` | without defaults; for scalars and arrays of values, depending on the node only through its snapshot |
 | [`read_prop_simunits(nodes, prop)`](@ref read_prop_simunits(::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)) |  | optional for performance                  |
 | [`read_tree(tree, subhalo, props)`](@ref read_tree(::AbstractSimulationMergerTreeNode, ::Any)) | `relations`, `ids`, `units`, `unitful` | optional for performance, e.g., to read only the requested data from the files; returns a [`SimulationColumnTree`](@ref CosmoReaderBase.SimulationColumnTree) |
+| [`tree_subhalo_identifier_columns(tree)`](@ref CosmoReaderBase.tree_subhalo_identifier_columns) |  | if the tree identifies subhalos by values other than their IDs |
+| [`get_tree_subhalo_identifiers(node)`](@ref CosmoReaderBase.get_tree_subhalo_identifiers), [`get_tree_subhalo_identifiers(tree, subhalo)`](@ref CosmoReaderBase.get_tree_subhalo_identifiers) |  | if the tree identifies subhalos by values other than their IDs |
+| [`get_subhalo(tree, snapshot, tree_subhalo_identifiers)`](@ref get_subhalo(::AbstractMergerTree, ::AbstractSnapshot, ::NamedTuple)) |  | if the tree identifies subhalos by values other than their IDs |
 | [`==`](@extref Base.:(==)), [`hash`](@extref Base.hash)                                  |                    | if `===` does not identify the nodes of the same halo |
 | [`get_simulation(tree)`](@ref get_simulation(::AbstractMergerTree))                      |                    | if `simulation` is not a field            |
 | [`get_tree(node)`](@ref get_tree(::AbstractSimulationMergerTreeNode)), [`get_snapshot(node)`](@ref get_snapshot(::AbstractSimulationMergerTreeNode)) |                    | if `tree` and `snapshot` are not fields   |

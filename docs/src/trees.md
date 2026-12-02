@@ -73,6 +73,15 @@ read_tree(::AbstractSimulationMergerTreeNode, ::Any)
 CosmoReaderBase.SimulationColumnTree
 ```
 
+The values that identify the subhalos in a merger tree, which `read_tree` reads with `ids=true`, are defined by the
+reader of the tree:
+
+```@docs
+CosmoReaderBase.tree_subhalo_identifier_columns
+CosmoReaderBase.get_tree_subhalo_identifiers
+get_subhalo(::AbstractMergerTree, ::AbstractSnapshot, ::NamedTuple)
+```
+
 ## Developer documentation
 
 In the default implementation, only subhalos are assumed to have equivalent halo nodes in a merger tree.

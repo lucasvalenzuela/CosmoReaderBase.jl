@@ -34,8 +34,9 @@ The keyword argument `defect` of `mocksim` breaks one part of the implementation
 - `:property_tables`: `particle_types` and `particle_properties` lack the dark matter and its mass.
 
 With `wrapped=true`, the nodes of the merger tree are `SimulationMergerTreeNode`s that wrap the nodes of a separate
-implementation of MergerTreeInterface, whose friends-of-friends groups are the subhalos of the same halo. The defects of
-the merger tree do not apply to them.
+implementation of MergerTreeInterface, whose friends-of-friends groups are the subhalos of the same halo. The tree
+identifies the subhalos by `filenr`, which is 0, and `subhalo_index`, the subhalo ID minus 1, as merger trees of
+L-HaloTree do. The defects of the merger tree do not apply to them.
 """
 module MockSims
 
@@ -521,6 +522,11 @@ function CRB.get_tree_node(tree::WrappedMockTree, s::Subhalo)
     return CRB.SimulationMergerTreeNode(tree, inner(k))
 end
 CRB.get_subhalo(n::WrappedNode) = Subhalo(get_snapshot(n), n.node.subid)
+CRB.tree_subhalo_identifier_columns(::WrappedMockTree) = (:filenr, :subhalo_index)
+CRB.get_tree_subhalo_identifiers(n::WrappedNode) = (; filenr=0, subhalo_index=n.node.subid - 1)
+CRB.get_tree_subhalo_identifiers(::WrappedMockTree, s::Subhalo) = (; filenr=0, subhalo_index=s.id - 1)
+CRB.get_subhalo(::WrappedMockTree, snapshot::MockSnapshot, identifiers::NamedTuple) =
+    Subhalo(snapshot, identifiers.subhalo_index + 1)
 
 # tree nodes hold the properties of their subhalos, and the subhalo mass also as :SubhaloMass, which subhalos lack
 subhaloprop(prop::Symbol) = prop === :SubhaloMass ? :msub : prop

@@ -244,8 +244,74 @@ const _RELATION_FUNCTIONS =
 # The relations that every merger tree has.
 const _DEFAULT_RELATIONS = (:first_progenitor, :descendant, :next_progenitor_sibling)
 
-# The columns of the snapshot and subhalo IDs of the nodes.
-const _ID_COLUMNS = (:snapshotid, :subhaloid)
+"""
+    CosmoReaderBase.tree_subhalo_identifier_columns(tree::AbstractMergerTree) -> Tuple{Vararg{Symbol}}
+
+Returns the names of the values that identify the subhalos of the nodes in the merger tree, which
+[`read_tree`](@ref read_tree(::AbstractSimulationMergerTreeNode, ::Any)) reads as columns on request.
+
+The default is `(:subhaloid,)`, the ID of the subhalo. Readers whose merger trees identify subhalos by other
+values, e.g., by the number of the file of the subhalo catalog and the index of the subhalo in it, implement
+this method together with [`get_tree_subhalo_identifiers`](@ref CosmoReaderBase.get_tree_subhalo_identifiers)
+and [`get_subhalo(tree, snapshot, identifiers)`](@ref get_subhalo(::AbstractMergerTree, ::AbstractSnapshot, ::NamedTuple)).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> CosmoReaderBase.tree_subhalo_identifier_columns(get_tree(sim))
+(:subhaloid,)
+```
+"""
+tree_subhalo_identifier_columns(::AbstractMergerTree) = (:subhaloid,)
+
+"""
+    CosmoReaderBase.get_tree_subhalo_identifiers(halonode::AbstractSimulationMergerTreeNode) -> NamedTuple
+    CosmoReaderBase.get_tree_subhalo_identifiers(tree::AbstractMergerTree, subhalo::Subhalo) -> NamedTuple
+
+Returns the values that identify the subhalo of the node, or the subhalo, in the merger tree, named as in
+[`tree_subhalo_identifier_columns`](@ref CosmoReaderBase.tree_subhalo_identifier_columns).
+
+The default is the ID of the subhalo, `(; subhaloid)`.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> subhalo = Subhalo(get_snapshot(sim, 2), 1);
+
+julia> CosmoReaderBase.get_tree_subhalo_identifiers(get_tree_node(subhalo))
+(subhaloid = 1,)
+
+julia> CosmoReaderBase.get_tree_subhalo_identifiers(get_tree(sim), subhalo)
+(subhaloid = 1,)
+```
+"""
+get_tree_subhalo_identifiers(h::AbstractSimulationMergerTreeNode) = (; subhaloid=get_id(get_subhalo(h)))
+get_tree_subhalo_identifiers(::AbstractMergerTree, subhalo::Subhalo) = (; subhaloid=get_id(subhalo))
+
+"""
+    get_subhalo(tree::AbstractMergerTree, snapshot::AbstractSnapshot, tree_subhalo_identifiers::NamedTuple) -> Subhalo
+
+Returns the subhalo of the snapshot that the values `tree_subhalo_identifiers` identify in the merger tree, i.e.,
+the subhalo of which they are the
+[`get_tree_subhalo_identifiers`](@ref CosmoReaderBase.get_tree_subhalo_identifiers).
+
+The default is the subhalo with the ID `tree_subhalo_identifiers.subhaloid`.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> get_subhalo(get_tree(sim), get_snapshot(sim, 2), (; subhaloid=1))
+Subhalo 1 at z = 1.0 in Box
+```
+"""
+get_subhalo(::AbstractMergerTree, snapshot::AbstractSnapshot, tree_subhalo_identifiers::NamedTuple) =
+    Subhalo(snapshot, tree_subhalo_identifiers.subhaloid)
 
 """
     read_tree(halonode::AbstractSimulationMergerTreeNode, props; relations, ids=false, units=:physical, unitful=false)
@@ -267,10 +333,12 @@ for the nodes, in the units given by `units` and `unitful`: a vector for scalar 
 without copying it. The properties of the nodes of the returned tree, e.g., `node.mvir` or `node.pos`, are thus
 inferred as precisely as the columns.
 
-The snapshot IDs and the subhalo IDs of the nodes are read as the columns `snapshotid` and `subhaloid` if they are
-among `props`, or both with `ids=true`. With the snapshot IDs, the snapshots of the nodes and the nodes at a
-snapshot ID are found, and the properties can be read in other units with `read_prop`; with both, the subhalos of
-the nodes and the nodes of subhalos are found.
+The snapshot IDs of the nodes and the values that identify their subhalos in the merger tree, e.g., their IDs, are
+read as the columns `snapshotid` and those named by
+[`tree_subhalo_identifier_columns`](@ref CosmoReaderBase.tree_subhalo_identifier_columns), e.g., `subhaloid`, if
+they are among `props`, or all of them with `ids=true`. With the snapshot IDs, the snapshots of the nodes and the
+nodes at a snapshot ID are found, and the properties can be read in other units with `read_prop`; with all of
+them, the subhalos of the nodes and the nodes of subhalos are found.
 
 For a halo, the merger tree is [`get_tree(halo; kwargs...)`](@ref get_tree(::AbstractHalo)) with the further
 keyword arguments, or `tree`, and the nodes are those in the tree of the node of the halo, i.e., of
@@ -315,15 +383,18 @@ function MergerTreeInterface.read_tree(
     for prop in props
         prop in relations && throw(ArgumentError("the property $prop has the name of a relation column"))
     end
-    idnames = Tuple(name for name in _ID_COLUMNS if ids || name in props)
-    propnames = Tuple(prop for prop in props if !(prop in _ID_COLUMNS))
+    sourcetree = get_tree(halonode)
+    allidnames = (:snapshotid, tree_subhalo_identifier_columns(sourcetree)...)
+    idnames = Tuple(name for name in allidnames if ids || name in props)
+    propnames = Tuple(prop for prop in props if !(prop in allidnames))
     # the rows of the tree are one-based, whatever the axes of the collection of nodes
     nodes = nodes_in_tree(halonode)
     treenodes = copyto!(Vector{eltype(nodes)}(undef, length(nodes)), nodes)
     rows = Dict(node => i for (i, node) in pairs(treenodes))
     relationcolumns = map(name -> _relation_rows(_RELATION_FUNCTIONS[name], treenodes, rows), relations)
     propcolumns = map(prop -> _column(read_prop(treenodes, prop; units, unitful)), propnames)
-    idcolumns = map(name -> _id_values(Val(name), treenodes), idnames)
+    identifiers = all(==(:snapshotid), idnames) ? nothing : map(get_tree_subhalo_identifiers, treenodes)
+    idcolumns = map(name -> _id_values(name, treenodes, identifiers), idnames)
     columns = merge(
         NamedTuple{Tuple(relations)}(relationcolumns),
         NamedTuple{propnames}(propcolumns),
@@ -331,8 +402,7 @@ function MergerTreeInterface.read_tree(
     )
     # a node of the merger tree per snapshot ID, which converts the properties of the nodes of that snapshot
     sourcenodes = :snapshotid in idnames ? Dict(zip(columns.snapshotid, treenodes)) : nothing
-    simulation = get_simulation(get_tree(halonode))
-    return SimulationColumnTree(simulation, columns; units, unitful, sourcenodes)
+    return SimulationColumnTree(sourcetree, columns; units, unitful, sourcenodes)
 end
 
 MergerTreeInterface.read_tree(
@@ -355,8 +425,9 @@ MergerTreeInterface.read_tree(
     unitful::Bool=false,
 ) = read_tree(get_tree_node(tree, h), props; relations, ids, units, unitful)
 
-_id_values(::Val{:snapshotid}, treenodes) = map(get_snapshotid, treenodes)
-_id_values(::Val{:subhaloid}, treenodes) = map(node -> get_id(get_subhalo(node)), treenodes)
+# The column of the snapshot IDs, or of one of the values that identify the subhalos of the nodes.
+_id_values(name, treenodes, identifiers) =
+    name === :snapshotid ? map(get_snapshotid, treenodes) : map(i -> getfield(i, name), identifiers)
 
 # The rows of the nodes related to each node by `f` among `rows`, or 0 for none.
 function _relation_rows(f, treenodes, rows)
@@ -1234,21 +1305,21 @@ descendant_at(halo::AbstractHalo, snapshot::AbstractSnapshot; kwargs...) =
 
 # The fields of a SimulationColumnTree and of its nodes, which cannot be columns since the properties of both are
 # their columns.
-const _SIMULATION_COLUMN_TREE_FIELDS = (:simulation, :columntree, :units, :unitful, :sourcenodes, :node)
+const _SIMULATION_COLUMN_TREE_FIELDS = (:sourcetree, :columntree, :units, :unitful, :sourcenodes, :node)
 
 """
-    struct SimulationColumnTree{S,C<:ColumnTree,D} <: AbstractMergerTree{S}
-        simulation::S
+    struct SimulationColumnTree{S,T<:AbstractMergerTree{S},C<:ColumnTree,D} <: AbstractMergerTree{S}
+        sourcetree::T
         columntree::C
         units::Symbol
         unitful::Bool
         sourcenodes::D
     end
 
-    SimulationColumnTree(simulation, columns::NamedTuple; units=:physical, unitful=false, sourcenodes=nothing)
+    SimulationColumnTree(sourcetree::AbstractMergerTree, columns::NamedTuple; units=:physical, unitful=false, sourcenodes=nothing)
 
-Merger tree of the simulation `simulation` whose node data are stored in the columns of the `ColumnTree`
-`columntree` of MergerTreeInterface, as returned by [`read_tree`](@ref read_tree(::AbstractSimulationMergerTreeNode, ::Any)). The
+Merger tree of the simulation of the merger tree `sourcetree` whose node data, read from `sourcetree`, are stored
+in the columns of the `ColumnTree` `columntree` of MergerTreeInterface, as returned by [`read_tree`](@ref read_tree(::AbstractSimulationMergerTreeNode, ::Any)). The
 property columns hold values in the units given by `units` and `unitful`.
 
 `tree[i]` returns the node of the `i`th row, a [`SimulationMergerTreeNode`](@ref CosmoReaderBase.SimulationMergerTreeNode)
@@ -1257,10 +1328,12 @@ the tree are its columns, e.g., `tree.mvir`, and the properties of a node are it
 `node.mvir`, which are inferred as precisely as the columns for literal names. No column can be named like the
 fields of the tree or `node`.
 
-The columns `snapshotid` and `subhaloid` hold the snapshot IDs and subhalo IDs of the nodes. With them,
-[`get_snapshot`](@ref get_snapshot(::AbstractSimulationMergerTreeNode)) and [`get_subhalo`](@ref) return the
-snapshot and the subhalo of a node, and [`get_tree_node`](@ref) the node of a subhalo, which is searched for in
-the columns.
+The column `snapshotid` holds the snapshot IDs of the nodes, with which
+[`get_snapshot`](@ref get_snapshot(::AbstractSimulationMergerTreeNode)) returns the snapshot of a node. The
+columns named by [`tree_subhalo_identifier_columns(sourcetree)`](@ref CosmoReaderBase.tree_subhalo_identifier_columns)
+hold the values that identify the subhalos of the nodes in `sourcetree`, e.g., `subhaloid`. With these and the
+snapshot IDs, [`get_subhalo`](@ref) returns the subhalo of a node, and [`get_tree_node`](@ref) the node of a
+subhalo, which is searched for in the columns.
 
 [`read_prop`](@ref read_prop(::AbstractSimulationMergerTreeNode, prop)) returns the value of the column in its
 units, or converts it to other units with the merger tree from which the columns were read. This requires the
@@ -1269,15 +1342,21 @@ properties of the nodes of their snapshot.
 
 This type is not exported; it is accessible as `CosmoReaderBase.SimulationColumnTree`.
 """
-struct SimulationColumnTree{S,C<:ColumnTree,D} <: AbstractMergerTree{S}
-    simulation::S
+struct SimulationColumnTree{S,T<:AbstractMergerTree{S},C<:ColumnTree,D} <: AbstractMergerTree{S}
+    sourcetree::T
     columntree::C
     units::Symbol
     unitful::Bool
     sourcenodes::D
 
-    function SimulationColumnTree{S,C,D}(simulation, columntree, units, unitful, sourcenodes) where {S,C,D}
-        tree = new{S,C,D}(simulation, columntree, units, unitful, sourcenodes)
+    function SimulationColumnTree{S,T,C,D}(
+        sourcetree,
+        columntree,
+        units,
+        unitful,
+        sourcenodes,
+    ) where {S,T<:AbstractMergerTree{S},C,D}
+        tree = new{S,T,C,D}(sourcetree, columntree, units, unitful, sourcenodes)
         for name in keys(getfield(getfield(tree, :columntree), :columns))
             name in _SIMULATION_COLUMN_TREE_FIELDS && throw(ArgumentError("a column cannot be named $name"))
         end
@@ -1289,15 +1368,15 @@ struct SimulationColumnTree{S,C<:ColumnTree,D} <: AbstractMergerTree{S}
 end
 
 function SimulationColumnTree(
-    simulation,
+    sourcetree::AbstractMergerTree{S},
     columns::NamedTuple;
     units::Symbol=:physical,
     unitful::Bool=false,
     sourcenodes=nothing,
-)
+) where {S}
     columntree = ColumnTree(columns)
-    return SimulationColumnTree{typeof(simulation),typeof(columntree),typeof(sourcenodes)}(
-        simulation,
+    return SimulationColumnTree{S,typeof(sourcetree),typeof(columntree),typeof(sourcenodes)}(
+        sourcetree,
         columntree,
         units,
         unitful,
@@ -1315,8 +1394,10 @@ Base.length(tree::SimulationColumnTree) = length(tree.columntree)
 Base.keys(tree::SimulationColumnTree) = keys(tree.columntree)
 Base.firstindex(::SimulationColumnTree) = 1
 Base.lastindex(tree::SimulationColumnTree) = length(tree)
-Base.eltype(::Type{T}) where {S,C,T<:SimulationColumnTree{S,C}} =
-    SimulationMergerTreeNode{T,MergerTreeInterface.ColumnNode{C}}
+Base.eltype(::Type{X}) where {S,T,C,X<:SimulationColumnTree{S,T,C}} =
+    SimulationMergerTreeNode{X,MergerTreeInterface.ColumnNode{C}}
+
+get_simulation(tree::SimulationColumnTree) = get_simulation(tree.sourcetree)
 Base.getindex(tree::SimulationColumnTree, i::Integer) = SimulationMergerTreeNode(tree, tree.columntree[i])
 Base.iterate(tree::SimulationColumnTree, i::Int=1) = i > length(tree) ? nothing : (tree[i], i + 1)
 
@@ -1328,7 +1409,7 @@ end
 
 function Base.show(io::IO, ::MIME"text/plain", tree::SimulationColumnTree)
     show(io, tree)
-    print(io, " of ", get_name(tree.simulation))
+    print(io, " of ", get_name(get_simulation(tree)))
     tree.units === :sim ? print(io, " in simulation units") : print(io, " in ", tree.units, " units")
     tree.unitful && tree.units !== :sim && print(io, " with Unitful units")
     print(io, "\n ")
@@ -1336,8 +1417,9 @@ function Base.show(io::IO, ::MIME"text/plain", tree::SimulationColumnTree)
     return nothing
 end
 
-# The column `name` of the snapshot or subhalo IDs, which the tree has to have; the check is resolved from the
-# type of the columns.
+# The column `name` of the snapshot IDs or of the values that identify the subhalos, which the tree has to have;
+# the check is resolved from the type of the columns.
+_id_column(tree::SimulationColumnTree, name::Symbol) = _id_column(tree, Val(name))
 @inline function _id_column(tree::SimulationColumnTree, ::Val{name}) where {name}
     columns = getfield(getfield(tree, :columntree), :columns)
     hasfield(typeof(columns), name) || throw(
@@ -1351,23 +1433,45 @@ const SimulationColumnNode = SimulationMergerTreeNode{<:SimulationColumnTree}
 get_snapshotid(tree::SimulationColumnTree, node::MergerTreeInterface.ColumnNode) =
     _id_column(tree, Val(:snapshotid))[node.index]
 
-get_subhalo(h::SimulationColumnNode) =
-    Subhalo(get_snapshot(h), _id_column(h.tree, Val(:subhaloid))[h.node.index])
+# The subhalos are identified as in the merger tree from which the columns were read.
+tree_subhalo_identifier_columns(tree::SimulationColumnTree) = tree_subhalo_identifier_columns(tree.sourcetree)
+get_tree_subhalo_identifiers(tree::SimulationColumnTree, subhalo::Subhalo) =
+    get_tree_subhalo_identifiers(tree.sourcetree, subhalo)
+get_subhalo(tree::SimulationColumnTree, snapshot::AbstractSnapshot, tree_subhalo_identifiers::NamedTuple) =
+    get_subhalo(tree.sourcetree, snapshot, tree_subhalo_identifiers)
+
+function get_tree_subhalo_identifiers(h::SimulationColumnNode)
+    names = tree_subhalo_identifier_columns(h.tree)
+    return NamedTuple{names}(map(name -> _id_column(h.tree, name)[h.node.index], names))
+end
+
+get_subhalo(h::SimulationColumnNode) = get_subhalo(h.tree, get_snapshot(h), get_tree_subhalo_identifiers(h))
 
 function get_tree_node(tree::SimulationColumnTree, subhalo::Subhalo)
     snapids = _id_column(tree, Val(:snapshotid))
-    subids = _id_column(tree, Val(:subhaloid))
+    identifiers = get_tree_subhalo_identifiers(tree, subhalo)
+    columns = map(name -> _id_column(tree, name), keys(identifiers))
     snapid = get_snapshotid(get_snapshot(subhalo))
-    id = get_id(subhalo)
-    for i in eachindex(snapids, subids)
-        snapids[i] == snapid && subids[i] == id && return tree[i]
-    end
-    throw(ArgumentError("subhalo $id of snapshot $snapid is not in the merger tree"))
+    row = _find_row(snapids, columns, values(identifiers), snapid)
+    isnothing(row) &&
+        throw(ArgumentError("subhalo $(get_id(subhalo)) of snapshot $snapid is not in the merger tree"))
+    return tree[row]
 end
 
-# The property columns, i.e., those that are neither relations nor IDs.
+# The first row with the snapshot ID and the values in the columns, or `nothing`.
+function _find_row(snapids, columns, values, snapid)
+    for i in eachindex(snapids)
+        snapids[i] == snapid && all(map((column, value) -> column[i] == value, columns, values)) && return i
+    end
+    return nothing
+end
+
+# The property columns, i.e., those that are neither relations nor snapshot IDs nor identifiers of the subhalos.
 _is_property(tree::SimulationColumnTree, prop) =
-    hasproperty(tree.columntree.columns, prop) && !haskey(_RELATION_FUNCTIONS, prop) && !(prop in _ID_COLUMNS)
+    hasproperty(tree.columntree.columns, prop) &&
+    !haskey(_RELATION_FUNCTIONS, prop) &&
+    prop !== :snapshotid &&
+    !(prop in tree_subhalo_identifier_columns(tree))
 
 has_prop(h::SimulationColumnNode, prop) = _is_property(h.tree, prop)
 
