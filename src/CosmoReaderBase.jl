@@ -23,7 +23,8 @@ import MergerTreeInterface:
     halos_in_fof,
     nodes_in_tree,
     ColumnTree,
-    main_branch
+    main_branch,
+    read_tree
 using OrderedCollections: OrderedDict
 using StaticArraysCore: SVector
 using Unitful
@@ -103,7 +104,7 @@ export
     read_halos,
     read_subhalos,
     read_particle_ids,
-    read_tree_columns,
+    read_tree,
 
     # Merger tree
     has_prop,
@@ -138,6 +139,7 @@ public AbstractCosmoReaderConfig,
     AbstractMergerTree,
     AbstractSimulationMergerTreeNode,
     SimulationMergerTreeNode,
+    SimulationColumnTree,
     ConfigManager,
     get_config,
     get_dir,
