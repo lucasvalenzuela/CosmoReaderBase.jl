@@ -2206,11 +2206,21 @@ end
                 # converting to other units requires the snapshot IDs
                 tree = read_tree(root, [:msub])
                 @test read_prop(tree[3], :msub) === tree[3].msub
-                @test_throws "converting the properties of the merger tree requires nodes of the merger tree from " *
-                             "which it was read; read it with `ids=true` or by requesting :snapshotid" read_prop(
-                    tree[3],
-                    :msub;
-                    units=:sim,
+                @test_throws "the merger tree has no column snapshotid; read it with `ids=true` or by requesting " *
+                             ":snapshotid" read_prop(tree[3], :msub; units=:sim)
+                # the values are converted with the method for the merger tree from which they were read
+                wroot = get_tree_node(Subhalo(get_snapshot(mocksim(; wrapped=true), 3), 1))
+                wtree = read_tree(wroot, [:SubhaloMass]; ids=true)
+                @test read_prop(wtree[3], :SubhaloMass; units=:sim) ≈
+                      read_prop(collect(nodes_in_tree(wroot))[3], :SubhaloMass; units=:sim)
+                @test CRB.convert_halonode_prop(2.0, :msub, wtree, 2; units=:physical, unitful=false) ==
+                      CRB.convert_halonode_prop(
+                    2.0,
+                    :msub,
+                    get_tree(mocksim(; wrapped=true)),
+                    2;
+                    units=:physical,
+                    unitful=false,
                 )
             end
 

@@ -533,9 +533,22 @@ subhaloprop(prop::Symbol) = prop === :SubhaloMass ? :msub : prop
 CRB.has_prop(n::Union{MockNode,WrappedNode}, prop::Symbol) = CRB.has_prop(get_subhalo(n), subhaloprop(prop))
 CRB.read_prop_simunits(n::Union{MockNode,WrappedNode}, prop::Symbol) =
     CRB.read_prop_simunits(get_subhalo(n), subhaloprop(prop))
-CRB.convert_halonode_prop(val, prop::Symbol, n::Union{MockNode,WrappedNode}; units::Symbol, unitful::Bool) =
-    hasdefect(get_snapshot(n), :node_props) ? error("the property cannot be read") :
-    convert_prop(val, dataname(get_subhalo(n), subhaloprop(prop)), get_snapshot(n); units, unitful)
+# the nodes of MockTree convert their properties themselves, and those of WrappedMockTree through the method for
+# the tree, which both trees implement
+CRB.convert_halonode_prop(val, prop::Symbol, n::MockNode; units::Symbol, unitful::Bool) =
+    CRB.convert_halonode_prop(val, prop, n.tree, n.snapshot.id; units, unitful)
+function CRB.convert_halonode_prop(
+    val,
+    prop::Symbol,
+    tree::Union{MockTree,WrappedMockTree},
+    snapid;
+    units::Symbol,
+    unitful::Bool,
+)
+    s = get_snapshot(tree.simulation, snapid)
+    hasdefect(s, :node_props) && error("the property cannot be read")
+    return convert_prop(val, halodataname(s, subhaloprop(prop)), s; units, unitful)
+end
 
 # types that implement none of the interface functions
 struct BareConfig <: CRB.AbstractCosmoReaderConfig end
