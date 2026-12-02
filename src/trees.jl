@@ -352,7 +352,7 @@ julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
 julia> tree = read_tree(Subhalo(get_snapshot(sim, 3), 1), [:msub]; ids=true)
-SimulationColumnTree with 6 nodes of Box in physical units
+SimulationColumnTree with 6 nodes of Box
  first_progenitor descendant next_progenitor_sibling msub snapshotid subhaloid
 
 julia> [node.msub for node in first_progenitors_and_self(tree[1])]
@@ -1440,8 +1440,6 @@ end
 function Base.show(io::IO, ::MIME"text/plain", tree::SimulationColumnTree)
     show(io, tree)
     print(io, " of ", get_name(get_simulation(tree)))
-    tree.units === :sim ? print(io, " in simulation units") : print(io, " in ", tree.units, " units")
-    tree.unitful && tree.units !== :sim && print(io, " with Unitful units")
     print(io, "\n ")
     join(io, keys(tree.columntree.columns), " ")
     return nothing

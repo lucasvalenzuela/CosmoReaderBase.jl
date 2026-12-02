@@ -2230,15 +2230,11 @@ end
                   (fieldnames(CRB.SimulationColumnTree)..., keys(tree.columntree.columns)...)
             @test sprint(show, tree) == "SimulationColumnTree with 6 nodes"
             @test repr(MIME("text/plain"), tree) ==
-                  "SimulationColumnTree with 6 nodes of Box in physical units\n first_progenitor descendant " *
-                  "next_progenitor_sibling msub snapshotid subhaloid"
-            @test repr(MIME("text/plain"), read_tree(root, [:msub]; units=:sim, unitful=true)) ==
-                  "SimulationColumnTree with 6 nodes of Box in simulation units\n first_progenitor descendant " *
-                  "next_progenitor_sibling msub"
-            @test startswith(
-                repr(MIME("text/plain"), read_tree(root, Symbol[]; units=:comoving, unitful=true)),
-                "SimulationColumnTree with 6 nodes of Box in comoving units with Unitful units\n",
-            )
+                  "SimulationColumnTree with 6 nodes of Box\n first_progenitor descendant next_progenitor_sibling " *
+                  "msub snapshotid subhaloid"
+            # the display shows the simulation and the columns, but not the units
+            @test repr(MIME("text/plain"), read_tree(root, [:msub]; units=:comoving, unitful=true)) ==
+                  "SimulationColumnTree with 6 nodes of Box\n first_progenitor descendant next_progenitor_sibling msub"
             @test read_tree(root, Symbol[]; relations=(:descendant,)).columntree.columns |> keys ==
                   (:descendant,)
             @test_throws "mvir is not a relation; the relations are first_progenitor, descendant, " *
