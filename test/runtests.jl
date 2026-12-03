@@ -623,10 +623,9 @@ end
             @test_throws MethodError f(node)
         end
         @test_throws MethodError has_prop(node, :msub)
-        @test_throws "get_snapshotid is not implemented for the merger tree nodes of type BareNode" get_snapshotid(
-            node,
-        )
-        @test_throws "get_snapshotid is not implemented" get_snapshot(node)
+        @test_throws MethodError get_snapshotid(node)
+        @test_throws MethodError get_snapshot(node)
+        @test_throws MethodError get_subhalo(node)
         @test_throws MethodError read_prop(node, :msub)
     end
 
@@ -2092,7 +2091,11 @@ end
                 @test read_prop(view(nodes, 2:3), :msub) == read_prop(nodes[2:3], :msub)
                 branch = collect(first_progenitors_and_self(get_tree_node(Subhalo(last, 1))))
                 @test read_prop(branch, :msub; unitful=true) == read_prop.(branch, :msub; unitful=true)
-                @test isempty(read_prop(empty(nodes), :msub))
+                @test_throws "the values of no nodes cannot be read" read_prop(empty(nodes), :msub)
+                @test_throws "the values of no nodes cannot be read" CRB.read_prop_simunits(
+                    empty(nodes),
+                    :msub,
+                )
             end
             # readers that implement read_prop_simunits for several nodes return values with the axes of the nodes
             @test_throws DimensionMismatch read_prop([BareNode(), BareNode()], :msub)
@@ -2100,10 +2103,7 @@ end
             # lack
             @test read_prop([BareNode()], :msub; units=:sim) == [1.0]
             @test read_prop([BareNode()], :msub; units=:sim, unitful=true) == [1.0]
-            @test_throws "get_snapshotid is not implemented for the merger tree nodes of type BareNode" read_prop(
-                [BareNode()],
-                :msub,
-            )
+            @test_throws MethodError read_prop([BareNode()], :msub)
         end
 
         @testset "read_tree" begin
@@ -2185,7 +2185,10 @@ end
                 @test_throws "the merger tree has no column $(first(names))" get_subhalo(
                     read_tree(rootsub, [:snapshotid])[1],
                 )
-                @test_throws "the merger tree has no column snapshotid" get_tree_node(tree, get_subhalo(root))
+                @test_throws "the merger tree has no column snapshotid" get_tree_node(
+                    tree,
+                    get_subhalo(first_progenitor(root)),
+                )
             end
 
             @testset "read_prop" begin
@@ -2258,6 +2261,21 @@ end
                 rootsub,
                 [:descendant],
             )
+            # the node of the halo of the tree is found without the IDs, those of other halos with them
+            plain = read_tree(rootsub, [:msub])
+            @test get_tree_node(plain, rootsub) === plain[plain.halorow]
+            @test get_subhalo(get_tree_node(read_tree(rootsub, [:msub]; ids=true), rootsub)) == rootsub
+            @test_throws "the merger tree has no column snapshotid" get_tree_node(
+                plain,
+                Subhalo(get_snapshot(sim, 2), 1),
+            )
+            halotree = read_tree(Halo(s3, 1), [:msub])
+            @test get_tree_node(halotree, Halo(s3, 1)) === halotree[halotree.halorow]
+            @test halotree.halo == Halo(s3, 1)
+            # the nodes in the tree are all its rows
+            @test collect(nodes_in_tree(plain[3])) == collect(plain)
+            @test nodes_in_tree(plain[3]) isa AbstractVector{eltype(plain)}
+
             # props is a collection of distinct property names
             @test_throws "props has to be a collection of property names, e.g., [:msub], not a single Symbol" read_tree(
                 rootsub,
@@ -2301,7 +2319,7 @@ end
                 :msub,
             )
             # readers implement the conversion by merger tree and snapshot ID
-            @test_throws "requires the method `convert_halonode_prop(val, prop, tree, snapshotid; units, unitful)`" CRB.convert_halonode_prop(
+            @test_throws MethodError CRB.convert_halonode_prop(
                 1.0,
                 :msub,
                 BareTree(),
@@ -2313,16 +2331,48 @@ end
             # the fields of the tree and of its nodes cannot be columns
             @test_throws "a column cannot be named node" CRB.SimulationColumnTree(
                 get_tree(sim),
-                (; node=[1.0]),
+                (; node=[1.0]);
+                halo=Subhalo(s3, 1),
+                halorow=1,
             )
             @test_throws "a column cannot be named units" CRB.SimulationColumnTree(
                 get_tree(sim),
-                (; units=[1.0]),
+                (; units=[1.0]);
+                halo=Subhalo(s3, 1),
+                halorow=1,
             )
             @test_throws "units has to be :sim, :physical, or :comoving, not :kpc" CRB.SimulationColumnTree(
                 get_tree(sim),
                 (; mvir=[1.0]);
                 units=:kpc,
+                halo=Subhalo(s3, 1),
+                halorow=1,
+            )
+            @test_throws "the row 2 of the halo is not a row of the tree with 1 rows" CRB.SimulationColumnTree(
+                get_tree(sim),
+                (; mvir=[1.0]);
+                halo=Subhalo(s3, 1),
+                halorow=2,
+            )
+            # the columns can be matrices with one column per node for vector properties, but not arrays of more
+            # dimensions
+            mtree = CRB.SimulationColumnTree(
+                get_tree(sim),
+                (; pos=[1.0 2.0; 3.0 4.0; 5.0 6.0]);
+                halo=Subhalo(s3, 1),
+                halorow=1,
+            )
+            @test mtree[2].pos == [2.0, 4.0, 6.0] && mtree.pos isa AbstractVector{<:SVector{3}}
+            @test_throws "the property pos has values with 2 dimensions; a column holds scalar or vector values" CRB.SimulationColumnTree(
+                get_tree(sim),
+                (; pos=zeros(2, 2, 3));
+                halo=Subhalo(s3, 1),
+                halorow=1,
+            )
+            @test_throws "the relations [:descendant] are requested more than once" read_tree(
+                rootsub,
+                [:msub];
+                relations=(:descendant, :descendant),
             )
         end
     end

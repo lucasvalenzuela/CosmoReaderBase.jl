@@ -542,13 +542,21 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops, f
             finite = _finite_tree(node, _MAXSTEPS)
             @test finite
             if finite
-                columns = read_tree(tree, subhalo, nodeprops; ids=true)
+                relations = fof ? _RELATIONS_FOF : _RELATIONS
+                columns = read_tree(tree, subhalo, nodeprops; ids=true, relations=map(nameof, relations))
                 @test columns isa CosmoReaderBase.SimulationColumnTree
                 treenodes = collect(typeof(node), nodes_in_tree(node))
                 @test length(columns) == length(treenodes)
                 cnode = get_tree_node(columns, subhalo)
                 @test get_subhalo(cnode) == subhalo
                 @test get_snapshot(cnode) == get_snapshot(subhalo)
+                @testset "Relations" begin
+                    # the nodes and their related nodes, by their snapshot IDs and the values that identify their
+                    # subhalos, are those of the merger tree
+                    related(nodes) = Dict(_node_key(n) => _related_keys(n, relations) for n in nodes)
+                    @test related(columns) == related(treenodes)
+                    MergerTreeInterface.test_interface(collect(columns); fof, maxsteps=_MAXSTEPS)
+                end
                 for prop in nodeprops, (units, unitful) in _UNITS
                     @testset "property $(repr(prop)) with units=$(repr(units)), unitful=$unitful" begin
                         @test _approx(
@@ -595,6 +603,17 @@ end
 # The values of several nodes as one value per node, from the vector or the matrix with one column per node.
 _values_by_node(vals::AbstractVector) = vals
 _values_by_node(vals::AbstractMatrix) = collect(eachcol(vals))
+
+# The relations of the merger tree that read_tree reads, without and with the friends-of-friends groups.
+const _RELATIONS = (first_progenitor, descendant, next_progenitor_sibling)
+const _RELATIONS_FOF = (_RELATIONS..., first_halo_in_fof, next_halo_in_fof)
+
+# The snapshot ID and the values that identify the subhalo of a node, which identify the node across merger trees.
+_node_key(::Nothing) = nothing
+_node_key(node) = (get_snapshotid(node), CosmoReaderBase.get_tree_subhalo_identifiers(node))
+
+# The keys of the nodes related to a node of a simulation's merger tree by the functions `relations`.
+_related_keys(node::AbstractSimulationMergerTreeNode, relations) = map(f -> _node_key(f(node)), relations)
 
 # The units in which the properties of merger tree nodes are compared.
 const _UNITS = ((:sim, false), (:physical, false), (:comoving, true))

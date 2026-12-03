@@ -476,7 +476,7 @@ function CRB.get_tree_node(tree::MockTree, s::Subhalo)
     haskey(TREE, k) || throw(ArgumentError("subhalo $(s.id) is not in the merger tree"))
     return node(tree, k)
 end
-CRB.get_subhalo(n::MockNode) = Subhalo(n.snapshot, n.subid)
+CRB.get_tree_subhalo_identifiers(n::MockNode) = (; subhaloid=n.subid)
 function CRB.first_progenitor(n::MockNode)
     hasdefect(n.snapshot, :no_first_progenitor) && return nothing
     hasdefect(n.snapshot, :tree_cycle) && key(n) == (1, 1) && return node(n.tree, (3, 1))
@@ -523,7 +523,6 @@ function CRB.get_tree_node(tree::WrappedMockTree, s::Subhalo)
     haskey(TREE, k) || throw(ArgumentError("subhalo $(s.id) is not in the merger tree"))
     return CRB.SimulationMergerTreeNode(tree, inner(k))
 end
-CRB.get_subhalo(n::WrappedNode) = Subhalo(get_snapshot(n), n.node.subid)
 CRB.tree_subhalo_identifier_columns(::WrappedMockTree) = (:filenr, :subhalo_index)
 CRB.get_tree_subhalo_identifiers(n::WrappedNode) = (; filenr=0, subhalo_index=n.node.subid - 1)
 CRB.get_tree_subhalo_identifiers(::WrappedMockTree, s::Subhalo) = (; filenr=0, subhalo_index=s.id - 1)
@@ -535,10 +534,7 @@ subhaloprop(prop::Symbol) = prop === :SubhaloMass ? :msub : prop
 CRB.has_prop(n::Union{MockNode,WrappedNode}, prop) = CRB.has_prop(get_subhalo(n), subhaloprop(prop))
 CRB.read_prop_simunits(n::Union{MockNode,WrappedNode}, prop) =
     CRB.read_prop_simunits(get_subhalo(n), subhaloprop(prop))
-# the nodes of MockTree convert their properties themselves, with `prop` untyped as in readers for version 0.4.0, and
-# those of WrappedMockTree through the method for the tree, which both trees implement
-CRB.convert_halonode_prop(val, prop, n::MockNode; units::Symbol, unitful::Bool) =
-    CRB.convert_halonode_prop(val, prop, n.tree, n.snapshot.id; units, unitful)
+# both merger trees convert the properties of their nodes
 function CRB.convert_halonode_prop(
     val,
     prop,
