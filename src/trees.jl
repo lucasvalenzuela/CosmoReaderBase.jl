@@ -1210,6 +1210,7 @@ struct WrappedNodes{T,N,V<:AbstractVector{N}} <: AbstractVector{SimulationMerger
     nodes::V
 end
 
+Base.IndexStyle(::Type{<:WrappedNodes{T,N,V}}) where {T,N,V} = IndexStyle(V)
 Base.size(nodes::WrappedNodes) = size(nodes.nodes)
 Base.axes(nodes::WrappedNodes) = axes(nodes.nodes)
 Base.getindex(nodes::WrappedNodes{T,N}, i::Int) where {T,N} =
@@ -1258,7 +1259,8 @@ end
 
 Base.:(==)(a::SimulationMergerTreeNode, b::SimulationMergerTreeNode) = a.tree === b.tree && a.node == b.node
 # Equal nodes have equal wrapped nodes, so the hash leaves out the tree, which would be hashed as a whole.
-Base.hash(h::SimulationMergerTreeNode, u::UInt) = hash(h.node, hash(SimulationMergerTreeNode, u))
+Base.hash(h::SimulationMergerTreeNode, u::UInt) = hash(h.node, u ⊻ _SIMULATION_MERGER_TREE_NODE_SEED)
+const _SIMULATION_MERGER_TREE_NODE_SEED = 0x5c1f6ab3e4d29870 % UInt
 
 function Base.show(io::IO, h::SimulationMergerTreeNode)
     print(io, "SimulationMergerTreeNode(")

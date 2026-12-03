@@ -20,11 +20,12 @@ properties by merger tree and snapshot ID (see
 [`convert_halonode_prop`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any))), and the
 merger tree of [`read_tree`](@ref read_tree(::AbstractHalo, ::Any)) with the properties `nodeprops`, whose node of
 the subhalo and properties in several units have to agree with those of the merger tree, as do the properties of
-several nodes read at once. The nodes of
-the main branch of the subhalo and their direct progenitors are tested with
-[`MergerTreeInterface.test_interface`](@extref), with `fof=true` for merger trees whose nodes implement the
-functions for friends-of-friends groups, such as
-[`first_halo_in_fof`](@extref MergerTreeInterface.first_halo_in_fof). The progenitor siblings are only reached
+several nodes read at once, and the relations of all its nodes have to be those of the merger tree. The nodes of
+the main branch within five steps of the subhalo and up to five direct progenitors of each, in the merger tree and
+in the tree of `read_tree`, are tested with [`MergerTreeInterface.test_interface`](@extref), with `fof=true` for
+merger trees whose nodes implement the functions for friends-of-friends groups, such as
+[`first_halo_in_fof`](@extref MergerTreeInterface.first_halo_in_fof). The number of these nodes is independent of
+the size of the merger tree, so the tests are fast also for large trees. The progenitor siblings are only reached
 through [`next_progenitor_sibling`](@extref MergerTreeInterface.next_progenitor_sibling), so a subhalo that is
 not the first progenitor of its descendant also tests that its descendant has it among its progenitors. Reading
 particles in a cuboid is tested with each identifier of the position property (see

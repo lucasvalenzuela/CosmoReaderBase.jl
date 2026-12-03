@@ -499,7 +499,7 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops, f
         @test get_tree(node) == tree
 
         @testset "Relations" begin
-            MergerTreeInterface.test_interface(_related_nodes(node, _MAXSTEPS); fof, maxsteps=_MAXSTEPS)
+            MergerTreeInterface.test_interface(_related_nodes(node); fof, maxsteps=_MAXSTEPS)
         end
 
         @testset "Properties" begin
@@ -559,7 +559,7 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops, f
                     # subhalos, are those of the merger tree
                     related(nodes) = Dict(_node_key(n) => _related_keys(n, relations) for n in nodes)
                     @test related(columns) == related(treenodes)
-                    MergerTreeInterface.test_interface(collect(columns); fof, maxsteps=_MAXSTEPS)
+                    MergerTreeInterface.test_interface(_related_nodes(cnode); fof, maxsteps=_MAXSTEPS)
                 end
                 for prop in nodeprops, (units, unitful) in _UNITS
                     @testset "property $(repr(prop)) with units=$(repr(units)), unitful=$unitful" begin
@@ -625,14 +625,17 @@ const _UNITS = ((:sim, false), (:physical, false), (:comoving, true))
 # The maximum number of steps along a chain of related nodes, beyond which the chain counts as not ending.
 const _MAXSTEPS = 10^6
 
-# The nodes of the main branch of `node` and their direct progenitors. The chains of nodes are cut after `maxsteps`
-# steps, so that MergerTreeInterface.test_interface reports chains that do not end.
-function _related_nodes(node::AbstractSimulationMergerTreeNode, maxsteps)
-    progenitors = collect(Iterators.take(first_progenitors(node), maxsteps))
-    branch = [reverse!(progenitors); node; collect(Iterators.take(descendants(node), maxsteps))]
+# The nodes of the main branch of `node` within `_NEARBY` steps of it and up to `_NEARBY` direct progenitors of each,
+# whose number is independent of the size of the merger tree. MergerTreeInterface.test_interface follows the chains
+# of these nodes up to `_MAXSTEPS` steps and reports chains that do not end.
+function _related_nodes(node::AbstractSimulationMergerTreeNode)
+    progenitors = collect(Iterators.take(first_progenitors(node), _NEARBY))
+    branch = [reverse!(progenitors); node; collect(Iterators.take(descendants(node), _NEARBY))]
     return unique!(
-        [branch; [prog for n in branch for prog in Iterators.take(direct_progenitors(n), maxsteps)]],
+        [branch; [prog for n in branch for prog in Iterators.take(direct_progenitors(n), _NEARBY)]],
     )
 end
+
+const _NEARBY = 5
 
 end

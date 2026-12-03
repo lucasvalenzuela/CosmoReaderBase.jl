@@ -229,7 +229,8 @@ CosmoReaderBase.test_interface
 A reader written for version 0.4 of CosmoReaderBase needs the following changes for version 0.5.
 
 - Implement [`get_snapshotid(node)`](@ref get_snapshotid(::AbstractSimulationMergerTreeNode)) for the merger tree
-  nodes. [`get_snapshot(node)`](@ref get_snapshot(::AbstractSimulationMergerTreeNode)) is derived from it and no
+  nodes. The snapshot IDs have to increase with time, which the functions that find nodes at a snapshot ID rely
+  on. [`get_snapshot(node)`](@ref get_snapshot(::AbstractSimulationMergerTreeNode)) is derived from it and no
   longer returns `node.snapshot` by default; nodes that hold their snapshots can implement it to return them.
 - Implement [`get_tree_subhalo_identifiers(node)`](@ref CosmoReaderBase.get_tree_subhalo_identifiers) for the
   merger tree nodes, e.g., `(; subhaloid=node.subhaloid)`. [`get_subhalo(node)`](@ref get_subhalo) is derived from
@@ -238,7 +239,11 @@ A reader written for version 0.4 of CosmoReaderBase needs the following changes 
   for the merger tree instead of `convert_halonode_prop(val, prop, node; units, unitful)`, which no longer exists.
   It converts the values of a node or of several nodes at the snapshot, given as a vector for a scalar property and
   as a matrix with one column per node for a vector property, by multiplying them by a number. It is also called
-  with the value `1` for any property, to find this number.
+  with the value `1` for any property, to find this number. The values of several nodes, e.g., of
+  [`read_prop(nodes, prop)`](@ref read_prop(::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)) and
+  [`read_tree`](@ref read_tree(::AbstractHalo, ::Any)), are read with
+  [`read_prop_simunits`](@ref read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Any)) and converted with this
+  method, not with methods of `read_prop` that a reader implements for its nodes.
 - Pass the snapshot ID to [`test_interface`](@ref CosmoReaderBase.test_interface) as `snapshotid` instead of
   `snapid`, as for [`first_progenitor_at`](@ref) and [`descendant_at`](@ref). `test_interface` also tests the
   snapshot IDs and the identification of the subhalos of the nodes, the conversion by merger tree and snapshot ID,
