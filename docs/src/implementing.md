@@ -237,7 +237,8 @@ A reader written for version 0.4 of CosmoReaderBase needs the following changes 
 - Implement [`convert_halonode_prop(val, prop, tree, snapshotid; units, unitful)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any))
   for the merger tree instead of `convert_halonode_prop(val, prop, node; units, unitful)`, which no longer exists.
   It converts the values of a node or of several nodes at the snapshot, given as a vector for a scalar property and
-  as a matrix with one column per node for a vector property, by multiplying them by a number.
+  as a matrix with one column per node for a vector property, by multiplying them by a number. It is also called
+  with the value `1` for any property, to find this number.
 - Pass the snapshot ID to [`test_interface`](@ref CosmoReaderBase.test_interface) as `snapshotid` instead of
   `snapid`, as for [`first_progenitor_at`](@ref) and [`descendant_at`](@ref). `test_interface` also tests the
   snapshot IDs and the identification of the subhalos of the nodes, the conversion by merger tree and snapshot ID,
