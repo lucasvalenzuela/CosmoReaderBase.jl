@@ -16,7 +16,7 @@ AbstractCosmoSimulation
 CosmoReaderBase.get_name
 has_tree
 get_tree(::AbstractCosmoSimulation)
-get_snapshot(::AbstractCosmoSimulation, snapid)
+get_snapshot(::AbstractCosmoSimulation, snapshotid)
 get_nearest_snapshot(::AbstractCosmoSimulation, ::Real)
 get_nearest_snapshot(::AbstractCosmoSimulation)
 get_first_snapshot

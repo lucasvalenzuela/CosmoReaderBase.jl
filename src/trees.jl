@@ -110,8 +110,8 @@ true
 ```
 """
 function get_snapshot(h::AbstractSimulationMergerTreeNode)
-    snapid = get_snapshotid(h)
-    return get_snapshot(get_simulation(get_tree(h)), snapid)
+    snapshotid = get_snapshotid(h)
+    return get_snapshot(get_simulation(get_tree(h)), snapshotid)
 end
 
 """
@@ -250,9 +250,9 @@ convert_halonode_prop(val, prop, halonode::AbstractSimulationMergerTreeNode; uni
     convert_halonode_prop(val, prop, get_tree(halonode), get_snapshotid(halonode); units, unitful)
 
 """
-    CosmoReaderBase.convert_halonode_prop(val, prop, tree::AbstractMergerTree, snapid; units::Symbol, unitful::Bool)
+    CosmoReaderBase.convert_halonode_prop(val, prop, tree::AbstractMergerTree, snapshotid; units::Symbol, unitful::Bool)
 
-Returns the property or properties of nodes of the merger tree at the snapshot with the ID `snapid` converted from
+Returns the property or properties of nodes of the merger tree at the snapshot with the ID `snapshotid` converted from
 simulation units to the specified units.
 
 For the allowed values of `units` and `unitful`, see [`read_prop`](@ref).
@@ -276,10 +276,10 @@ julia> CosmoReaderBase.convert_halonode_prop(2.0, :msub, get_tree(sim), 2; units
 4.0 M⊙
 ```
 """
-convert_halonode_prop(val, prop, tree::AbstractMergerTree, snapid; units::Symbol, unitful::Bool) = throw(
+convert_halonode_prop(val, prop, tree::AbstractMergerTree, snapshotid; units::Symbol, unitful::Bool) = throw(
     ArgumentError(
         "converting properties of nodes of $(typeof(tree)) requires the method " *
-        "`convert_halonode_prop(val, prop, tree, snapid; units, unitful)` for it",
+        "`convert_halonode_prop(val, prop, tree, snapshotid; units, unitful)` for it",
     ),
 )
 
@@ -518,14 +518,14 @@ end
 
 # Converts the values of the nodes with one call of `convert_halonode_prop` for the nodes of each snapshot, which
 # share their conversion factor. The last dimension of `vals` runs over the nodes.
-function _convert_halonode_props(vals, prop, halonodes, snapids; units, unitful)
+function _convert_halonode_props(vals, prop, halonodes, snapshotids; units, unitful)
     d = ndims(vals)
-    inds = sort!(collect(eachindex(snapids)); by=i -> snapids[i])
+    inds = sort!(collect(eachindex(snapshotids)); by=i -> snapshotids[i])
     groups = Tuple{typeof(view(inds, 1:0)),Any}[]
     lo = firstindex(inds)
     while lo <= lastindex(inds)
         hi = lo
-        while hi < lastindex(inds) && snapids[inds[hi + 1]] == snapids[inds[lo]]
+        while hi < lastindex(inds) && snapshotids[inds[hi + 1]] == snapshotids[inds[lo]]
             hi += 1
         end
         group = view(inds, lo:hi)
@@ -983,8 +983,8 @@ end
 # Returns the node in `nodes` at the snapshot with the given id, or `nothing`. `get_snapshot` throws for IDs of
 # snapshots that the simulation does not have. The nodes are compared by their snapshot IDs, which
 # `SimulationMergerTreeNode`s return without constructing their snapshots.
-function _node_at(halonode::AbstractSimulationMergerTreeNode, nodes, snapid)
-    id = get_snapshotid(get_snapshot(get_simulation(get_tree(halonode)), snapid))
+function _node_at(halonode::AbstractSimulationMergerTreeNode, nodes, snapshotid)
+    id = get_snapshotid(get_snapshot(get_simulation(get_tree(halonode)), snapshotid))
     for node in nodes
         get_snapshotid(node) == id && return node
     end
@@ -1021,12 +1021,12 @@ first_progenitor_at(halo::AbstractHalo, z::Real; kwargs...) =
     _halo_of_node(halo, first_progenitor_at(get_tree_node(halo; kwargs...), z))
 
 """
-    first_progenitor_at(halo::AbstractHalo; snapid, kwargs...)
+    first_progenitor_at(halo::AbstractHalo; snapshotid, kwargs...)
     first_progenitor_at(halo::AbstractHalo, snapshot::AbstractSnapshot; kwargs...)
-    first_progenitor_at(halonode::AbstractSimulationMergerTreeNode; snapid)
+    first_progenitor_at(halonode::AbstractSimulationMergerTreeNode; snapshotid)
     first_progenitor_at(halonode::AbstractSimulationMergerTreeNode, snapshot::AbstractSnapshot)
 
-Returns the first progenitor at the snapshot `snapshot` or of the snapshot ID `snapid`, which can be the passed halo itself, or `nothing`
+Returns the first progenitor at the snapshot `snapshot` or of the snapshot ID `snapshotid`, which can be the passed halo itself, or `nothing`
 if there is no progenitor at the snapshot.
 
 The keyword arguments are passed on to [`get_tree`](@ref).
@@ -1039,18 +1039,18 @@ true
 
 julia> subhalo = Subhalo(get_last_snapshot(sim), 1);
 
-julia> first_progenitor_at(subhalo; snapid=1)
+julia> first_progenitor_at(subhalo; snapshotid=1)
 Subhalo 1 at z = 2.0 in Box
 ```
 """
-first_progenitor_at(halonode::AbstractSimulationMergerTreeNode; snapid) =
-    _node_at(halonode, first_progenitors_and_self(halonode), snapid)
-first_progenitor_at(halo::AbstractHalo; snapid, kwargs...) =
-    _halo_of_node(halo, first_progenitor_at(get_tree_node(halo; kwargs...); snapid))
+first_progenitor_at(halonode::AbstractSimulationMergerTreeNode; snapshotid) =
+    _node_at(halonode, first_progenitors_and_self(halonode), snapshotid)
+first_progenitor_at(halo::AbstractHalo; snapshotid, kwargs...) =
+    _halo_of_node(halo, first_progenitor_at(get_tree_node(halo; kwargs...); snapshotid))
 first_progenitor_at(halonode::AbstractSimulationMergerTreeNode, snapshot::AbstractSnapshot) =
-    first_progenitor_at(halonode; snapid=get_snapshotid(snapshot))
+    first_progenitor_at(halonode; snapshotid=get_snapshotid(snapshot))
 first_progenitor_at(halo::AbstractHalo, snapshot::AbstractSnapshot; kwargs...) =
-    first_progenitor_at(halo; snapid=get_snapshotid(snapshot), kwargs...)
+    first_progenitor_at(halo; snapshotid=get_snapshotid(snapshot), kwargs...)
 
 
 """
@@ -1080,12 +1080,12 @@ descendant_at(halo::AbstractHalo, z::Real; kwargs...) =
     _halo_of_node(halo, descendant_at(get_tree_node(halo; kwargs...), z))
 
 """
-    descendant_at(halo::AbstractHalo; snapid, kwargs...)
+    descendant_at(halo::AbstractHalo; snapshotid, kwargs...)
     descendant_at(halo::AbstractHalo, snapshot::AbstractSnapshot; kwargs...)
-    descendant_at(halonode::AbstractSimulationMergerTreeNode; snapid)
+    descendant_at(halonode::AbstractSimulationMergerTreeNode; snapshotid)
     descendant_at(halonode::AbstractSimulationMergerTreeNode, snapshot::AbstractSnapshot)
 
-Returns the descendant at the snapshot `snapshot` or of the snapshot ID `snapid`, which can be the passed halo itself, or `nothing` if
+Returns the descendant at the snapshot `snapshot` or of the snapshot ID `snapshotid`, which can be the passed halo itself, or `nothing` if
 there is no descendant at the snapshot.
 
 The keyword arguments are passed on to [`get_tree`](@ref).
@@ -1102,14 +1102,14 @@ julia> descendant_at(subhalo, get_snapshot(sim, 2))
 Subhalo 1 at z = 1.0 in Box
 ```
 """
-descendant_at(halonode::AbstractSimulationMergerTreeNode; snapid) =
-    _node_at(halonode, descendants_and_self(halonode), snapid)
-descendant_at(halo::AbstractHalo; snapid, kwargs...) =
-    _halo_of_node(halo, descendant_at(get_tree_node(halo; kwargs...); snapid))
+descendant_at(halonode::AbstractSimulationMergerTreeNode; snapshotid) =
+    _node_at(halonode, descendants_and_self(halonode), snapshotid)
+descendant_at(halo::AbstractHalo; snapshotid, kwargs...) =
+    _halo_of_node(halo, descendant_at(get_tree_node(halo; kwargs...); snapshotid))
 descendant_at(halonode::AbstractSimulationMergerTreeNode, snapshot::AbstractSnapshot) =
-    descendant_at(halonode; snapid=get_snapshotid(snapshot))
+    descendant_at(halonode; snapshotid=get_snapshotid(snapshot))
 descendant_at(halo::AbstractHalo, snapshot::AbstractSnapshot; kwargs...) =
-    descendant_at(halo; snapid=get_snapshotid(snapshot), kwargs...)
+    descendant_at(halo; snapshotid=get_snapshotid(snapshot), kwargs...)
 
 """
     struct SimulationMergerTreeNode{T<:AbstractMergerTree,N<:MergerTreeInterface.AbstractMergerTreeNode} <: AbstractSimulationMergerTreeNode
@@ -1355,7 +1355,7 @@ subhalo, which is searched for row by row in the columns.
 
 [`read_prop`](@ref read_prop(::AbstractSimulationMergerTreeNode, prop)) returns the value of the column in its
 units, or converts it to other units with
-[`convert_halonode_prop(val, prop, sourcetree, snapid)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any))
+[`convert_halonode_prop(val, prop, sourcetree, snapshotid)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any))
 of the merger tree from which the columns were read, which requires the snapshot IDs.
 
 A `SimulationColumnTree` is an `AbstractMergerTree` of the simulation of `sourcetree`, so methods for
@@ -1473,20 +1473,22 @@ end
 get_subhalo(h::SimulationColumnNode) = get_subhalo(h.tree, get_snapshot(h), get_tree_subhalo_identifiers(h))
 
 function get_tree_node(tree::SimulationColumnTree, subhalo::Subhalo)
-    snapids = _id_column(tree, Val(:snapshotid))
+    snapshotids = _id_column(tree, Val(:snapshotid))
     identifiers = get_tree_subhalo_identifiers(tree, subhalo)
     columns = map(name -> _id_column(tree, name), keys(identifiers))
-    snapid = get_snapshotid(get_snapshot(subhalo))
-    row = _find_row(snapids, columns, values(identifiers), snapid)
+    snapshotid = get_snapshotid(get_snapshot(subhalo))
+    row = _find_row(snapshotids, columns, values(identifiers), snapshotid)
     isnothing(row) &&
-        throw(ArgumentError("subhalo $(get_id(subhalo)) of snapshot $snapid is not in the merger tree"))
+        throw(ArgumentError("subhalo $(get_id(subhalo)) of snapshot $snapshotid is not in the merger tree"))
     return tree[row]
 end
 
 # The first row with the snapshot ID and the values in the columns, or `nothing`.
-function _find_row(snapids, columns, values, snapid)
-    for i in eachindex(snapids)
-        snapids[i] == snapid && all(map((column, value) -> column[i] == value, columns, values)) && return i
+function _find_row(snapshotids, columns, values, snapshotid)
+    for i in eachindex(snapshotids)
+        snapshotids[i] == snapshotid &&
+            all(map((column, value) -> column[i] == value, columns, values)) &&
+            return i
     end
     return nothing
 end
@@ -1552,5 +1554,5 @@ function read_prop_simunits(h::SimulationColumnNode, prop)
 end
 
 # The properties are converted as those of the merger tree from which the columns were read.
-convert_halonode_prop(val, prop, tree::SimulationColumnTree, snapid; units::Symbol, unitful::Bool) =
-    convert_halonode_prop(val, prop, tree.sourcetree, snapid; units, unitful)
+convert_halonode_prop(val, prop, tree::SimulationColumnTree, snapshotid; units::Symbol, unitful::Bool) =
+    convert_halonode_prop(val, prop, tree.sourcetree, snapshotid; units, unitful)

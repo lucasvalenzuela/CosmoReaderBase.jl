@@ -24,7 +24,7 @@ using Unitful: Quantity, Unitful, dimension, unit, ustrip
 
 function CosmoReaderBase.test_interface(
     sim::AbstractCosmoSimulation;
-    snapid,
+    snapshotid,
     typeprops::AbstractVector{<:Union{Tuple,Pair}},
     haloid=nothing,
     subhaloid=nothing,
@@ -34,7 +34,7 @@ function CosmoReaderBase.test_interface(
     fof::Bool=false,
 )
     @testset "CosmoReaderBase interface" begin
-        snapshot = get_snapshot(sim, snapid)
+        snapshot = get_snapshot(sim, snapshotid)
         _test_simulation(sim, snapshot)
         _test_snapshot(sim, snapshot)
         typeprops_idpos = _add_prop(_add_prop(typeprops, id_property(snapshot)), position_property(snapshot))

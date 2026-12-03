@@ -63,7 +63,7 @@ simulation output to read. The default methods of `get_nearest_snapshot` pass th
 | [`isperiodic(sim)`](@ref isperiodic)                      |                                           |                                     |
 | [`cosmology(sim)`](@ref cosmology(::AbstractCosmoSimulation)) |                                       | for cosmological simulations        |
 | [`boxcorners(sim)`](@ref boxcorners(::AbstractCosmoSimulation)) | `units=:comoving`, `unitful=false`  |                                     |
-| [`get_snapshot(sim, snapid)`](@ref get_snapshot(::AbstractCosmoSimulation, snapid)) | reader-specific |                         |
+| [`get_snapshot(sim, snapshotid)`](@ref get_snapshot(::AbstractCosmoSimulation, snapshotid)) | reader-specific |                         |
 | [`get_nearest_snapshot(sim, z)`](@ref get_nearest_snapshot(::AbstractCosmoSimulation, ::Real)) | reader-specific | optional for performance |
 | [`get_nearest_snapshot(sim; time)`](@ref get_nearest_snapshot(::AbstractCosmoSimulation)) | `units`, reader-specific | optional for performance |
 | [`get_first_snapshot(sim)`](@ref get_first_snapshot)      | reader-specific                           |                                     |
@@ -147,7 +147,7 @@ Each reader implements these methods, for its concrete merger tree and node type
 | [`first_progenitor(node)`](@extref MergerTreeInterface.first_progenitor), [`descendant(node)`](@extref MergerTreeInterface.descendant), [`next_progenitor_sibling(node)`](@extref MergerTreeInterface.next_progenitor_sibling) | | inferred as `Union{Nothing,typeof(node)}` |
 | [`has_prop(node, prop)`](@ref has_prop(::AbstractSimulationMergerTreeNode, prop)) | | |
 | [`read_prop_simunits(node, prop)`](@ref read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Any)) | | |
-| [`convert_halonode_prop(val, prop, tree, snapid)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any)) | `units`, `unitful` | without defaults; for scalars and arrays of values; multiplies by a factor that depends on the snapshot |
+| [`convert_halonode_prop(val, prop, tree, snapshotid)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any)) | `units`, `unitful` | without defaults; for scalars and arrays of values; multiplies by a factor that depends on the snapshot |
 | [`==`](@extref Base.:(==)), [`hash`](@extref Base.hash) | | if `===` does not identify the nodes of the same halo |
 | [`get_simulation(tree)`](@ref get_simulation(::AbstractMergerTree)) | | if `simulation` is not a field |
 | [`get_tree(node)`](@ref get_tree(::AbstractSimulationMergerTreeNode)) | | if `tree` is not a field |
@@ -189,7 +189,7 @@ reader implements, for its tree type `T` and its nodes `SimulationMergerTreeNode
 | [`get_subhalo(node)`](@ref get_subhalo) | | |
 | [`has_prop(node, prop)`](@ref has_prop(::AbstractSimulationMergerTreeNode, prop)) | | |
 | [`read_prop_simunits(node, prop)`](@ref read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Any)) | | |
-| [`convert_halonode_prop(val, prop, tree, snapid)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any)) | `units`, `unitful` | without defaults |
+| [`convert_halonode_prop(val, prop, tree, snapshotid)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any)) | `units`, `unitful` | without defaults |
 | [`get_simulation(tree)`](@ref get_simulation(::AbstractMergerTree)) | | if `simulation` is not a field |
 
 The snapshot of a `SimulationMergerTreeNode` is computed from its snapshot ID when it is requested, so that the
@@ -212,7 +212,7 @@ using Test
 
 @testset "MyReader" begin
     sim = MySimulation("path/to/simulation")
-    CosmoReaderBase.test_interface(sim; snapid=10, typeprops=[:dm => [:mass]], haloid=1, subhaloid=1)
+    CosmoReaderBase.test_interface(sim; snapshotid=10, typeprops=[:dm => [:mass]], haloid=1, subhaloid=1)
 end
 ```
 
@@ -231,7 +231,7 @@ A reader written for version 0.4 of CosmoReaderBase needs the following changes 
 - Implement [`get_snapshotid(node)`](@ref get_snapshotid(::AbstractSimulationMergerTreeNode)) for the merger tree
   nodes. [`get_snapshot(node)`](@ref get_snapshot(::AbstractSimulationMergerTreeNode)) is derived from it and no
   longer returns `node.snapshot` by default; nodes that hold their snapshots can implement it to return them.
-- Implement [`convert_halonode_prop(val, prop, tree, snapid; units, unitful)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any))
+- Implement [`convert_halonode_prop(val, prop, tree, snapshotid; units, unitful)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any))
   for the merger tree, which converts the properties of its nodes at a snapshot. `convert_halonode_prop(val, prop,
   node; units, unitful)` defaults to it, and readers can keep their methods of it.
 - For merger trees that identify subhalos by values other than their IDs, implement

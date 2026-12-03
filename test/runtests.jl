@@ -1836,18 +1836,18 @@ end
 
         @test first_progenitor_at(sub(s3, 1), 1.9) == sub(s1, 1)
         @test first_progenitor_at(sub(s3, 1), 0.9) == sub(s2, 1)
-        @test first_progenitor_at(sub(s3, 1); snapid=1) == sub(s1, 1)
+        @test first_progenitor_at(sub(s3, 1); snapshotid=1) == sub(s1, 1)
         @test first_progenitor_at(sub(s3, 1), s2) == sub(s2, 1)
         @test descendant_at(sub(s1, 1), 0.1) == sub(s3, 1)
-        @test descendant_at(sub(s1, 1); snapid=2) == sub(s2, 1)
+        @test descendant_at(sub(s1, 1); snapshotid=2) == sub(s2, 1)
         @test descendant_at(Halo(s1, 1), s3) == Halo(s3, 1)
         # the halo itself is at its own snapshot
         @test first_progenitor_at(sub(s2, 1), 1.0) == sub(s2, 1)
         @test first_progenitor_at(sub(s2, 1), s2) == sub(s2, 1)
-        @test first_progenitor_at(sub(s2, 1); snapid=2) == sub(s2, 1)
+        @test first_progenitor_at(sub(s2, 1); snapshotid=2) == sub(s2, 1)
         @test descendant_at(sub(s2, 1), 1.0) == sub(s2, 1)
         @test descendant_at(sub(s2, 1), s2) == sub(s2, 1)
-        @test descendant_at(sub(s2, 1); snapid=2) == sub(s2, 1)
+        @test descendant_at(sub(s2, 1); snapshotid=2) == sub(s2, 1)
         @test first_progenitor_at(get_tree_node(sub(s2, 1)), s2) == get_tree_node(sub(s2, 1))
         @test descendant_at(Halo(s2, 1), s2) == Halo(s2, 1)
 
@@ -1916,8 +1916,8 @@ end
         @test eltype(direct_progenitors(node)) === typeof(node)
 
         @testset "Missing relations" begin
-            @test first_progenitor_at(sub(s2, 2); snapid=1) === nothing
-            @test descendant_at(sub(s3, 1); snapid=2) === nothing
+            @test first_progenitor_at(sub(s2, 2); snapshotid=1) === nothing
+            @test descendant_at(sub(s3, 1); snapshotid=2) === nothing
             @test descendant_at(Halo(s2, 1), s1) === nothing
             # redshifts in the other direction of the tree
             @test first_progenitor_at(sub(s2, 1), 0.0) === nothing
@@ -1933,10 +1933,10 @@ end
             @test first_progenitor_at(node, 0.9) == get_tree_node(sub(s2, 1))
             @test first_progenitor_at(node, s1) == get_tree_node(sub(s1, 1))
             @test descendant_at(get_tree_node(sub(s1, 1)), 0.1) == node
-            @test descendant_at(get_tree_node(sub(s1, 1)); snapid=3) == node
+            @test descendant_at(get_tree_node(sub(s1, 1)); snapshotid=3) == node
             @test descendant_at(get_tree_node(sub(s1, 1)), s3) == node
             @test first_progenitor_at(sub(s3, 1), 0.9; verbose=true) == sub(s2, 1)
-            @test first_progenitor_at(sub(s3, 1); snapid=1, verbose=true) == sub(s1, 1)
+            @test first_progenitor_at(sub(s3, 1); snapshotid=1, verbose=true) == sub(s1, 1)
             @test descendant_at(sub(s1, 1), s3; verbose=true) == sub(s3, 1)
             @test first_progenitor(sub(s3, 1); verbose=true) == sub(s2, 1)
             @test get_tree_node(sub(s3, 1); verbose=true) == node
@@ -1991,9 +1991,9 @@ end
             @test read_prop(node, :SubhaloMass) == read_prop(sub(w2, 1), :msub)
             @test get_snapshotid(get_tree_node(sub(s3, 1))) == 3
             # the properties of the wrapped node are properties of the node, besides its fields tree and node
-            @test (node.snapid, node.subid) == (2, 1)
+            @test (node.snapshotid, node.subid) == (2, 1)
             @test node.tree === tree && node.node === InnerNode(2, 1)
-            @test propertynames(node) == (:tree, :node, :snapid, :subid)
+            @test propertynames(node) == (:tree, :node, :snapshotid, :subid)
             @test hasproperty(node, :subid) && !hasproperty(node, :mvir)
             @test_throws FieldError node.mvir
             @test Base.infer_return_type(n -> n.subid, (typeof(node),)) === Int
@@ -2025,21 +2025,21 @@ end
                     next_halo_in_fof,
                     prev_halo_in_fof,
                 ),
-                (snapid, subid) in ((1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (3, 1))
+                (snapshotid, subid) in ((1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (3, 1))
 
-                n = treenode(sub(get_snapshot(wsim, snapid), subid))
+                n = treenode(sub(get_snapshot(wsim, snapshotid), subid))
                 @test f(n) == wrap(f(n.node))
                 @test isnothing(f(n)) || get_tree(f(n)) === tree
             end
             @test collect(halos_in_fof(treenode(sub(w1, 2)))) == treenode.([sub(w1, 1), sub(w1, 2)])
             @test collect(halos_in_fof(treenode(sub(w1, 3)))) == [treenode(sub(w1, 3))]
             # the subhalos are related as in the merger tree of the same relations without wrapped nodes
-            for (snapid, subid) in ((1, 1), (2, 2), (3, 1)),
+            for (snapshotid, subid) in ((1, 1), (2, 2), (3, 1)),
                 f in (first_progenitors_and_self, descendants, direct_progenitors)
 
                 ids(nodes) = [(get_snapshotid(n), get_subhalo(n).id) for n in nodes]
-                wrapped = f(treenode(sub(get_snapshot(wsim, snapid), subid)))
-                @test ids(wrapped) == ids(f(get_tree_node(sub(get_snapshot(sim, snapid), subid))))
+                wrapped = f(treenode(sub(get_snapshot(wsim, snapshotid), subid)))
+                @test ids(wrapped) == ids(f(get_tree_node(sub(get_snapshot(sim, snapshotid), subid))))
             end
 
             # nodes are equal if their trees are identical and their wrapped nodes are equal
@@ -2052,12 +2052,12 @@ end
             @test length(Set([node, treenode(sub(w2, 1)), treenode(sub(w2, 2))])) == 2
 
             # the nodes at a snapshot are found by their snapshot IDs
-            @test first_progenitor_at(treenode(sub(w3, 1)); snapid=1) == treenode(sub(w1, 1))
-            @test descendant_at(treenode(sub(w1, 2)); snapid=3) == treenode(sub(w3, 1))
-            @test first_progenitor_at(treenode(sub(w2, 2)); snapid=1) === nothing
+            @test first_progenitor_at(treenode(sub(w3, 1)); snapshotid=1) == treenode(sub(w1, 1))
+            @test descendant_at(treenode(sub(w1, 2)); snapshotid=3) == treenode(sub(w3, 1))
+            @test first_progenitor_at(treenode(sub(w2, 2)); snapshotid=1) === nothing
             @test first_progenitor_at(sub(w3, 1), w2) == sub(w2, 1)
-            @test_throws "snapshot 4 does not exist" first_progenitor_at(node; snapid=4)
-            @test_throws "snapshot 4 does not exist" descendant_at(get_tree_node(sub(s1, 1)); snapid=4)
+            @test_throws "snapshot 4 does not exist" first_progenitor_at(node; snapshotid=4)
+            @test_throws "snapshot 4 does not exist" descendant_at(get_tree_node(sub(s1, 1)); snapshotid=4)
 
             @test repr(node) == "SimulationMergerTreeNode($(repr(InnerNode(2, 1))))"
             @test repr(MIME("text/plain"), node) == "Merger tree node at z = 1.0 in Box"
@@ -2174,8 +2174,8 @@ end
                     @test CRB.get_tree_subhalo_identifiers(idtree, subhalo) == identifiers
                     @test get_subhalo(idtree, get_snapshot(subhalo), identifiers) == subhalo
                 end
-                @test first_progenitor_at(idtree[1]; snapid=1) ==
-                      idtree[findfirst(==(first_progenitor_at(root; snapid=1)), treenodes)]
+                @test first_progenitor_at(idtree[1]; snapshotid=1) ==
+                      idtree[findfirst(==(first_progenitor_at(root; snapshotid=1)), treenodes)]
                 @test_throws "subhalo 2 of snapshot 3 is not in the merger tree" get_tree_node(
                     idtree,
                     Subhalo(get_snapshot(treesim, 3), 2),
@@ -2301,7 +2301,7 @@ end
                 :msub,
             )
             # readers implement the conversion by merger tree and snapshot ID
-            @test_throws "requires the method `convert_halonode_prop(val, prop, tree, snapid; units, unitful)`" CRB.convert_halonode_prop(
+            @test_throws "requires the method `convert_halonode_prop(val, prop, tree, snapshotid; units, unitful)`" CRB.convert_halonode_prop(
                 1.0,
                 :msub,
                 BareTree(),
@@ -2330,7 +2330,7 @@ end
     @testset "test_interface" begin
         CRB.test_interface(
             mocksim();
-            snapid=2,
+            snapshotid=2,
             typeprops=[:dm => [:mass], :gas => [:mass]],
             haloid=1,
             subhaloid=1,
@@ -2338,7 +2338,7 @@ end
         # subhalo 2 at snapshot 2 is not the first progenitor of its descendant
         CRB.test_interface(
             mocksim(; wrapped=true);
-            snapid=2,
+            snapshotid=2,
             typeprops=[:dm => [:mass]],
             haloid=1,
             subhaloid=2,
@@ -2347,7 +2347,7 @@ end
         )
         CRB.test_interface(
             mocksim();
-            snapid=3,
+            snapshotid=3,
             typeprops=[:gas => [:mass]],
             haloid=2,
             subhaloid=1,
@@ -2355,11 +2355,15 @@ end
             subhaloprops=[:msub],
             nodeprops=[:SubhaloMass, :pos],
         )
-        CRB.test_interface(mocksim(; cosmological=false, periodic=false); snapid=1, typeprops=[:dm => [:id]])
+        CRB.test_interface(
+            mocksim(; cosmological=false, periodic=false);
+            snapshotid=1,
+            typeprops=[:dm => [:id]],
+        )
         # the positions and IDs can be requested under other identifiers
         CRB.test_interface(
             mocksim();
-            snapid=3,
+            snapshotid=3,
             typeprops=[:dm => [:Coordinates, :ParticleIDs, :mass]],
             haloid=1,
         )
@@ -2370,12 +2374,12 @@ end
         @test flagged(read_particles(sp, [:dm => [:mass]], [2], [2.0, 100.0, 100.0], 5.0))
         @test flagged(read_particles!(Halo(sp, 1), [:dm => [:mass]], :rvir))
         @test flagged(read_particles!(Halo(sp, 1), [:dm => [:mass]], CosmoSphere(3.0)))
-        CRB.test_interface(mocksim(; extraprop=true); snapid=3, typeprops=[:dm => [:mass]], haloid=1)
+        CRB.test_interface(mocksim(; extraprop=true); snapshotid=3, typeprops=[:dm => [:mass]], haloid=1)
         # readers may return the IDs and positions used for the selection
-        CRB.test_interface(mocksim(; keepselection=true); snapid=3, typeprops=[:dm => [:mass]], haloid=1)
+        CRB.test_interface(mocksim(; keepselection=true); snapshotid=3, typeprops=[:dm => [:mass]], haloid=1)
         CRB.test_interface(
             mocksim(; posprop=:x, idprop=:pid, halo_posprop=:center, halo_idprop=:hid);
-            snapid=3,
+            snapshotid=3,
             typeprops=[:dm => [:mass]],
             haloid=1,
             subhaloid=1,
@@ -2384,7 +2388,7 @@ end
 
         # failures are reported by the test set
         ts = @testset CollectingTestSet "bare" begin
-            CRB.test_interface(baresim(); snapid=1, typeprops=[:dm => [:mass]])
+            CRB.test_interface(baresim(); snapshotid=1, typeprops=[:dm => [:mass]])
         end
         @test any(r -> r isa Test.Error, results(ts))
 
@@ -2443,7 +2447,7 @@ end
             ts = @testset CollectingTestSet "$defect" begin
                 CRB.test_interface(
                     mocksim(; defect);
-                    snapid=2,
+                    snapshotid=2,
                     typeprops=[:dm => [:mass]],
                     haloid=1,
                     subhaloid=1,
@@ -2458,7 +2462,7 @@ end
         ts = @testset CollectingTestSet "siblings" begin
             CRB.test_interface(
                 mocksim(; defect=:tree_siblings);
-                snapid=2,
+                snapshotid=2,
                 typeprops=[:dm => [:mass]],
                 subhaloid=2,
             )
@@ -2468,7 +2472,7 @@ end
 
         # the merger tree is tested for FoF groups with fof=true, which the mock nodes do not implement
         ts = @testset CollectingTestSet "fof" begin
-            CRB.test_interface(mocksim(); snapid=2, typeprops=[:dm => [:mass]], subhaloid=1, fof=true)
+            CRB.test_interface(mocksim(); snapshotid=2, typeprops=[:dm => [:mass]], subhaloid=1, fof=true)
         end
         @test "Merger tree/Relations/MergerTreeInterface/FoF groups" in failing_testsets(only(ts.results))
 
@@ -2478,7 +2482,7 @@ end
             r isa CollectingTestSet && contains(r.description, "not tested")
         ]
         ts = @testset CollectingTestSet "skipped" begin
-            CRB.test_interface(mocksim(); snapid=2, typeprops=[:dm => [:mass]])
+            CRB.test_interface(mocksim(); snapshotid=2, typeprops=[:dm => [:mass]])
         end
         @test skipped(ts) == [
             "Halo (not tested: no haloid given)",
@@ -2490,7 +2494,7 @@ end
         ts = @testset CollectingTestSet "no tree" begin
             CRB.test_interface(
                 mocksim(; defect=:notree);
-                snapid=2,
+                snapshotid=2,
                 typeprops=[:dm => [:mass]],
                 haloid=1,
                 subhaloid=1,

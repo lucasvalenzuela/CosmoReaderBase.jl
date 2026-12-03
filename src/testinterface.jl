@@ -1,11 +1,11 @@
 """
-    CosmoReaderBase.test_interface(sim::AbstractCosmoSimulation; snapid, typeprops, haloid=nothing, subhaloid=nothing, haloprops=Symbol[], subhaloprops=Symbol[], nodeprops=Symbol[], fof=false)
+    CosmoReaderBase.test_interface(sim::AbstractCosmoSimulation; snapshotid, typeprops, haloid=nothing, subhaloid=nothing, haloprops=Symbol[], subhaloprops=Symbol[], nodeprops=Symbol[], fof=false)
 
 Tests that the simulation implements the interface of CosmoReaderBase, for use in the test suites of readers.
 
 The method is defined when the standard library Test is loaded, e.g., with `using Test`.
 
-The tests run in a `@testset` and use the snapshot `get_snapshot(sim, snapid)`. Particles are read for the
+The tests run in a `@testset` and use the snapshot `get_snapshot(sim, snapshotid)`. Particles are read for the
 particle types and properties in `typeprops` (in the format of [`read_particles`](@ref)), to which the
 ID and position properties (see [`id_property`](@ref CosmoReaderBase.id_property) and
 [`position_property`](@ref CosmoReaderBase.position_property)) are added. The halo and subhalo methods are tested
@@ -60,7 +60,7 @@ true
 
 julia> using Test
 
-julia> CosmoReaderBase.test_interface(sim; snapid=2, typeprops=[:dm => [:mass]], haloid=1, subhaloid=1);
+julia> CosmoReaderBase.test_interface(sim; snapshotid=2, typeprops=[:dm => [:mass]], haloid=1, subhaloid=1);
 Test Summary:
 ```
 """

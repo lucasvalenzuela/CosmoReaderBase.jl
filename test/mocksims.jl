@@ -467,7 +467,7 @@ struct MockNode{T<:MockTree,AS<:MockSnapshot} <: AbstractSimulationMergerTreeNod
 end
 
 node(tree::MockTree, key::Nothing) = nothing
-node(tree::MockTree, (snapid, subid)) = MockNode(tree, MockSnapshot(tree.simulation, snapid), subid)
+node(tree::MockTree, (snapshotid, subid)) = MockNode(tree, MockSnapshot(tree.simulation, snapshotid), subid)
 key(n::MockNode) = (n.snapshot.id, n.subid)
 CRB.get_snapshotid(n::MockNode) = n.snapshot.id
 
@@ -489,26 +489,26 @@ CRB.descendant(n::MockNode) = node(n.tree, TREE[key(n)][3])
 # nodes of a separate implementation of MergerTreeInterface, which `WrappedMockTree` wraps
 struct InnerTree end
 struct InnerNode <: MergerTreeInterface.AbstractMergerTreeNode
-    snapid::Int
+    snapshotid::Int
     subid::Int
 end
 
 inner(::Nothing) = nothing
-inner((snapid, subid)) = InnerNode(snapid, subid)
-MergerTreeInterface.first_progenitor(n::InnerNode) = inner(TREE[(n.snapid, n.subid)][1])
-MergerTreeInterface.next_progenitor_sibling(n::InnerNode) = inner(TREE[(n.snapid, n.subid)][2])
-MergerTreeInterface.descendant(n::InnerNode) = inner(TREE[(n.snapid, n.subid)][3])
+inner((snapshotid, subid)) = InnerNode(snapshotid, subid)
+MergerTreeInterface.first_progenitor(n::InnerNode) = inner(TREE[(n.snapshotid, n.subid)][1])
+MergerTreeInterface.next_progenitor_sibling(n::InnerNode) = inner(TREE[(n.snapshotid, n.subid)][2])
+MergerTreeInterface.descendant(n::InnerNode) = inner(TREE[(n.snapshotid, n.subid)][3])
 MergerTreeInterface.get_tree(::InnerNode) = InnerTree()
 # the friends-of-friends groups are the subhalos of the same halo, in ascending order of their IDs
 fofgroup(n::InnerNode) = sort!([
-    subid for
-    (snapid, subid) in keys(TREE) if snapid == n.snapid && SUBHALO_HALO[subid] == SUBHALO_HALO[n.subid]
+    subid for (snapshotid, subid) in keys(TREE) if
+    snapshotid == n.snapshotid && SUBHALO_HALO[subid] == SUBHALO_HALO[n.subid]
 ])
-MergerTreeInterface.first_halo_in_fof(n::InnerNode) = InnerNode(n.snapid, first(fofgroup(n)))
+MergerTreeInterface.first_halo_in_fof(n::InnerNode) = InnerNode(n.snapshotid, first(fofgroup(n)))
 function MergerTreeInterface.next_halo_in_fof(n::InnerNode)
     group = fofgroup(n)
     i = findfirst(==(n.subid), group)
-    return i == lastindex(group) ? nothing : InnerNode(n.snapid, group[i + 1])
+    return i == lastindex(group) ? nothing : InnerNode(n.snapshotid, group[i + 1])
 end
 
 struct WrappedMockTree{S<:MockSimulation} <: AbstractMergerTree{S}
@@ -517,7 +517,7 @@ end
 
 const WrappedNode = CRB.SimulationMergerTreeNode{<:WrappedMockTree}
 
-CRB.get_snapshotid(n::WrappedNode) = n.node.snapid
+CRB.get_snapshotid(n::WrappedNode) = n.node.snapshotid
 function CRB.get_tree_node(tree::WrappedMockTree, s::Subhalo)
     k = (s.snapshot.id, s.id)
     haskey(TREE, k) || throw(ArgumentError("subhalo $(s.id) is not in the merger tree"))
@@ -543,11 +543,11 @@ function CRB.convert_halonode_prop(
     val,
     prop,
     tree::Union{MockTree,WrappedMockTree},
-    snapid;
+    snapshotid;
     units::Symbol,
     unitful::Bool,
 )
-    s = get_snapshot(tree.simulation, snapid)
+    s = get_snapshot(tree.simulation, snapshotid)
     hasdefect(s, :node_props) && error("the property cannot be read")
     return convert_prop(val, halodataname(s, subhaloprop(prop)), s; units, unitful)
 end
