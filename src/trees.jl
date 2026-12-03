@@ -446,7 +446,8 @@ The values are those of `read_prop(halonode, prop; units, unitful)` for each nod
 [`convert_halonode_props`](@ref CosmoReaderBase.convert_halonode_props), i.e., with one call of
 [`convert_halonode_prop`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any)) per snapshot
 instead of one per node, and the returned array has a concrete element type. The nodes have to be nodes of the same
-merger tree, and there has to be at least one node. With `units=:sim`, the values are those of
+merger tree, i.e., their trees have to be identical (`===`), as for the nodes reached from one node through its
+relations, and there has to be at least one node. With `units=:sim`, the values are those of
 [`read_prop_simunits`](@ref read_prop_simunits(::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)), and
 neither the snapshots nor their IDs are needed. The return type is not inferred, so loops over the values are
 fastest behind a function barrier.
@@ -484,13 +485,13 @@ function read_prop(
     return convert_halonode_props(vals, prop, tree, map(get_snapshotid, halonodes); units, unitful)
 end
 
-# Throws unless there are nodes and they are nodes of the same merger tree, which converts their values. The trees
-# are compared with `===` first, since `==` can compare all their nodes.
+# Throws unless there are nodes and they are nodes of the same merger tree, i.e., their trees are identical (`===`),
+# which converts their values.
 function _check_nodes(halonodes)
     isempty(halonodes) &&
         throw(ArgumentError("the values of no nodes cannot be read, since their type depends on the nodes"))
     tree = get_tree(first(halonodes))
-    all(h -> (t=get_tree(h); t === tree || t == tree), halonodes) ||
+    all(h -> get_tree(h) === tree, halonodes) ||
         throw(ArgumentError("the nodes have to be nodes of the same merger tree"))
     return nothing
 end
