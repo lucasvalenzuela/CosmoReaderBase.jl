@@ -988,24 +988,25 @@ end
 
 
 # Returns the node of `start` and `nodes` whose scale factor is closest to the one at redshift `z`, or `nothing` if
-# `start` is already beyond `z`, i.e. `z` lies in the other direction of the tree, as determined by
-# `isbeyond(z_node, z)`. Since the snapshot IDs increase with time, the redshifts along the nodes are monotonic, so
-# the first node beyond `z` is found by bisection, which constructs the snapshots of only a few of the nodes.
+# `start` is already beyond `z`, i.e. `z` lies in the other direction of the tree. The iteration stops after the
+# first node beyond `z`, as determined by `isbeyond(z_node, z)`.
 function _closest_to_redshift(start, nodes, z::Real, isbeyond)
-    z_node(node) = redshift(get_snapshot(node))
-    isbeyond(z_node(start), z) && return nothing
-    branch = [start]
-    append!(branch, nodes)
-    # the first node beyond `z` is in lo+1:hi, where hi is past the end if there is none
-    lo, hi = firstindex(branch), lastindex(branch) + 1
-    while hi - lo > 1
-        mid = (lo + hi) ÷ 2
-        isbeyond(z_node(branch[mid]), z) ? (hi = mid) : (lo = mid)
+    current = prev = start
+    current_z = prev_z = redshift(get_snapshot(start))
+    isbeyond(current_z, z) && return nothing
+
+    for node in nodes
+        node_z = redshift(get_snapshot(node))
+        prev, current = current, node
+        prev_z, current_z = current_z, node_z
+        isbeyond(node_z, z) && break
     end
-    hi > lastindex(branch) && return branch[lo]
+
     a = scale_factor(z)
-    beyond, before = branch[hi], branch[lo]
-    return abs(scale_factor(z_node(beyond)) - a) < abs(scale_factor(z_node(before)) - a) ? beyond : before
+    current_a = scale_factor(current_z)
+    prev_a = scale_factor(prev_z)
+
+    return abs(current_a - a) < abs(prev_a - a) ? current : prev
 end
 
 # Returns the node in `nodes` at the snapshot with the given id, or `nothing`. The snapshot of the ID is constructed
