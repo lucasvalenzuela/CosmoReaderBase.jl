@@ -120,8 +120,9 @@ end
 Returns the ID of the snapshot of the merger tree halo node.
 
 Merger tree nodes implement this method. The snapshot of the node is constructed from its ID, and the traversal
-functions that find nodes at a snapshot ID, such as [`first_progenitor_at`](@ref), compare the snapshot IDs of the
-nodes.
+functions that find nodes at a snapshot ID or redshift, such as [`first_progenitor_at`](@ref), compare the snapshot
+IDs of the nodes. Since snapshot IDs increase with time, the progenitors of a node have lower snapshot IDs than the
+node, and its descendants higher ones.
 
 # Examples
 ```jldoctest
@@ -533,15 +534,19 @@ function convert_halonode_props(
             "the values with axes $(axes(vals)) do not match the snapshot IDs with axes $(axes(snapshotids))",
         ),
     )
+    isempty(snapshotids) && throw(
+        ArgumentError(
+            "the values of no nodes cannot be converted, since their type depends on the snapshots",
+        ),
+    )
     return _convert_by_snapshot(vals, snapshotids) do groupvals, snapshotid
         return convert_halonode_prop(groupvals, prop, tree, snapshotid; units, unitful)
     end
 end
 
 # The values `vals` converted with `convert(groupvals, snapshotid)` for the values of each snapshot. The last dimension
-# of `vals` runs over the nodes.
+# of `vals` runs over the nodes, of which there is at least one.
 function _convert_by_snapshot(convert, vals, snapshotids)
-    isempty(snapshotids) && return vals
     d = ndims(vals)
     inds = sort!(collect(eachindex(snapshotids)); by=i -> snapshotids[i])
     groups = Tuple{typeof(view(inds, 1:0)),Any}[]
@@ -590,7 +595,7 @@ julia> CosmoReaderBase.read_prop_simunits(nodes, :msub)
 function read_prop_simunits(halonodes::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)
     _check_nodes(halonodes)
     vals = map(halonode -> read_prop_simunits(halonode, prop), halonodes)
-    return !isempty(vals) && eltype(vals) <: AbstractVector ? stack(vals) : vals
+    return eltype(vals) <: AbstractVector ? stack(vals) : vals
 end
 
 for func in [
@@ -983,34 +988,36 @@ end
 
 
 # Returns the node of `start` and `nodes` whose scale factor is closest to the one at redshift `z`, or `nothing` if
-# `start` is already beyond `z`, i.e. `z` lies in the other direction of the tree. The iteration stops after the
-# first node beyond `z`, as determined by `isbeyond(z_node, z)`.
+# `start` is already beyond `z`, i.e. `z` lies in the other direction of the tree, as determined by
+# `isbeyond(z_node, z)`. Since the snapshot IDs increase with time, the redshifts along the nodes are monotonic, so
+# the first node beyond `z` is found by bisection, which constructs the snapshots of only a few of the nodes.
 function _closest_to_redshift(start, nodes, z::Real, isbeyond)
-    current = prev = start
-    current_z = prev_z = redshift(get_snapshot(start))
-    isbeyond(current_z, z) && return nothing
-
-    for node in nodes
-        node_z = redshift(get_snapshot(node))
-        prev, current = current, node
-        prev_z, current_z = current_z, node_z
-        isbeyond(node_z, z) && break
+    z_node(node) = redshift(get_snapshot(node))
+    isbeyond(z_node(start), z) && return nothing
+    branch = [start]
+    append!(branch, nodes)
+    # the first node beyond `z` is in lo+1:hi, where hi is past the end if there is none
+    lo, hi = firstindex(branch), lastindex(branch) + 1
+    while hi - lo > 1
+        mid = (lo + hi) ÷ 2
+        isbeyond(z_node(branch[mid]), z) ? (hi = mid) : (lo = mid)
     end
-
+    hi > lastindex(branch) && return branch[lo]
     a = scale_factor(z)
-    current_a = scale_factor(current_z)
-    prev_a = scale_factor(prev_z)
-
-    return abs(current_a - a) < abs(prev_a - a) ? current : prev
+    beyond, before = branch[hi], branch[lo]
+    return abs(scale_factor(z_node(beyond)) - a) < abs(scale_factor(z_node(before)) - a) ? beyond : before
 end
 
 # Returns the node in `nodes` at the snapshot with the given id, or `nothing`. The snapshot of the ID is constructed
 # once, since `get_snapshot` throws for IDs of snapshots that the simulation does not have, and the nodes are
-# compared by their snapshot IDs.
-function _node_at(halonode::AbstractSimulationMergerTreeNode, nodes, snapshotid)
+# compared by their snapshot IDs. Since the snapshot IDs increase with time, the search stops at the first node
+# whose ID is beyond the given one, as determined by `isbeyond(nodeid, id)`.
+function _node_at(halonode::AbstractSimulationMergerTreeNode, nodes, snapshotid, isbeyond)
     id = get_snapshotid(get_snapshot(get_simulation(get_tree(halonode)), snapshotid))
     for node in nodes
-        get_snapshotid(node) == id && return node
+        nodeid = get_snapshotid(node)
+        nodeid == id && return node
+        isbeyond(nodeid, id) && return nothing
     end
     return nothing
 end
@@ -1050,8 +1057,8 @@ first_progenitor_at(halo::AbstractHalo, z::Real; kwargs...) =
     first_progenitor_at(halonode::AbstractSimulationMergerTreeNode; snapshotid)
     first_progenitor_at(halonode::AbstractSimulationMergerTreeNode, snapshot::AbstractSnapshot)
 
-Returns the first progenitor at the snapshot `snapshot` or of the snapshot ID `snapshotid`, which can be the passed halo itself, or `nothing`
-if there is no progenitor at the snapshot.
+Returns the first progenitor at the snapshot `snapshot` or of the snapshot ID `snapshotid`, which can be the passed
+halo itself, or `nothing` if there is no progenitor at the snapshot.
 
 The keyword arguments are passed on to [`get_tree`](@ref).
 See [`first_progenitors`](@ref).
@@ -1068,7 +1075,7 @@ Subhalo 1 at z = 2.0 in Box
 ```
 """
 first_progenitor_at(halonode::AbstractSimulationMergerTreeNode; snapshotid) =
-    _node_at(halonode, first_progenitors_and_self(halonode), snapshotid)
+    _node_at(halonode, first_progenitors_and_self(halonode), snapshotid, <)
 first_progenitor_at(halo::AbstractHalo; snapshotid, kwargs...) =
     _halo_of_node(halo, first_progenitor_at(get_tree_node(halo; kwargs...); snapshotid))
 first_progenitor_at(halonode::AbstractSimulationMergerTreeNode, snapshot::AbstractSnapshot) =
@@ -1109,8 +1116,8 @@ descendant_at(halo::AbstractHalo, z::Real; kwargs...) =
     descendant_at(halonode::AbstractSimulationMergerTreeNode; snapshotid)
     descendant_at(halonode::AbstractSimulationMergerTreeNode, snapshot::AbstractSnapshot)
 
-Returns the descendant at the snapshot `snapshot` or of the snapshot ID `snapshotid`, which can be the passed halo itself, or `nothing` if
-there is no descendant at the snapshot.
+Returns the descendant at the snapshot `snapshot` or of the snapshot ID `snapshotid`, which can be the passed halo
+itself, or `nothing` if there is no descendant at the snapshot.
 
 The keyword arguments are passed on to [`get_tree`](@ref).
 See [`descendants`](@ref).
@@ -1127,7 +1134,7 @@ Subhalo 1 at z = 1.0 in Box
 ```
 """
 descendant_at(halonode::AbstractSimulationMergerTreeNode; snapshotid) =
-    _node_at(halonode, descendants_and_self(halonode), snapshotid)
+    _node_at(halonode, descendants_and_self(halonode), snapshotid, >)
 descendant_at(halo::AbstractHalo; snapshotid, kwargs...) =
     _halo_of_node(halo, descendant_at(get_tree_node(halo; kwargs...); snapshotid))
 descendant_at(halonode::AbstractSimulationMergerTreeNode, snapshot::AbstractSnapshot) =
@@ -1230,6 +1237,8 @@ function Base.iterate(nodes::WrappedIterator{T,N}, state...) where {T,N}
     return SimulationMergerTreeNode{T,N}(nodes.tree, first(next)), last(next)
 end
 
+Base.show(io::IO, nodes::WrappedIterator) = show(io, nodes.nodes)
+
 for func in [
     :first_progenitors,
     :first_progenitors_and_self,
@@ -1244,8 +1253,8 @@ for func in [
 end
 
 Base.:(==)(a::SimulationMergerTreeNode, b::SimulationMergerTreeNode) = a.tree === b.tree && a.node == b.node
-Base.hash(h::SimulationMergerTreeNode, u::UInt) =
-    hash(h.node, hash(objectid(h.tree), hash(SimulationMergerTreeNode, u)))
+# Equal nodes have equal wrapped nodes, so the hash leaves out the tree, which would be hashed as a whole.
+Base.hash(h::SimulationMergerTreeNode, u::UInt) = hash(h.node, hash(SimulationMergerTreeNode, u))
 
 function Base.show(io::IO, h::SimulationMergerTreeNode)
     print(io, "SimulationMergerTreeNode(")
@@ -1685,14 +1694,11 @@ function read_prop(
     tree = first(halonodes).tree
     vals = _column_values(_property_column(tree, prop), halonodes)
     _in_column_units(tree, units, unitful) && return vals
-    return invoke(
-        read_prop,
-        Tuple{AbstractVector{<:AbstractSimulationMergerTreeNode},Any},
-        halonodes,
-        prop;
-        units,
-        unitful,
-    )
+    return _convert_by_snapshot(vals, map(get_snapshotid, halonodes)) do groupvals, snapshotid
+        simvals = _column_simunits(groupvals, tree, prop, snapshotid)
+        units === :sim && return simvals
+        return convert_halonode_prop(simvals, prop, tree, snapshotid; units, unitful)
+    end
 end
 
 # The values of the column for the nodes, as a matrix with one column per node for vectors.
@@ -1707,7 +1713,7 @@ function read_prop_simunits(h::SimulationColumnNode, prop)
     tree = h.tree
     val = _property_column(tree, prop)[h.node.index]
     tree.units === :sim && return val
-    return _to_simunits(val, _simunits_factor(tree, prop, get_snapshotid(h)))
+    return _column_simunits(val, tree, prop, get_snapshotid(h))
 end
 
 function read_prop_simunits(halonodes::AbstractVector{<:SimulationColumnNode}, prop)
@@ -1716,9 +1722,13 @@ function read_prop_simunits(halonodes::AbstractVector{<:SimulationColumnNode}, p
     vals = _column_values(_property_column(tree, prop), halonodes)
     tree.units === :sim && return vals
     return _convert_by_snapshot(vals, map(get_snapshotid, halonodes)) do groupvals, snapshotid
-        return _to_simunits(groupvals, _simunits_factor(tree, prop, snapshotid))
+        return _column_simunits(groupvals, tree, prop, snapshotid)
     end
 end
+
+# The values of the column at the snapshot in simulation units.
+_column_simunits(vals, tree::SimulationColumnTree, prop, snapshotid) =
+    tree.units === :sim ? vals : _to_simunits(vals, _simunits_factor(tree, prop, snapshotid))
 
 # The factor of the conversion from simulation units to the units of the columns at the snapshot.
 function _simunits_factor(tree::SimulationColumnTree, prop, snapshotid)

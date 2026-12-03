@@ -93,7 +93,7 @@ since the equality and hashing of particle collections, halos, and halo lists us
 | [`id_property(snapshot, T)`](@ref CosmoReaderBase.id_property)  |                                     | defaults to `:id`                    |
 | [`velocity_property(snapshot, T)`](@ref CosmoReaderBase.velocity_property) |                      | defaults to `:vel`                   |
 | [`property_identifiers(snapshot, prop, T)`](@ref CosmoReaderBase.property_identifiers) |          | defaults to `[prop]`; for positions and IDs with several identifiers |
-| [`get_simulation(snapshot)`](@ref get_simulation), [`get_snapshotid(snapshot)`](@ref get_snapshotid) | | if `sim` and `id` are not fields |
+| [`get_simulation(snapshot)`](@ref get_simulation), [`get_snapshotid(snapshot)`](@ref get_snapshotid) | | if `sim` and `id` are not fields; the snapshot IDs have to increase with time |
 
 ### Methods for particles
 

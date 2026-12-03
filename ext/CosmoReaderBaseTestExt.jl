@@ -515,6 +515,10 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops, f
 
         @testset "Identification of the subhalo" begin
             @test get_snapshotid(node) == get_snapshotid(get_snapshot(node))
+            # snapshot IDs increase with time
+            prog, desc = first_progenitor(node), descendant(node)
+            isnothing(prog) || @test get_snapshotid(prog) < get_snapshotid(node)
+            isnothing(desc) || @test get_snapshotid(desc) > get_snapshotid(node)
             identifiers = CosmoReaderBase.get_tree_subhalo_identifiers(node)
             @test keys(identifiers) == CosmoReaderBase.tree_subhalo_identifier_columns(tree)
             @test CosmoReaderBase.get_tree_subhalo_identifiers(tree, subhalo) == identifiers

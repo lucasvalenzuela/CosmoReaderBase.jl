@@ -641,7 +641,7 @@ get_simulation(s::AbstractSnapshot) = s.sim
 """
     get_snapshotid(snapshot::AbstractSnapshot)
 
-Returns the id of the snapshot.
+Returns the id of the snapshot. The IDs of the snapshots of a simulation increase with time.
 
 # Examples
 ```jldoctest
