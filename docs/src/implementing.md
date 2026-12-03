@@ -179,8 +179,9 @@ Readers can implement further methods for performance:
 A merger tree that a package reads which implements MergerTreeInterface itself, e.g.,
 [LHaloTreeReader](https://github.com/lucasvalenzuela/LHaloTreeReader.jl), can use
 [`SimulationMergerTreeNode`](@ref CosmoReaderBase.SimulationMergerTreeNode) for its nodes, which holds the merger
-tree of the reader and a node of the package. Its relations, `==`, `hash`, and `get_tree` are defined, and the
-reader implements, for its tree type `T` and its nodes `SimulationMergerTreeNode{<:T}`:
+tree of the reader and a node of the package. Its relations, `==`, `hash`, and `get_tree` are defined; the
+relations, the iterators over related nodes, `main_branch`, and `nodes_in_tree` are those of the wrapped node, so
+the package's specialized methods for its nodes apply. The reader implements, for its tree type `T` and its nodes `SimulationMergerTreeNode{<:T}`:
 
 | Method | Keyword arguments | Notes |
 |:-------|:------------------|:------|
