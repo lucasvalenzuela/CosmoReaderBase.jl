@@ -177,7 +177,7 @@ per node for vector properties such as positions. The last axis of the returned 
 
 The values are those of `read_prop(halonode, prop; units, unitful)` for each node, but the values are converted with
 one call of [`convert_halonode_prop`](@ref) per snapshot instead of one per node, and the returned array has a
-concrete element type. With `units=:sim`, the values are those of
+concrete element type. The nodes have to be nodes of the same merger tree. With `units=:sim`, the values are those of
 [`read_prop_simunits`](@ref read_prop_simunits(::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)), and
 neither the snapshots nor their IDs are needed. The return type is not inferred, so loops over the values are
 fastest behind a function barrier.
@@ -202,6 +202,7 @@ function read_prop(
     units::Symbol=:physical,
     unitful::Bool=false,
 )
+    _check_same_tree(halonodes)
     vals = read_prop_simunits(halonodes, prop)
     axes(vals, ndims(vals)) == axes(halonodes, 1) || throw(
         DimensionMismatch(
@@ -211,6 +212,15 @@ function read_prop(
     # values in simulation units are not converted, as by convert_halonode_prop
     (units === :sim || isempty(halonodes)) && return vals
     return _convert_halonode_props(vals, prop, halonodes, map(get_snapshotid, halonodes); units, unitful)
+end
+
+# Throws unless the nodes are nodes of the same merger tree, which converts their values.
+function _check_same_tree(halonodes)
+    length(halonodes) <= 1 && return nothing
+    tree = get_tree(first(halonodes))
+    all(h -> get_tree(h) === tree, halonodes) ||
+        throw(ArgumentError("the nodes have to be nodes of the same merger tree"))
+    return nothing
 end
 
 # Converts the values of the nodes with one call of `convert_halonode_prop` for the nodes of each snapshot, which
@@ -237,10 +247,6 @@ function _convert_halonode_props(vals, prop, halonodes, snapids; units, unitful)
     return out
 end
 
-# The functions of the relations that `read_tree` can read, by the names of their columns.
-const _RELATION_FUNCTIONS =
-    (; first_progenitor, descendant, next_progenitor_sibling, first_halo_in_fof, next_halo_in_fof)
-
 # The relations that every merger tree has.
 const _DEFAULT_RELATIONS = (:first_progenitor, :descendant, :next_progenitor_sibling)
 
@@ -248,7 +254,7 @@ const _DEFAULT_RELATIONS = (:first_progenitor, :descendant, :next_progenitor_sib
     CosmoReaderBase.tree_subhalo_identifier_columns(tree::AbstractMergerTree) -> Tuple{Vararg{Symbol}}
 
 Returns the names of the values that identify the subhalos of the nodes in the merger tree, which
-[`read_tree`](@ref read_tree(::AbstractSimulationMergerTreeNode, ::Any)) reads as columns on request.
+[`read_tree`](@ref read_tree(::AbstractHalo, ::Any)) reads as columns on request.
 
 The default is `(:subhaloid,)`, the ID of the subhalo. Readers whose merger trees identify subhalos by other
 values, e.g., by the number of the file of the subhalo catalog and the index of the subhalo in it, implement
@@ -314,24 +320,29 @@ get_subhalo(::AbstractMergerTree, snapshot::AbstractSnapshot, tree_subhalo_ident
     Subhalo(snapshot, tree_subhalo_identifiers.subhaloid)
 
 """
-    read_tree(halonode::AbstractSimulationMergerTreeNode, props; relations, ids=false, units=:physical, unitful=false)
     read_tree(halo::AbstractHalo, props; relations, ids=false, units=:physical, unitful=false, kwargs...)
     read_tree(tree::AbstractMergerTree, halo::AbstractHalo, props; relations, ids=false, units=:physical, unitful=false)
 
 Returns a [`SimulationColumnTree`](@ref CosmoReaderBase.SimulationColumnTree) of the nodes in the merger tree of
-the halo, i.e., of `nodes_in_tree`, in that order, with the columns of the relations `relations` and of the
-properties `props` of the nodes.
+the halo, i.e., of `nodes_in_tree` of its node, in that order, with the columns of the relations `relations` and
+of the properties `props` of the nodes.
+
+The merger tree is [`get_tree(halo; kwargs...)`](@ref get_tree(::AbstractHalo)) with the further keyword
+arguments, or `tree`, and the node of the halo is [`get_tree_node(tree, halo)`](@ref get_tree_node(::AbstractMergerTree, ::Subhalo)).
+Readers can implement the second method for their tree type to read the columns without constructing nodes,
+e.g., only the requested data of the tree from the files.
 
 The relation columns hold the indices of the related nodes in the returned tree, or 0 if there is none.
 `relations` is a tuple of the names of the relation functions `:first_progenitor`, `:descendant`,
 `:next_progenitor_sibling`, `:first_halo_in_fof`, and `:next_halo_in_fof`; the default are the first three,
 which every merger tree has.
 
-The property columns hold the values of [`read_prop`](@ref read_prop(::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop))
-for the nodes, in the units given by `units` and `unitful`: a vector for scalar properties, and a vector of
-`SVector`s, one per node, for vector properties such as positions, which reinterprets the matrix of `read_prop`
-without copying it. The properties of the nodes of the returned tree, e.g., `node.mvir` or `node.pos`, are thus
-inferred as precisely as the columns.
+`props` is a collection of property names. The property columns hold the values of
+[`read_prop`](@ref read_prop(::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)) for the nodes, in the
+units given by `units` and `unitful`: a vector for scalar properties, and a vector of `SVector`s, one per node,
+for vector properties such as positions, which reinterprets the matrix of `read_prop` without copying it. The
+properties of the nodes of the returned tree, e.g., `node.mvir` or `node.pos`, are thus inferred as precisely as
+the columns.
 
 The snapshot IDs of the nodes and the values that identify their subhalos in the merger tree, e.g., their IDs, are
 read as the columns `snapshotid` and those named by
@@ -340,69 +351,28 @@ they are among `props`, or all of them with `ids=true`. With the snapshot IDs, t
 nodes at a snapshot ID are found, and the properties can be read in other units with `read_prop`; with all of
 them, the subhalos of the nodes and the nodes of subhalos are found.
 
-For a halo, the merger tree is [`get_tree(halo; kwargs...)`](@ref get_tree(::AbstractHalo)) with the further
-keyword arguments, or `tree`, and the nodes are those in the tree of the node of the halo, i.e., of
-[`get_tree_node(tree, halo)`](@ref get_tree_node(::AbstractMergerTree, ::Subhalo)). Readers can implement the
-method for their tree type to read the columns without constructing nodes, e.g., only the requested data of the
-tree from the files.
-
 # Examples
 ```jldoctest
 julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
 true
 
-julia> tree = read_tree(Subhalo(get_snapshot(sim, 3), 1), [:msub]; ids=true)
+julia> subhalo = Subhalo(get_snapshot(sim, 2), 1);
+
+julia> tree = read_tree(subhalo, [:msub]; ids=true)
 SimulationColumnTree with 6 nodes of Box
  first_progenitor descendant next_progenitor_sibling msub snapshotid subhaloid
 
-julia> [node.msub for node in first_progenitors_and_self(tree[1])]
-3-element Vector{Float64}:
- 4.0
+julia> node = get_tree_node(tree, subhalo);
+
+julia> [n.msub for n in first_progenitors_and_self(node)]
+2-element Vector{Float64}:
  4.0
  4.0
 
-julia> get_subhalo(tree[2])
-Subhalo 1 at z = 1.0 in Box
+julia> get_subhalo(descendant(node))
+Subhalo 1 at z = 0.0 in Box
 ```
 """
-function MergerTreeInterface.read_tree(
-    halonode::AbstractSimulationMergerTreeNode,
-    props;
-    relations=_DEFAULT_RELATIONS,
-    ids::Bool=false,
-    units::Symbol=:physical,
-    unitful::Bool=false,
-)
-    for name in relations
-        haskey(_RELATION_FUNCTIONS, name) || throw(
-            ArgumentError(
-                "$name is not a relation; the relations are $(join(keys(_RELATION_FUNCTIONS), ", "))",
-            ),
-        )
-    end
-    for prop in props
-        prop in relations && throw(ArgumentError("the property $prop has the name of a relation column"))
-    end
-    sourcetree = get_tree(halonode)
-    allidnames = (:snapshotid, tree_subhalo_identifier_columns(sourcetree)...)
-    idnames = Tuple(name for name in allidnames if ids || name in props)
-    propnames = Tuple(prop for prop in props if !(prop in allidnames))
-    # the rows of the tree are one-based, whatever the axes of the collection of nodes
-    nodes = nodes_in_tree(halonode)
-    treenodes = copyto!(Vector{eltype(nodes)}(undef, length(nodes)), nodes)
-    rows = Dict(node => i for (i, node) in pairs(treenodes))
-    relationcolumns = map(name -> _relation_rows(_RELATION_FUNCTIONS[name], treenodes, rows), relations)
-    propcolumns = map(prop -> _column(read_prop(treenodes, prop; units, unitful)), propnames)
-    identifiers = all(==(:snapshotid), idnames) ? nothing : map(get_tree_subhalo_identifiers, treenodes)
-    idcolumns = map(name -> _id_values(name, treenodes, identifiers), idnames)
-    columns = merge(
-        NamedTuple{Tuple(relations)}(relationcolumns),
-        NamedTuple{propnames}(propcolumns),
-        NamedTuple{idnames}(idcolumns),
-    )
-    return SimulationColumnTree(sourcetree, columns; units, unitful)
-end
-
 MergerTreeInterface.read_tree(
     h::AbstractHalo,
     props;
@@ -413,7 +383,7 @@ MergerTreeInterface.read_tree(
     kwargs...,
 ) = read_tree(get_tree(h; kwargs...), h, props; relations, ids, units, unitful)
 
-MergerTreeInterface.read_tree(
+function MergerTreeInterface.read_tree(
     tree::AbstractMergerTree,
     h::AbstractHalo,
     props;
@@ -421,26 +391,47 @@ MergerTreeInterface.read_tree(
     ids::Bool=false,
     units::Symbol=:physical,
     unitful::Bool=false,
-) = read_tree(get_tree_node(tree, h), props; relations, ids, units, unitful)
+)
+    idnames, propnames = _tree_column_names(tree, props, relations, ids)
+    # the rows of the tree are one-based, whatever the axes of the collection of nodes
+    nodes = nodes_in_tree(get_tree_node(tree, h))
+    treenodes = copyto!(Vector{eltype(nodes)}(undef, length(nodes)), nodes)
+    propcolumns = map(prop -> _column(read_prop(treenodes, prop; units, unitful)), propnames)
+    identifiers = all(==(:snapshotid), idnames) ? nothing : map(get_tree_subhalo_identifiers, treenodes)
+    idcolumns = map(name -> _id_values(name, treenodes, identifiers), idnames)
+    columns = merge(NamedTuple{propnames}(propcolumns), NamedTuple{idnames}(idcolumns))
+    return SimulationColumnTree(tree, ColumnTree(treenodes, columns; relations); units, unitful)
+end
+
+# The names of the columns of the snapshot IDs and of the identifiers of the subhalos, and of the properties, that
+# `read_tree` reads for the requested properties `props` from the merger tree `tree`.
+function _tree_column_names(tree, props, relations, ids)
+    props isa Symbol && throw(
+        ArgumentError("props has to be a collection of property names, e.g., [:$props], not a single Symbol"),
+    )
+    allunique(props) || throw(
+        ArgumentError(
+            "the properties $(unique(filter(p -> count(==(p), props) > 1, collect(props)))) " *
+            "are requested more than once",
+        ),
+    )
+    for name in relations
+        name in RELATION_COLUMNS ||
+            throw(ArgumentError("$name is not a relation; the relations are $(join(RELATION_COLUMNS, ", "))"))
+    end
+    for prop in props
+        prop in RELATION_COLUMNS &&
+            throw(ArgumentError("the property $prop has the name of a relation; request it with `relations`"))
+    end
+    allidnames = (:snapshotid, tree_subhalo_identifier_columns(tree)...)
+    idnames = Tuple(name for name in allidnames if ids || name in props)
+    propnames = Tuple(prop for prop in props if !(prop in allidnames))
+    return idnames, propnames
+end
 
 # The column of the snapshot IDs, or of one of the values that identify the subhalos of the nodes.
 _id_values(name, treenodes, identifiers) =
     name === :snapshotid ? map(get_snapshotid, treenodes) : map(i -> getfield(i, name), identifiers)
-
-# The rows of the nodes related to each node by `f` among `rows`, or 0 for none.
-function _relation_rows(f, treenodes, rows)
-    return map(treenodes) do node
-        related = f(node)
-        isnothing(related) && return 0
-        return get(rows, related) do
-            throw(
-                ErrorException(
-                    "inconsistent merger tree at $(repr(node)): $(nameof(f)) is not among the nodes in the tree",
-                ),
-            )
-        end
-    end
-end
 
 # A column of a ColumnTree: the vector of a scalar property, or the matrix of a vector property reinterpreted as a
 # vector of `SVector`s, one per column, without copying.
@@ -449,7 +440,7 @@ _column(vals::AbstractMatrix) = reinterpret(reshape, SVector{size(vals, 1),eltyp
 
 
 """
-    CosmoReaderBase.read_prop_simunits(halonode::AbstractSimulationMergerTreeNode, prop::Symbol)
+    CosmoReaderBase.read_prop_simunits(halonode::AbstractSimulationMergerTreeNode, prop)
 
 Returns the halo property in simulation units.
 
@@ -466,7 +457,7 @@ julia> CosmoReaderBase.read_prop_simunits(node, :msub)
 2.0
 ```
 """
-read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Symbol)
+read_prop_simunits(::AbstractSimulationMergerTreeNode, prop)
 
 """
     CosmoReaderBase.read_prop_simunits(halonodes::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)
@@ -475,7 +466,7 @@ Returns the property of each of the halo nodes in simulation units, as a vector 
 matrix with one column per node for vector properties. The last axis of the returned array is the axis of
 `halonodes`.
 
-By default calls [`read_prop_simunits`](@ref read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Symbol))
+By default calls [`read_prop_simunits`](@ref read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Any))
 for each node. Readers can implement this method to read the values with a type-stable loop.
 
 # Examples
@@ -500,7 +491,7 @@ end
 function convert_halonode_prop end
 
 """
-    CosmoReaderBase.convert_halonode_prop(val, prop::Symbol, halonode::AbstractSimulationMergerTreeNode; units::Symbol, unitful::Bool)
+    CosmoReaderBase.convert_halonode_prop(val, prop, halonode::AbstractSimulationMergerTreeNode; units::Symbol, unitful::Bool)
 
 Returns the halo node's property or properties converted from simulation units to the specified units.
 
@@ -508,7 +499,8 @@ For the allowed values of `units` and `unitful`, see [`read_prop`](@ref).
 The passed value can be a scalar value (`Number`) or an array of values (`AbstractArray`).
 
 By default, the value is converted with
-[`convert_halonode_prop(val, prop, get_tree(halonode), get_snapshotid(halonode); units, unitful)`](@ref convert_halonode_prop(::Any, ::Symbol, ::AbstractMergerTree, ::Any)).
+[`convert_halonode_prop(val, prop, get_tree(halonode), get_snapshotid(halonode); units, unitful)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any)),
+which readers implement. Readers can implement this method as well, e.g., to convert without the snapshot ID.
 
 # Examples
 ```jldoctest
@@ -526,16 +518,11 @@ julia> CosmoReaderBase.convert_halonode_prop(2.0, :msub, node; units=:physical, 
 4.0 M⊙
 ```
 """
-convert_halonode_prop(
-    val,
-    prop::Symbol,
-    halonode::AbstractSimulationMergerTreeNode;
-    units::Symbol,
-    unitful::Bool,
-) = convert_halonode_prop(val, prop, get_tree(halonode), get_snapshotid(halonode); units, unitful)
+convert_halonode_prop(val, prop, halonode::AbstractSimulationMergerTreeNode; units::Symbol, unitful::Bool) =
+    convert_halonode_prop(val, prop, get_tree(halonode), get_snapshotid(halonode); units, unitful)
 
 """
-    CosmoReaderBase.convert_halonode_prop(val, prop::Symbol, tree::AbstractMergerTree, snapid; units::Symbol, unitful::Bool)
+    CosmoReaderBase.convert_halonode_prop(val, prop, tree::AbstractMergerTree, snapid; units::Symbol, unitful::Bool)
 
 Returns the property or properties of nodes of the merger tree at the snapshot with the ID `snapid` converted from
 simulation units to the specified units.
@@ -543,10 +530,11 @@ simulation units to the specified units.
 For the allowed values of `units` and `unitful`, see [`read_prop`](@ref).
 The passed value can be a scalar value (`Number`) or an array of values (`AbstractArray`).
 
-Readers implement this method for their merger trees to convert the properties of the columns of a
-[`SimulationColumnTree`](@ref CosmoReaderBase.SimulationColumnTree) to other units, and the default of
-[`convert_halonode_prop(val, prop, halonode)`](@ref convert_halonode_prop(::Any, ::Symbol, ::AbstractSimulationMergerTreeNode))
-converts with it.
+Readers implement this method for their merger trees. It converts the properties of the nodes with the default
+of [`convert_halonode_prop(val, prop, halonode)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractSimulationMergerTreeNode)),
+and those of the columns of a [`SimulationColumnTree`](@ref CosmoReaderBase.SimulationColumnTree) read from the
+tree. The conversion multiplies the value by a factor that depends on the snapshot and adds the unit with
+`unitful=true`.
 
 # Examples
 ```jldoctest
@@ -560,7 +548,12 @@ julia> CosmoReaderBase.convert_halonode_prop(2.0, :msub, get_tree(sim), 2; units
 4.0 M⊙
 ```
 """
-convert_halonode_prop(_, ::Symbol, ::AbstractMergerTree, _)
+convert_halonode_prop(val, prop, tree::AbstractMergerTree, snapid; units::Symbol, unitful::Bool) = throw(
+    ArgumentError(
+        "converting properties of nodes of $(typeof(tree)) requires the method " *
+        "`convert_halonode_prop(val, prop, tree, snapid; units, unitful)` for it",
+    ),
+)
 
 """
     get_halo(halonode::AbstractSimulationMergerTreeNode) -> Halo
@@ -744,7 +737,9 @@ get_snapshot(h::SimulationMergerTreeNode) = get_snapshot(get_simulation(h.tree),
 @inline Base.getproperty(h::SimulationMergerTreeNode, prop::Symbol) =
     prop === :tree ? getfield(h, :tree) :
     prop === :node ? getfield(h, :node) : getproperty(getfield(h, :node), prop)
-Base.propertynames(h::SimulationMergerTreeNode) = (:tree, :node, propertynames(getfield(h, :node))...)
+# The properties of the wrapped node that the fields of the node hide are left out.
+Base.propertynames(h::SimulationMergerTreeNode) =
+    (:tree, :node, Iterators.filter(∉((:tree, :node)), propertynames(getfield(h, :node)))...)
 
 _wrap(::SimulationMergerTreeNode, ::Nothing) = nothing
 _wrap(h::SimulationMergerTreeNode{T,N}, node::N) where {T,N} = SimulationMergerTreeNode{T,N}(h.tree, node)
@@ -1350,10 +1345,11 @@ const _SIMULATION_COLUMN_TREE_FIELDS = (:sourcetree, :columntree, :units, :unitf
         unitful::Bool
     end
 
+    SimulationColumnTree(sourcetree::AbstractMergerTree, columntree::ColumnTree; units=:physical, unitful=false)
     SimulationColumnTree(sourcetree::AbstractMergerTree, columns::NamedTuple; units=:physical, unitful=false)
 
 Merger tree of the simulation of the merger tree `sourcetree` whose node data, read from `sourcetree`, are stored
-in the columns of the `ColumnTree` `columntree` of MergerTreeInterface, as returned by [`read_tree`](@ref read_tree(::AbstractSimulationMergerTreeNode, ::Any)). The
+in the columns of the `ColumnTree` `columntree` of MergerTreeInterface, as returned by [`read_tree`](@ref read_tree(::AbstractHalo, ::Any)). The
 property columns hold values in the units given by `units` and `unitful`.
 
 `tree[i]` returns the node of the `i`th row, a [`SimulationMergerTreeNode`](@ref CosmoReaderBase.SimulationMergerTreeNode)
@@ -1367,12 +1363,16 @@ The column `snapshotid` holds the snapshot IDs of the nodes, with which
 columns named by [`tree_subhalo_identifier_columns(sourcetree)`](@ref CosmoReaderBase.tree_subhalo_identifier_columns)
 hold the values that identify the subhalos of the nodes in `sourcetree`, e.g., `subhaloid`. With these and the
 snapshot IDs, [`get_subhalo`](@ref) returns the subhalo of a node, and [`get_tree_node`](@ref) the node of a
-subhalo, which is searched for in the columns.
+subhalo, which is searched for row by row in the columns.
 
 [`read_prop`](@ref read_prop(::AbstractSimulationMergerTreeNode, prop)) returns the value of the column in its
 units, or converts it to other units with
-[`convert_halonode_prop(val, prop, sourcetree, snapid)`](@ref convert_halonode_prop(::Any, ::Symbol, ::AbstractMergerTree, ::Any))
+[`convert_halonode_prop(val, prop, sourcetree, snapid)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any))
 of the merger tree from which the columns were read, which requires the snapshot IDs.
+
+A `SimulationColumnTree` is an `AbstractMergerTree` of the simulation of `sourcetree`, so methods for
+`AbstractMergerTree{<:MySimulation}` apply to it as well; readers therefore implement their methods for their
+concrete tree types.
 
 This type is not exported; it is accessible as `CosmoReaderBase.SimulationColumnTree`.
 """
@@ -1399,20 +1399,19 @@ struct SimulationColumnTree{S,T<:AbstractMergerTree{S},C<:ColumnTree} <: Abstrac
     end
 end
 
-function SimulationColumnTree(
+SimulationColumnTree(
     sourcetree::AbstractMergerTree{S},
+    columntree::ColumnTree;
+    units::Symbol=:physical,
+    unitful::Bool=false,
+) where {S} =
+    SimulationColumnTree{S,typeof(sourcetree),typeof(columntree)}(sourcetree, columntree, units, unitful)
+SimulationColumnTree(
+    sourcetree::AbstractMergerTree,
     columns::NamedTuple;
     units::Symbol=:physical,
     unitful::Bool=false,
-) where {S}
-    columntree = ColumnTree(columns)
-    return SimulationColumnTree{S,typeof(sourcetree),typeof(columntree)}(
-        sourcetree,
-        columntree,
-        units,
-        unitful,
-    )
-end
+) = SimulationColumnTree(sourcetree, ColumnTree(columns); units, unitful)
 
 @inline Base.getproperty(tree::SimulationColumnTree, name::Symbol) =
     name in fieldnames(SimulationColumnTree) ? getfield(tree, name) :
@@ -1458,6 +1457,17 @@ end
 
 const SimulationColumnNode = SimulationMergerTreeNode{<:SimulationColumnTree}
 
+# The node is shown by its row, and by its snapshot if the tree has the snapshot IDs.
+function Base.show(io::IO, ::MIME"text/plain", h::SimulationColumnNode)
+    print(io, "Merger tree node ", h.node.index, " of a SimulationColumnTree")
+    if hasproperty(h.tree.columntree.columns, :snapshotid)
+        _print_snapshot(io, get_snapshot(h))
+    else
+        print(io, " of ", get_name(get_simulation(h.tree)))
+    end
+    return nothing
+end
+
 get_snapshotid(tree::SimulationColumnTree, node::MergerTreeInterface.ColumnNode) =
     _id_column(tree, Val(:snapshotid))[node.index]
 
@@ -1497,7 +1507,7 @@ end
 # The property columns, i.e., those that are neither relations nor snapshot IDs nor identifiers of the subhalos.
 _is_property(tree::SimulationColumnTree, prop) =
     hasproperty(tree.columntree.columns, prop) &&
-    !haskey(_RELATION_FUNCTIONS, prop) &&
+    !(prop in RELATION_COLUMNS) &&
     prop !== :snapshotid &&
     !(prop in tree_subhalo_identifier_columns(tree))
 
@@ -1512,9 +1522,40 @@ function read_prop(h::SimulationColumnNode, prop; units::Symbol=:physical, unitf
     return convert_halonode_prop(read_prop_simunits(h, prop), prop, h; units, unitful)
 end
 
+# With the units of the column, the values of the nodes are those of the column, of its element type.
+function read_prop(
+    halonodes::AbstractVector{<:SimulationColumnNode},
+    prop;
+    units::Symbol=:physical,
+    unitful::Bool=false,
+)
+    _check_same_tree(halonodes)
+    if !isempty(halonodes)
+        tree = first(halonodes).tree
+        _is_property(tree, prop) || throw(ArgumentError("the merger tree has no property $prop"))
+        if units === tree.units && (units === :sim || unitful == tree.unitful)
+            return _column_values(getproperty(tree.columntree, prop), halonodes)
+        end
+    end
+    return invoke(
+        read_prop,
+        Tuple{AbstractVector{<:AbstractSimulationMergerTreeNode},Any},
+        halonodes,
+        prop;
+        units,
+        unitful,
+    )
+end
+
+# The values of the column for the nodes, as a matrix with one column per node for vectors.
+function _column_values(column, halonodes)
+    vals = map(h -> column[h.node.index], halonodes)
+    return eltype(vals) <: SVector ? reinterpret(reshape, eltype(eltype(vals)), vals) : vals
+end
+
 # The value in simulation units is the value of the column divided by the conversion of a value of 1 in
 # simulation units to the units of the column, since the conversions multiply by a factor and add the unit.
-function read_prop_simunits(h::SimulationColumnNode, prop::Symbol)
+function read_prop_simunits(h::SimulationColumnNode, prop)
     tree = h.tree
     _is_property(tree, prop) || throw(ArgumentError("the merger tree has no property $prop"))
     val = getproperty(tree.columntree, prop)[h.node.index]
@@ -1524,5 +1565,5 @@ function read_prop_simunits(h::SimulationColumnNode, prop::Symbol)
 end
 
 # The properties are converted as those of the merger tree from which the columns were read.
-convert_halonode_prop(val, prop::Symbol, tree::SimulationColumnTree, snapid; units::Symbol, unitful::Bool) =
+convert_halonode_prop(val, prop, tree::SimulationColumnTree, snapid; units::Symbol, unitful::Bool) =
     convert_halonode_prop(val, prop, tree.sourcetree, snapid; units, unitful)

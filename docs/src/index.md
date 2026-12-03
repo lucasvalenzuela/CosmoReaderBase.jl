@@ -54,4 +54,9 @@ halo.dm.pos
 # the main subhalo of the halo and its first progenitor at redshift 1, via the merger tree
 subhalo = get_main_subhalo(halo)
 first_progenitor_at(subhalo, 1.0)
+
+# the merger tree of the subhalo in columns of the requested properties in physical units, traversed type-stably
+tree = read_tree(subhalo, [:mvir]; ids=true)
+node = get_tree_node(tree, subhalo)
+[n.mvir for n in first_progenitors_and_self(node)]
 ```

@@ -63,13 +63,13 @@ main_branch(::Union{Halo,Subhalo})
 
 ## Merger Trees in Columns
 
-A merger tree can be read with [`read_tree`](@ref read_tree(::AbstractSimulationMergerTreeNode, ::Any)) into a
+A merger tree can be read with [`read_tree`](@ref read_tree(::AbstractHalo, ::Any)) into a
 [`SimulationColumnTree`](@ref CosmoReaderBase.SimulationColumnTree), which holds only the requested relations,
 properties, and IDs of its nodes, in the requested units, as vectors. Traversing it and getting the properties of
 its nodes is type stable.
 
 ```@docs
-read_tree(::AbstractSimulationMergerTreeNode, ::Any)
+read_tree(::AbstractHalo, ::Any)
 CosmoReaderBase.SimulationColumnTree
 ```
 
@@ -89,7 +89,7 @@ If this is not the case, [`get_halo(::AbstractSimulationMergerTreeNode)`](@ref) 
 [`get_tree_node(::AbstractMergerTree, ::Halo)`](@ref) have to be implemented.
 
 ```@docs
-read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Symbol)
+read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Any)
 read_prop_simunits(::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)
 convert_halonode_prop
 ```

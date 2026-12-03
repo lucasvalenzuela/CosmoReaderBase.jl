@@ -13,7 +13,14 @@ for the halo with id `haloid` and the subhalo with id `subhaloid` if these are g
 `subhaloprops` as the properties read with [`read_halos`](@ref) and [`read_subhalos`](@ref), to which the position
 properties of the halos and subhalos are added. If the simulation has a merger tree, it is tested for the
 subhalo, which then has to be in the merger tree, and the properties `nodeprops` of its merger tree node are read.
-Merger tree nodes can name their properties differently from the subhalos and hold further ones. The nodes of
+Merger tree nodes can name their properties differently from the subhalos and hold further ones. For the node of
+the subhalo, the tests also check its snapshot ID and the values that identify its subhalo in the merger tree (see
+[`get_tree_subhalo_identifiers`](@ref CosmoReaderBase.get_tree_subhalo_identifiers)), the conversion of its
+properties by merger tree and snapshot ID (see
+[`convert_halonode_prop`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any))), and the
+merger tree of [`read_tree`](@ref read_tree(::AbstractHalo, ::Any)) with the properties `nodeprops`, whose node of
+the subhalo and properties in several units have to agree with those of the merger tree, as do the properties of
+several nodes read at once. The nodes of
 the main branch of the subhalo and their direct progenitors are tested with
 [`MergerTreeInterface.test_interface`](@extref), with `fof=true` for merger trees whose nodes implement the
 functions for friends-of-friends groups, such as

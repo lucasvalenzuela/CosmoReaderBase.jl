@@ -512,8 +512,92 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops, f
                 end
             end
         end
+
+        @testset "Identification of the subhalo" begin
+            @test get_snapshotid(node) == get_snapshotid(get_snapshot(node))
+            identifiers = CosmoReaderBase.get_tree_subhalo_identifiers(node)
+            @test keys(identifiers) == CosmoReaderBase.tree_subhalo_identifier_columns(tree)
+            @test CosmoReaderBase.get_tree_subhalo_identifiers(tree, subhalo) == identifiers
+            @test get_subhalo(tree, get_snapshot(node), identifiers) == subhalo
+        end
+
+        @testset "Conversion by merger tree and snapshot ID" begin
+            for prop in nodeprops, (units, unitful) in _UNITS
+                @testset "property $(repr(prop)) with units=$(repr(units)), unitful=$unitful" begin
+                    val = CosmoReaderBase.convert_halonode_prop(
+                        CosmoReaderBase.read_prop_simunits(node, prop),
+                        prop,
+                        tree,
+                        get_snapshotid(node);
+                        units,
+                        unitful,
+                    )
+                    @test _approx(val, read_prop(node, prop; units, unitful))
+                end
+            end
+        end
+
+        @testset "Column tree" begin
+            # the nodes in the tree are only read if the nodes connected to the node are finitely many
+            finite = _finite_tree(node, _MAXSTEPS)
+            @test finite
+            if finite
+                columns = read_tree(tree, subhalo, nodeprops; ids=true)
+                @test columns isa CosmoReaderBase.SimulationColumnTree
+                treenodes = collect(typeof(node), nodes_in_tree(node))
+                @test length(columns) == length(treenodes)
+                cnode = get_tree_node(columns, subhalo)
+                @test get_subhalo(cnode) == subhalo
+                @test get_snapshot(cnode) == get_snapshot(subhalo)
+                for prop in nodeprops, (units, unitful) in _UNITS
+                    @testset "property $(repr(prop)) with units=$(repr(units)), unitful=$unitful" begin
+                        @test _approx(
+                            read_prop(cnode, prop; units, unitful),
+                            read_prop(node, prop; units, unitful),
+                        )
+                        # the values of several nodes are those of the nodes, of at most 100 nodes to keep the tests
+                        # fast
+                        somenodes = treenodes[1:min(end, 100)]
+                        vals = read_prop(somenodes, prop; units, unitful)
+                        @test _approx(
+                            _values_by_node(vals),
+                            [read_prop(n, prop; units, unitful) for n in somenodes],
+                        )
+                    end
+                end
+            end
+        end
     end
 end
+
+# Whether the values are approximately equal, element by element for arrays, also arrays of arrays of quantities.
+_approx(a::AbstractArray, b::AbstractArray) = size(a) == size(b) && all(map(_approx, a, b))
+_approx(a, b) = isapprox(a, b)
+
+# Whether the nodes connected to `node` through descendants and progenitors are finitely many: the chains of
+# descendants and of progenitor siblings end within `maxsteps` steps, and no node is reached twice.
+function _finite_tree(node, maxsteps)
+    descs = collect(Iterators.take(descendants_and_self(node), maxsteps + 1))
+    length(descs) > maxsteps && return false
+    visited = Set{typeof(node)}()
+    stack = [last(descs)]
+    while !isempty(stack)
+        n = pop!(stack)
+        n in visited && return false
+        push!(visited, n)
+        progs = collect(Iterators.take(direct_progenitors(n), maxsteps + 1))
+        length(progs) > maxsteps && return false
+        append!(stack, progs)
+    end
+    return true
+end
+
+# The values of several nodes as one value per node, from the vector or the matrix with one column per node.
+_values_by_node(vals::AbstractVector) = vals
+_values_by_node(vals::AbstractMatrix) = collect(eachcol(vals))
+
+# The units in which the properties of merger tree nodes are compared.
+const _UNITS = ((:sim, false), (:physical, false), (:comoving, true))
 
 # The maximum number of steps along a chain of related nodes, beyond which the chain counts as not ending.
 const _MAXSTEPS = 10^6

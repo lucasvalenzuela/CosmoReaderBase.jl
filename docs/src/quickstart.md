@@ -239,3 +239,17 @@ are needed.
 - `descendants_and_self`
 - `direct_progenitors`
 - `progenitor_siblings`
+
+### Reading a Merger Tree into Columns
+
+For algorithms that traverse a merger tree many times, [`read_tree`](@ref read_tree(::AbstractHalo, ::Any)) reads the
+merger tree of a subhalo or halo into a [`SimulationColumnTree`](@ref CosmoReaderBase.SimulationColumnTree), which
+holds only the requested properties of the nodes, in the requested units, as vectors. Traversing it and getting
+the properties of its nodes, e.g., `node.mvir`, is type stable and fast:
+```julia
+tree = read_tree(subhalo, [:mvir, :pos]; ids=true)   # with the snapshot and subhalo IDs of the nodes
+node = get_tree_node(tree, subhalo)                  # the node of the subhalo in this tree
+masses = [n.mvir for n in first_progenitors_and_self(node)]
+get_subhalo(descendant(node))                        # the subhalo of a node
+tree.mvir                                            # the whole column
+```

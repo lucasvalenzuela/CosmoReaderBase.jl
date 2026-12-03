@@ -24,7 +24,8 @@ import MergerTreeInterface:
     nodes_in_tree,
     ColumnTree,
     main_branch,
-    read_tree
+    read_tree,
+    RELATION_COLUMNS
 using OrderedCollections: OrderedDict
 using StaticArraysCore: SVector
 using Unitful

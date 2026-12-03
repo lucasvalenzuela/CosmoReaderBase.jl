@@ -62,7 +62,8 @@ export mocksim,
     BOX,
     baresim,
     BareSnapshot,
-    BareNode
+    BareNode,
+    BareTree
 
 const H0 = 0.5
 const BOX = 100.0
@@ -530,16 +531,16 @@ CRB.get_subhalo(::WrappedMockTree, snapshot::MockSnapshot, identifiers::NamedTup
 
 # tree nodes hold the properties of their subhalos, and the subhalo mass also as :SubhaloMass, which subhalos lack
 subhaloprop(prop::Symbol) = prop === :SubhaloMass ? :msub : prop
-CRB.has_prop(n::Union{MockNode,WrappedNode}, prop::Symbol) = CRB.has_prop(get_subhalo(n), subhaloprop(prop))
-CRB.read_prop_simunits(n::Union{MockNode,WrappedNode}, prop::Symbol) =
+CRB.has_prop(n::Union{MockNode,WrappedNode}, prop) = CRB.has_prop(get_subhalo(n), subhaloprop(prop))
+CRB.read_prop_simunits(n::Union{MockNode,WrappedNode}, prop) =
     CRB.read_prop_simunits(get_subhalo(n), subhaloprop(prop))
-# the nodes of MockTree convert their properties themselves, and those of WrappedMockTree through the method for
-# the tree, which both trees implement
-CRB.convert_halonode_prop(val, prop::Symbol, n::MockNode; units::Symbol, unitful::Bool) =
+# the nodes of MockTree convert their properties themselves, with `prop` untyped as in readers for version 0.4.0, and
+# those of WrappedMockTree through the method for the tree, which both trees implement
+CRB.convert_halonode_prop(val, prop, n::MockNode; units::Symbol, unitful::Bool) =
     CRB.convert_halonode_prop(val, prop, n.tree, n.snapshot.id; units, unitful)
 function CRB.convert_halonode_prop(
     val,
-    prop::Symbol,
+    prop,
     tree::Union{MockTree,WrappedMockTree},
     snapid;
     units::Symbol,
@@ -557,6 +558,11 @@ struct BareSnapshot{S} <: AbstractSnapshot{S}
     id::Int
 end
 struct BareNode <: AbstractSimulationMergerTreeNode end
+struct BareTree <: AbstractMergerTree{CosmoSimulation{BareConfig,String}} end
+# all bare nodes belong to the same bare tree
+CRB.get_tree(::BareNode) = BareTree()
+# values of several bare nodes with the axes of one node, for the tests of the axes of read_prop_simunits
+CRB.read_prop_simunits(::AbstractVector{BareNode}, prop) = [1.0]
 
 baresim() = CosmoSimulation(BareConfig(), "baredir")
 
