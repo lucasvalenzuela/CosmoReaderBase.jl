@@ -469,6 +469,7 @@ end
 node(tree::MockTree, key::Nothing) = nothing
 node(tree::MockTree, (snapid, subid)) = MockNode(tree, MockSnapshot(tree.simulation, snapid), subid)
 key(n::MockNode) = (n.snapshot.id, n.subid)
+CRB.get_snapshotid(n::MockNode) = n.snapshot.id
 
 function CRB.get_tree_node(tree::MockTree, s::Subhalo)
     k = (s.snapshot.id, s.id)
@@ -516,7 +517,7 @@ end
 
 const WrappedNode = CRB.SimulationMergerTreeNode{<:WrappedMockTree}
 
-CRB.get_snapshotid(::WrappedMockTree, n::InnerNode) = n.snapid
+CRB.get_snapshotid(n::WrappedNode) = n.node.snapid
 function CRB.get_tree_node(tree::WrappedMockTree, s::Subhalo)
     k = (s.snapshot.id, s.id)
     haskey(TREE, k) || throw(ArgumentError("subhalo $(s.id) is not in the merger tree"))

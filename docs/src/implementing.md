@@ -143,13 +143,14 @@ Each reader implements these methods, for its concrete merger tree and node type
 |:-------|:------------------|:------|
 | [`get_tree_node(tree, subhalo)`](@ref get_tree_node(::AbstractMergerTree, ::Subhalo)) | | |
 | [`get_subhalo(node)`](@ref get_subhalo) | | |
+| [`get_snapshotid(node)`](@ref get_snapshotid(::AbstractSimulationMergerTreeNode)) | | |
 | [`first_progenitor(node)`](@extref MergerTreeInterface.first_progenitor), [`descendant(node)`](@extref MergerTreeInterface.descendant), [`next_progenitor_sibling(node)`](@extref MergerTreeInterface.next_progenitor_sibling) | | inferred as `Union{Nothing,typeof(node)}` |
 | [`has_prop(node, prop)`](@ref has_prop(::AbstractSimulationMergerTreeNode, prop)) | | |
 | [`read_prop_simunits(node, prop)`](@ref read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Any)) | | |
 | [`convert_halonode_prop(val, prop, tree, snapid)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any)) | `units`, `unitful` | without defaults; for scalars and arrays of values; multiplies by a factor that depends on the snapshot |
 | [`==`](@extref Base.:(==)), [`hash`](@extref Base.hash) | | if `===` does not identify the nodes of the same halo |
 | [`get_simulation(tree)`](@ref get_simulation(::AbstractMergerTree)) | | if `simulation` is not a field |
-| [`get_tree(node)`](@ref get_tree(::AbstractSimulationMergerTreeNode)), [`get_snapshot(node)`](@ref get_snapshot(::AbstractSimulationMergerTreeNode)) | | if `tree` and `snapshot` are not fields |
+| [`get_tree(node)`](@ref get_tree(::AbstractSimulationMergerTreeNode)) | | if `tree` is not a field |
 
 Some merger trees need further methods:
 
@@ -170,6 +171,7 @@ Readers can implement further methods for performance:
 
 | Method | Keyword arguments | Notes |
 |:-------|:------------------|:------|
+| [`get_snapshot(node)`](@ref get_snapshot(::AbstractSimulationMergerTreeNode)) | | e.g., if the node holds its snapshot |
 | [`convert_halonode_prop(val, prop, node)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractSimulationMergerTreeNode)) | `units`, `unitful` | without defaults; e.g., to convert without the snapshot ID |
 | [`read_prop_simunits(nodes, prop)`](@ref read_prop_simunits(::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)) | | to read the values of several nodes with a type-stable loop |
 | [`read_tree(tree, subhalo, props)`](@ref read_tree(::AbstractHalo, ::Any)) | `relations`, `ids`, `units`, `unitful` | to read only the requested data from the files; returns a [`SimulationColumnTree`](@ref CosmoReaderBase.SimulationColumnTree) |
@@ -177,13 +179,13 @@ Readers can implement further methods for performance:
 A merger tree that a package reads which implements MergerTreeInterface itself, e.g.,
 [LHaloTreeReader](https://github.com/lucasvalenzuela/LHaloTreeReader.jl), can use
 [`SimulationMergerTreeNode`](@ref CosmoReaderBase.SimulationMergerTreeNode) for its nodes, which holds the merger
-tree of the reader and a node of the package. Its relations, `==`, `hash`, `get_tree`, and `get_snapshot` are
-defined, and the reader implements, for its tree type `T` and its nodes `SimulationMergerTreeNode{<:T}`:
+tree of the reader and a node of the package. Its relations, `==`, `hash`, and `get_tree` are defined, and the
+reader implements, for its tree type `T` and its nodes `SimulationMergerTreeNode{<:T}`:
 
 | Method | Keyword arguments | Notes |
 |:-------|:------------------|:------|
 | [`get_tree_node(tree, subhalo)`](@ref get_tree_node(::AbstractMergerTree, ::Subhalo)) | | |
-| [`get_snapshotid(tree, node)`](@ref get_snapshotid(::AbstractMergerTree, ::Any)) | | `node` is the wrapped node |
+| [`get_snapshotid(node)`](@ref get_snapshotid(::AbstractSimulationMergerTreeNode)) | | e.g., from the property of the wrapped node, `node.snapnum` |
 | [`get_subhalo(node)`](@ref get_subhalo) | | |
 | [`has_prop(node, prop)`](@ref has_prop(::AbstractSimulationMergerTreeNode, prop)) | | |
 | [`read_prop_simunits(node, prop)`](@ref read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Any)) | | |
@@ -221,6 +223,23 @@ For a merger tree with friends-of-friends groups, `fof=true` also tests
 ```@docs
 CosmoReaderBase.test_interface
 ```
+
+## Updating a reader from version 0.4
+
+A reader written for version 0.4 of CosmoReaderBase needs the following changes for version 0.5.
+
+- Implement [`get_snapshotid(node)`](@ref get_snapshotid(::AbstractSimulationMergerTreeNode)) for the merger tree
+  nodes. [`get_snapshot(node)`](@ref get_snapshot(::AbstractSimulationMergerTreeNode)) is derived from it and no
+  longer returns `node.snapshot` by default; nodes that hold their snapshots can implement it to return them.
+- Implement [`convert_halonode_prop(val, prop, tree, snapid; units, unitful)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any))
+  for the merger tree, which converts the properties of its nodes at a snapshot. `convert_halonode_prop(val, prop,
+  node; units, unitful)` defaults to it, and readers can keep their methods of it.
+- For merger trees that identify subhalos by values other than their IDs, implement
+  [`tree_subhalo_identifier_columns`](@ref CosmoReaderBase.tree_subhalo_identifier_columns),
+  [`get_tree_subhalo_identifiers`](@ref CosmoReaderBase.get_tree_subhalo_identifiers), and
+  [`get_subhalo(tree, snapshot, tree_subhalo_identifiers)`](@ref get_subhalo(::AbstractMergerTree, ::AbstractSnapshot, ::NamedTuple)).
+- Readers whose merger trees are read by another package that implements MergerTreeInterface can wrap its nodes in
+  [`SimulationMergerTreeNode`](@ref CosmoReaderBase.SimulationMergerTreeNode).
 
 ## Updating a reader from version 0.3
 

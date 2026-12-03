@@ -100,5 +100,4 @@ Readers whose merger trees are read by a package that implements MergerTreeInter
 
 ```@docs
 CosmoReaderBase.SimulationMergerTreeNode
-get_snapshotid(::AbstractMergerTree, ::Any)
 ```

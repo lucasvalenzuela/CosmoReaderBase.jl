@@ -92,7 +92,9 @@ get_simulation(tree::AbstractMergerTree) = tree.simulation
 
 Returns the snapshot of the merger tree halo node.
 
-By default returns `halonode.snapshot`.
+By default returns the snapshot of the simulation of the merger tree with the ID
+[`get_snapshotid(halonode)`](@ref get_snapshotid(::AbstractSimulationMergerTreeNode)). Readers whose nodes hold
+their snapshots can implement this method to return them.
 
 # Examples
 ```jldoctest
@@ -107,14 +109,18 @@ julia> get_snapshot(node) == snapshot
 true
 ```
 """
-get_snapshot(h::AbstractSimulationMergerTreeNode) = h.snapshot
+function get_snapshot(h::AbstractSimulationMergerTreeNode)
+    snapid = get_snapshotid(h)
+    return get_snapshot(get_simulation(get_tree(h)), snapid)
+end
 
 """
     get_snapshotid(halonode::AbstractSimulationMergerTreeNode)
 
 Returns the ID of the snapshot of the merger tree halo node.
 
-By default returns the ID of [`get_snapshot(halonode)`](@ref get_snapshot(::AbstractSimulationMergerTreeNode)).
+Merger tree nodes implement this method. The snapshot of the node and the traversal functions that find nodes at a
+snapshot ID, such as [`first_progenitor_at`](@ref), use it, so that the traversal constructs no snapshots.
 
 # Examples
 ```jldoctest
@@ -127,7 +133,8 @@ julia> get_snapshotid(node)
 2
 ```
 """
-get_snapshotid(h::AbstractSimulationMergerTreeNode) = get_snapshotid(get_snapshot(h))
+get_snapshotid(h::AbstractSimulationMergerTreeNode) =
+    throw(ArgumentError("get_snapshotid is not implemented for the merger tree nodes of type $(typeof(h))"))
 
 """
     has_prop(halonode::AbstractSimulationMergerTreeNode, prop) -> Bool
@@ -1126,11 +1133,6 @@ The properties of `node` are also properties of the node itself, e.g., `halonode
 except for properties named `tree` or `node`, which are the fields of the node. With a literal name, the access is
 inferred as precisely as for `node`.
 
-The snapshot of the node is computed from `node` when it is requested, with
-[`get_snapshotid(tree, node)`](@ref get_snapshotid(::AbstractMergerTree, ::Any)), which the reader implements
-for its tree type. The traversal functions that find nodes at a snapshot ID, such as [`first_progenitor_at`](@ref),
-use only the snapshot IDs and construct no snapshots.
-
 This type is not exported; it is accessible as `CosmoReaderBase.SimulationMergerTreeNode`. The methods that a
 reader implements for it are listed in [Implementing a Reader](@ref).
 """
@@ -1139,19 +1141,6 @@ struct SimulationMergerTreeNode{T<:AbstractMergerTree,N<:MergerTreeInterface.Abs
     tree::T
     node::N
 end
-
-"""
-    CosmoReaderBase.get_snapshotid(tree::AbstractMergerTree, node)
-
-Returns the ID of the snapshot of the halo of `node`, the node wrapped by a
-[`SimulationMergerTreeNode`](@ref CosmoReaderBase.SimulationMergerTreeNode) of the merger tree `tree`.
-
-Readers whose merger tree nodes are `SimulationMergerTreeNode`s implement this method for their tree type.
-"""
-get_snapshotid(::AbstractMergerTree, node)
-
-get_snapshotid(h::SimulationMergerTreeNode) = get_snapshotid(h.tree, h.node)
-get_snapshot(h::SimulationMergerTreeNode) = get_snapshot(get_simulation(h.tree), get_snapshotid(h))
 
 @inline Base.getproperty(h::SimulationMergerTreeNode, prop::Symbol) =
     prop === :tree ? getfield(h, :tree) :
@@ -1467,8 +1456,7 @@ function Base.show(io::IO, ::MIME"text/plain", h::SimulationColumnNode)
     return nothing
 end
 
-get_snapshotid(tree::SimulationColumnTree, node::MergerTreeInterface.ColumnNode) =
-    _id_column(tree, Val(:snapshotid))[node.index]
+get_snapshotid(h::SimulationColumnNode) = _id_column(h.tree, Val(:snapshotid))[h.node.index]
 
 # The subhalos are identified as in the merger tree from which the columns were read.
 tree_subhalo_identifier_columns(tree::SimulationColumnTree) = tree_subhalo_identifier_columns(tree.sourcetree)

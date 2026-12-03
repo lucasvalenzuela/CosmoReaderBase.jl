@@ -623,6 +623,10 @@ end
             @test_throws MethodError f(node)
         end
         @test_throws MethodError has_prop(node, :msub)
+        @test_throws "get_snapshotid is not implemented for the merger tree nodes of type BareNode" get_snapshotid(
+            node,
+        )
+        @test_throws "get_snapshotid is not implemented" get_snapshot(node)
         @test_throws MethodError read_prop(node, :msub)
     end
 
@@ -2096,7 +2100,10 @@ end
             # lack
             @test read_prop([BareNode()], :msub; units=:sim) == [1.0]
             @test read_prop([BareNode()], :msub; units=:sim, unitful=true) == [1.0]
-            @test_throws FieldError read_prop([BareNode()], :msub)
+            @test_throws "get_snapshotid is not implemented for the merger tree nodes of type BareNode" read_prop(
+                [BareNode()],
+                :msub,
+            )
         end
 
         @testset "read_tree" begin
