@@ -244,10 +244,11 @@ A reader written for version 0.4 of CosmoReaderBase needs the following changes 
   [`read_tree`](@ref read_tree(::AbstractHalo, ::Any)), are read with
   [`read_prop_simunits`](@ref read_prop_simunits(::AbstractSimulationMergerTreeNode, ::Any)) and converted with this
   method, not with methods of `read_prop` that a reader implements for its nodes.
-- Pass the snapshot ID to [`test_interface`](@ref CosmoReaderBase.test_interface) as `snapshotid` instead of
-  `snapid`, as for [`first_progenitor_at`](@ref) and [`descendant_at`](@ref). `test_interface` also tests the
-  snapshot IDs and the identification of the subhalos of the nodes, the conversion by merger tree and snapshot ID,
-  and the merger trees of [`read_tree`](@ref read_tree(::AbstractHalo, ::Any)).
+- Pass the snapshot ID to [`test_interface`](@ref CosmoReaderBase.test_interface),
+  [`first_progenitor_at`](@ref), and [`descendant_at`](@ref) as the keyword argument `snapshotid` instead of
+  `snapid`. `test_interface` also tests the snapshot IDs and the identification of the subhalos of the nodes, the
+  conversion by merger tree and snapshot ID, and the merger trees of
+  [`read_tree`](@ref read_tree(::AbstractHalo, ::Any)).
 - Implement the methods of a reader for its concrete merger tree types: methods for
   `AbstractMergerTree{<:MySimulation}` also apply to the [`SimulationColumnTree`](@ref CosmoReaderBase.SimulationColumnTree)s
   of the simulation.

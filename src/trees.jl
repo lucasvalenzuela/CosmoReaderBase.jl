@@ -1164,9 +1164,9 @@ are identical (`===`) and their wrapped nodes are equal (`==`).
 The iterators over related nodes, such as [`first_progenitors`](@extref MergerTreeInterface.first_progenitors),
 and the collections of [`main_branch`](@extref MergerTreeInterface.main_branch) and `nodes_in_tree` are also
 those of `node`, so that the methods of a reader for its own nodes are used, e.g., a main branch read from a
-stored pointer. The iterators wrap each node when it is iterated. If a collection is a vector, the returned vector
-has its axes and wraps each node when it is accessed, without traversing the tree; other collections are collected
-into a vector of wrapped nodes.
+stored pointer. The iterators wrap each node when it is iterated. If a collection is a vector of nodes of the type
+of `node`, the returned vector has its axes and wraps each node when it is accessed, without traversing the tree;
+other collections are collected into a vector of wrapped nodes.
 
 The properties of `node` are also properties of the node itself, e.g., `halonode.snapnum` for `halonode.node.snapnum`,
 except for properties named `tree` or `node`, which are the fields of the node. With a literal name, the access is
