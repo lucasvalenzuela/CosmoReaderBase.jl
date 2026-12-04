@@ -21,8 +21,13 @@ import MergerTreeInterface:
     direct_progenitors,
     progenitor_siblings,
     halos_in_fof,
-    main_branch
+    nodes_in_tree,
+    ColumnTree,
+    main_branch,
+    read_tree,
+    RELATION_COLUMNS
 using OrderedCollections: OrderedDict
+using StaticArraysCore: SVector
 using Unitful
 
 include("cosmosims.jl")
@@ -100,6 +105,7 @@ export
     read_halos,
     read_subhalos,
     read_particle_ids,
+    read_tree,
 
     # Merger tree
     has_prop,
@@ -122,7 +128,9 @@ export
     direct_progenitors,
     progenitor_siblings,
     halos_in_fof,
-    main_branch
+    nodes_in_tree,
+    main_branch,
+    ColumnTree
 
 # interface for packages that implement simulation types
 public AbstractCosmoReaderConfig,
@@ -131,6 +139,11 @@ public AbstractCosmoReaderConfig,
     AbstractHalos,
     AbstractMergerTree,
     AbstractSimulationMergerTreeNode,
+    SimulationMergerTreeNode,
+    SimulationColumnTree,
+    tree_subhalo_identifier_columns,
+    get_tree_subhalo_identifiers,
+    convert_halonode_props,
     ConfigManager,
     get_config,
     get_dir,

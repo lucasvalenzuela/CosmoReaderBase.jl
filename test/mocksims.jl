@@ -32,6 +32,11 @@ The keyword argument `defect` of `mocksim` breaks one part of the implementation
 - `:velocity_property`: `velocity_property` returns a property that the particle data does not hold.
 - `:extratype`: `read_particles` with IDs and `read_particles_in_cuboid` also return the particle type `:extra`.
 - `:property_tables`: `particle_types` and `particle_properties` lack the dark matter and its mass.
+
+With `wrapped=true`, the nodes of the merger tree are `SimulationMergerTreeNode`s that wrap the nodes of a separate
+implementation of MergerTreeInterface, whose friends-of-friends groups are the subhalos of the same halo. The tree
+identifies the subhalos by `filenr`, which is 0, and `subhalo_index`, the subhalo ID minus 1, as merger trees of
+L-HaloTree do. The defects of the merger tree do not apply to them.
 """
 module MockSims
 
@@ -39,13 +44,26 @@ using CosmoReaderBase
 using CosmoReaderBase: AbstractHalo, AbstractMergerTree, AbstractSimulationMergerTreeNode, SnapParams
 using CosmoReaderBase.ConfigManager: ConfigManager, PropertyConfig, add_property!
 using CosmoParticles
+using MergerTreeInterface: MergerTreeInterface
 using Cosmology: Cosmology
 using Unitful
 using UnitfulAstro
 
 const CRB = CosmoReaderBase
 
-export mocksim, MockSnapshot, MockTree, MockNode, H0, REDSHIFTS, BOX, baresim, BareSnapshot, BareNode
+export mocksim,
+    MockSnapshot,
+    MockTree,
+    MockNode,
+    WrappedMockTree,
+    InnerNode,
+    H0,
+    REDSHIFTS,
+    BOX,
+    baresim,
+    BareSnapshot,
+    BareNode,
+    BareTree
 
 const H0 = 0.5
 const BOX = 100.0
@@ -117,6 +135,7 @@ struct MockConfig <: CRB.AbstractCosmoReaderConfig
     keepselection::Bool
     extraprop::Bool
     float32box::Bool
+    wrapped::Bool
     defect::Symbol
 end
 
@@ -138,6 +157,7 @@ mocksim(;
     keepselection::Bool=false,
     extraprop::Bool=false,
     float32box::Bool=false,
+    wrapped::Bool=false,
     defect::Symbol=:none,
 ) = CosmoSimulation(
     MockConfig(
@@ -151,6 +171,7 @@ mocksim(;
         keepselection,
         extraprop,
         float32box,
+        wrapped,
         defect,
     ),
     "path/to/simulation",
@@ -226,7 +247,7 @@ CRB.cosmology(::MockSimulation) = Cosmology.cosmology(; h=H0, OmegaM=0.3)
 CRB.has_tree(sim::MockSimulation) = sim.config.defect !== :notree
 function CRB.get_tree(sim::MockSimulation; verbose::Bool=false)
     has_tree(sim) || throw(ArgumentError("the simulation has no merger tree"))
-    return MockTree(sim)
+    return sim.config.wrapped ? WrappedMockTree(sim) : MockTree(sim)
 end
 
 function CRB.get_snapshot(sim::MockSimulation, id)
@@ -446,15 +467,16 @@ struct MockNode{T<:MockTree,AS<:MockSnapshot} <: AbstractSimulationMergerTreeNod
 end
 
 node(tree::MockTree, key::Nothing) = nothing
-node(tree::MockTree, (snapid, subid)) = MockNode(tree, MockSnapshot(tree.simulation, snapid), subid)
+node(tree::MockTree, (snapshotid, subid)) = MockNode(tree, MockSnapshot(tree.simulation, snapshotid), subid)
 key(n::MockNode) = (n.snapshot.id, n.subid)
+CRB.get_snapshotid(n::MockNode) = n.snapshot.id
 
 function CRB.get_tree_node(tree::MockTree, s::Subhalo)
     k = (s.snapshot.id, s.id)
     haskey(TREE, k) || throw(ArgumentError("subhalo $(s.id) is not in the merger tree"))
     return node(tree, k)
 end
-CRB.get_subhalo(n::MockNode) = Subhalo(n.snapshot, n.subid)
+CRB.get_tree_subhalo_identifiers(n::MockNode) = (; subhaloid=n.subid)
 function CRB.first_progenitor(n::MockNode)
     hasdefect(n.snapshot, :no_first_progenitor) && return nothing
     hasdefect(n.snapshot, :tree_cycle) && key(n) == (1, 1) && return node(n.tree, (3, 1))
@@ -463,13 +485,68 @@ end
 CRB.next_progenitor_sibling(n::MockNode) =
     hasdefect(n.snapshot, :tree_siblings) ? nothing : node(n.tree, TREE[key(n)][2])
 CRB.descendant(n::MockNode) = node(n.tree, TREE[key(n)][3])
+
+# nodes of a separate implementation of MergerTreeInterface, which `WrappedMockTree` wraps
+struct InnerTree end
+struct InnerNode <: MergerTreeInterface.AbstractMergerTreeNode
+    snapshotid::Int
+    subid::Int
+end
+
+inner(::Nothing) = nothing
+inner((snapshotid, subid)) = InnerNode(snapshotid, subid)
+MergerTreeInterface.first_progenitor(n::InnerNode) = inner(TREE[(n.snapshotid, n.subid)][1])
+MergerTreeInterface.next_progenitor_sibling(n::InnerNode) = inner(TREE[(n.snapshotid, n.subid)][2])
+MergerTreeInterface.descendant(n::InnerNode) = inner(TREE[(n.snapshotid, n.subid)][3])
+MergerTreeInterface.get_tree(::InnerNode) = InnerTree()
+# the friends-of-friends groups are the subhalos of the same halo, in ascending order of their IDs
+fofgroup(n::InnerNode) = sort!([
+    subid for (snapshotid, subid) in keys(TREE) if
+    snapshotid == n.snapshotid && SUBHALO_HALO[subid] == SUBHALO_HALO[n.subid]
+])
+MergerTreeInterface.first_halo_in_fof(n::InnerNode) = InnerNode(n.snapshotid, first(fofgroup(n)))
+function MergerTreeInterface.next_halo_in_fof(n::InnerNode)
+    group = fofgroup(n)
+    i = findfirst(==(n.subid), group)
+    return i == lastindex(group) ? nothing : InnerNode(n.snapshotid, group[i + 1])
+end
+
+struct WrappedMockTree{S<:MockSimulation} <: AbstractMergerTree{S}
+    simulation::S
+end
+
+const WrappedNode = CRB.SimulationMergerTreeNode{<:WrappedMockTree}
+
+CRB.get_snapshotid(n::WrappedNode) = n.node.snapshotid
+function CRB.get_tree_node(tree::WrappedMockTree, s::Subhalo)
+    k = (s.snapshot.id, s.id)
+    haskey(TREE, k) || throw(ArgumentError("subhalo $(s.id) is not in the merger tree"))
+    return CRB.SimulationMergerTreeNode(tree, inner(k))
+end
+CRB.tree_subhalo_identifier_columns(::WrappedMockTree) = (:filenr, :subhalo_index)
+CRB.get_tree_subhalo_identifiers(n::WrappedNode) = (; filenr=0, subhalo_index=n.node.subid - 1)
+CRB.get_tree_subhalo_identifiers(::WrappedMockTree, s::Subhalo) = (; filenr=0, subhalo_index=s.id - 1)
+CRB.get_subhalo(::WrappedMockTree, snapshot::MockSnapshot, identifiers::NamedTuple) =
+    Subhalo(snapshot, identifiers.subhalo_index + 1)
+
 # tree nodes hold the properties of their subhalos, and the subhalo mass also as :SubhaloMass, which subhalos lack
 subhaloprop(prop::Symbol) = prop === :SubhaloMass ? :msub : prop
-CRB.has_prop(n::MockNode, prop::Symbol) = CRB.has_prop(get_subhalo(n), subhaloprop(prop))
-CRB.read_prop_simunits(n::MockNode, prop::Symbol) = CRB.read_prop_simunits(get_subhalo(n), subhaloprop(prop))
-CRB.convert_halonode_prop(val, prop::Symbol, n::MockNode; units::Symbol, unitful::Bool) =
-    hasdefect(n.snapshot, :node_props) ? error("the property cannot be read") :
-    convert_prop(val, dataname(get_subhalo(n), subhaloprop(prop)), n.snapshot; units, unitful)
+CRB.has_prop(n::Union{MockNode,WrappedNode}, prop) = CRB.has_prop(get_subhalo(n), subhaloprop(prop))
+CRB.read_prop_simunits(n::Union{MockNode,WrappedNode}, prop) =
+    CRB.read_prop_simunits(get_subhalo(n), subhaloprop(prop))
+# both merger trees convert the properties of their nodes
+function CRB.convert_halonode_prop(
+    val,
+    prop,
+    tree::Union{MockTree,WrappedMockTree},
+    snapshotid;
+    units::Symbol,
+    unitful::Bool,
+)
+    s = get_snapshot(tree.simulation, snapshotid)
+    hasdefect(s, :node_props) && error("the property cannot be read")
+    return convert_prop(val, halodataname(s, subhaloprop(prop)), s; units, unitful)
+end
 
 # types that implement none of the interface functions
 struct BareConfig <: CRB.AbstractCosmoReaderConfig end
@@ -478,6 +555,11 @@ struct BareSnapshot{S} <: AbstractSnapshot{S}
     id::Int
 end
 struct BareNode <: AbstractSimulationMergerTreeNode end
+struct BareTree <: AbstractMergerTree{CosmoSimulation{BareConfig,String}} end
+# all bare nodes belong to the same bare tree
+CRB.get_tree(::BareNode) = BareTree()
+# values of several bare nodes with the axes of one node, for the tests of the axes of read_prop_simunits
+CRB.read_prop_simunits(::AbstractVector{BareNode}, prop) = [1.0]
 
 baresim() = CosmoSimulation(BareConfig(), "baredir")
 

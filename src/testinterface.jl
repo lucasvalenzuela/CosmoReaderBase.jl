@@ -1,11 +1,11 @@
 """
-    CosmoReaderBase.test_interface(sim::AbstractCosmoSimulation; snapid, typeprops, haloid=nothing, subhaloid=nothing, haloprops=Symbol[], subhaloprops=Symbol[], nodeprops=Symbol[], fof=false)
+    CosmoReaderBase.test_interface(sim::AbstractCosmoSimulation; snapshotid, typeprops, haloid=nothing, subhaloid=nothing, haloprops=Symbol[], subhaloprops=Symbol[], nodeprops=Symbol[], fof=false)
 
 Tests that the simulation implements the interface of CosmoReaderBase, for use in the test suites of readers.
 
 The method is defined when the standard library Test is loaded, e.g., with `using Test`.
 
-The tests run in a `@testset` and use the snapshot `get_snapshot(sim, snapid)`. Particles are read for the
+The tests run in a `@testset` and use the snapshot `get_snapshot(sim, snapshotid)`. Particles are read for the
 particle types and properties in `typeprops` (in the format of [`read_particles`](@ref)), to which the
 ID and position properties (see [`id_property`](@ref CosmoReaderBase.id_property) and
 [`position_property`](@ref CosmoReaderBase.position_property)) are added. The halo and subhalo methods are tested
@@ -13,11 +13,19 @@ for the halo with id `haloid` and the subhalo with id `subhaloid` if these are g
 `subhaloprops` as the properties read with [`read_halos`](@ref) and [`read_subhalos`](@ref), to which the position
 properties of the halos and subhalos are added. If the simulation has a merger tree, it is tested for the
 subhalo, which then has to be in the merger tree, and the properties `nodeprops` of its merger tree node are read.
-Merger tree nodes can name their properties differently from the subhalos and hold further ones. The nodes of
-the main branch of the subhalo and their direct progenitors are tested with
-[`MergerTreeInterface.test_interface`](@extref), with `fof=true` for merger trees whose nodes implement the
-functions for friends-of-friends groups, such as
-[`first_halo_in_fof`](@extref MergerTreeInterface.first_halo_in_fof). The progenitor siblings are only reached
+Merger tree nodes can name their properties differently from the subhalos and hold further ones. For the node of
+the subhalo, the tests also check its snapshot ID and the values that identify its subhalo in the merger tree (see
+[`get_tree_subhalo_identifiers`](@ref CosmoReaderBase.get_tree_subhalo_identifiers)), the conversion of its
+properties by merger tree and snapshot ID (see
+[`convert_halonode_prop`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any))), and the
+merger tree of [`read_tree`](@ref read_tree(::AbstractHalo, ::Any)) with the properties `nodeprops`, whose node of
+the subhalo and properties in several units have to agree with those of the merger tree, as do the properties of
+several nodes read at once, and the relations of all its nodes have to be those of the merger tree. The nodes of
+the main branch within five steps of the subhalo and up to five direct progenitors of each, in the merger tree and
+in the tree of `read_tree`, are tested with [`MergerTreeInterface.test_interface`](@extref), with `fof=true` for
+merger trees whose nodes implement the functions for friends-of-friends groups, such as
+[`first_halo_in_fof`](@extref MergerTreeInterface.first_halo_in_fof). The number of these nodes is independent of
+the size of the merger tree, so the tests are fast also for large trees. The progenitor siblings are only reached
 through [`next_progenitor_sibling`](@extref MergerTreeInterface.next_progenitor_sibling), so a subhalo that is
 not the first progenitor of its descendant also tests that its descendant has it among its progenitors. Reading
 particles in a cuboid is tested with each identifier of the position property (see
@@ -53,7 +61,7 @@ true
 
 julia> using Test
 
-julia> CosmoReaderBase.test_interface(sim; snapid=2, typeprops=[:dm => [:mass]], haloid=1, subhaloid=1);
+julia> CosmoReaderBase.test_interface(sim; snapshotid=2, typeprops=[:dm => [:mass]], haloid=1, subhaloid=1);
 Test Summary:
 ```
 """

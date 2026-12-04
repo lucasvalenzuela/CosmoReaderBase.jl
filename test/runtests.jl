@@ -6,7 +6,9 @@ using CosmoParticles
 using Cosmology: Cosmology
 using ExplicitImports
 using JET
+using MergerTreeInterface: MergerTreeInterface
 using OffsetArrays: OffsetArray, OffsetVector
+using StaticArraysCore: SVector
 using Unitful
 using UnitfulAstro
 
@@ -621,6 +623,9 @@ end
             @test_throws MethodError f(node)
         end
         @test_throws MethodError has_prop(node, :msub)
+        @test_throws MethodError get_snapshotid(node)
+        @test_throws MethodError get_snapshot(node)
+        @test_throws MethodError get_subhalo(node)
         @test_throws MethodError read_prop(node, :msub)
     end
 
@@ -1830,18 +1835,18 @@ end
 
         @test first_progenitor_at(sub(s3, 1), 1.9) == sub(s1, 1)
         @test first_progenitor_at(sub(s3, 1), 0.9) == sub(s2, 1)
-        @test first_progenitor_at(sub(s3, 1); snapid=1) == sub(s1, 1)
+        @test first_progenitor_at(sub(s3, 1); snapshotid=1) == sub(s1, 1)
         @test first_progenitor_at(sub(s3, 1), s2) == sub(s2, 1)
         @test descendant_at(sub(s1, 1), 0.1) == sub(s3, 1)
-        @test descendant_at(sub(s1, 1); snapid=2) == sub(s2, 1)
+        @test descendant_at(sub(s1, 1); snapshotid=2) == sub(s2, 1)
         @test descendant_at(Halo(s1, 1), s3) == Halo(s3, 1)
         # the halo itself is at its own snapshot
         @test first_progenitor_at(sub(s2, 1), 1.0) == sub(s2, 1)
         @test first_progenitor_at(sub(s2, 1), s2) == sub(s2, 1)
-        @test first_progenitor_at(sub(s2, 1); snapid=2) == sub(s2, 1)
+        @test first_progenitor_at(sub(s2, 1); snapshotid=2) == sub(s2, 1)
         @test descendant_at(sub(s2, 1), 1.0) == sub(s2, 1)
         @test descendant_at(sub(s2, 1), s2) == sub(s2, 1)
-        @test descendant_at(sub(s2, 1); snapid=2) == sub(s2, 1)
+        @test descendant_at(sub(s2, 1); snapshotid=2) == sub(s2, 1)
         @test first_progenitor_at(get_tree_node(sub(s2, 1)), s2) == get_tree_node(sub(s2, 1))
         @test descendant_at(Halo(s2, 1), s2) == Halo(s2, 1)
 
@@ -1910,8 +1915,8 @@ end
         @test eltype(direct_progenitors(node)) === typeof(node)
 
         @testset "Missing relations" begin
-            @test first_progenitor_at(sub(s2, 2); snapid=1) === nothing
-            @test descendant_at(sub(s3, 1); snapid=2) === nothing
+            @test first_progenitor_at(sub(s2, 2); snapshotid=1) === nothing
+            @test descendant_at(sub(s3, 1); snapshotid=2) === nothing
             @test descendant_at(Halo(s2, 1), s1) === nothing
             # redshifts in the other direction of the tree
             @test first_progenitor_at(sub(s2, 1), 0.0) === nothing
@@ -1927,10 +1932,10 @@ end
             @test first_progenitor_at(node, 0.9) == get_tree_node(sub(s2, 1))
             @test first_progenitor_at(node, s1) == get_tree_node(sub(s1, 1))
             @test descendant_at(get_tree_node(sub(s1, 1)), 0.1) == node
-            @test descendant_at(get_tree_node(sub(s1, 1)); snapid=3) == node
+            @test descendant_at(get_tree_node(sub(s1, 1)); snapshotid=3) == node
             @test descendant_at(get_tree_node(sub(s1, 1)), s3) == node
             @test first_progenitor_at(sub(s3, 1), 0.9; verbose=true) == sub(s2, 1)
-            @test first_progenitor_at(sub(s3, 1); snapid=1, verbose=true) == sub(s1, 1)
+            @test first_progenitor_at(sub(s3, 1); snapshotid=1, verbose=true) == sub(s1, 1)
             @test descendant_at(sub(s1, 1), s3; verbose=true) == sub(s3, 1)
             @test first_progenitor(sub(s3, 1); verbose=true) == sub(s2, 1)
             @test get_tree_node(sub(s3, 1); verbose=true) == node
@@ -1968,19 +1973,434 @@ end
             @test_throws "halo 3 has no subhalos and so no node in the merger tree" get_tree_node(Halo(s3, 3))
             @test_throws "halo 3 has no subhalos" first_progenitor(Halo(s3, 3))
         end
+
+        @testset "SimulationMergerTreeNode" begin
+            wsim = mocksim(; wrapped=true)
+            w1, w2, w3 = get_snapshot.(wsim, 1:3)
+            tree = get_tree(wsim)
+            treenode(s) = get_tree_node(tree, s)
+            node = treenode(sub(w2, 1))
+            @test node isa CRB.SimulationMergerTreeNode{<:WrappedMockTree,InnerNode}
+            @test node.node == InnerNode(2, 1)
+            @test get_snapshotid(node) == 2
+            @test get_snapshot(node) == w2
+            @test get_subhalo(node) == sub(w2, 1)
+            @test get_halo(node) == Halo(w2, 1)
+            @test get_tree(node) === tree
+            @test read_prop(node, :SubhaloMass) == read_prop(sub(w2, 1), :msub)
+            @test get_snapshotid(get_tree_node(sub(s3, 1))) == 3
+            # the properties of the wrapped node are properties of the node, besides its fields tree and node
+            @test (node.snapshotid, node.subid) == (2, 1)
+            @test node.tree === tree && node.node === InnerNode(2, 1)
+            @test propertynames(node) == (:tree, :node, :snapshotid, :subid)
+            @test hasproperty(node, :subid) && !hasproperty(node, :mvir)
+            @test_throws FieldError node.mvir
+            @test Base.infer_return_type(n -> n.subid, (typeof(node),)) === Int
+            @test Base.infer_return_type(n -> n.node, (typeof(node),)) === InnerNode
+
+            # the nodes in the tree are the wrapped nodes in the tree of the wrapped node
+            treenodes = nodes_in_tree(node)
+            @test treenodes isa AbstractVector{typeof(node)}
+            @test isconcretetype(Base.infer_return_type(nodes_in_tree, (typeof(node),)))
+            @test treenodes == [CRB.SimulationMergerTreeNode(tree, n) for n in nodes_in_tree(node.node)]
+            @test length(treenodes) == 6 && all(n -> get_tree(n) === tree, treenodes)
+            @test_throws BoundsError treenodes[0]
+            @test read_prop(treenodes, :SubhaloMass) == [read_prop(n, :SubhaloMass) for n in treenodes]
+            # vectors of wrapped nodes keep their axes, and other collections are collected into a vector
+            offset = CRB._wrap_nodes(node, OffsetVector([InnerNode(2, 1), InnerNode(2, 2)], -3))
+            @test axes(offset) == (-2:-1,) && offset[-1] == treenode(sub(w2, 2))
+            @test CRB._wrap_nodes(node, (InnerNode(2, 1), InnerNode(2, 2))) ==
+                  treenode.([sub(w2, 1), sub(w2, 2)])
+
+            # the relations are those of the wrapped nodes, with the same tree
+            wrap(n) = isnothing(n) ? nothing : CRB.SimulationMergerTreeNode(tree, n)
+            for f in (
+                    first_progenitor,
+                    descendant,
+                    next_progenitor_sibling,
+                    first_progenitor_sibling,
+                    prev_progenitor_sibling,
+                    first_halo_in_fof,
+                    next_halo_in_fof,
+                    prev_halo_in_fof,
+                ),
+                (snapshotid, subid) in ((1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (3, 1))
+
+                n = treenode(sub(get_snapshot(wsim, snapshotid), subid))
+                @test f(n) == wrap(f(n.node))
+                @test isnothing(f(n)) || get_tree(f(n)) === tree
+            end
+            @test collect(halos_in_fof(treenode(sub(w1, 2)))) == treenode.([sub(w1, 1), sub(w1, 2)])
+            @test collect(halos_in_fof(treenode(sub(w1, 3)))) == [treenode(sub(w1, 3))]
+            # the subhalos are related as in the merger tree of the same relations without wrapped nodes
+            for (snapshotid, subid) in ((1, 1), (2, 2), (3, 1)),
+                f in (first_progenitors_and_self, descendants, direct_progenitors)
+
+                ids(nodes) = [(get_snapshotid(n), get_subhalo(n).id) for n in nodes]
+                wrapped = f(treenode(sub(get_snapshot(wsim, snapshotid), subid)))
+                @test ids(wrapped) == ids(f(get_tree_node(sub(get_snapshot(sim, snapshotid), subid))))
+            end
+
+            # nodes are equal if their trees are identical and their wrapped nodes are equal
+            @test treenode(sub(w2, 1)) == node
+            @test hash(treenode(sub(w2, 1))) == hash(node)
+            @test node != treenode(sub(w2, 2))
+            other = get_tree(mocksim(; wrapped=true, extraprop=true))
+            @test typeof(other) === typeof(tree) && other !== tree
+            @test get_tree_node(other, sub(w2, 1)) != node
+            @test length(Set([node, treenode(sub(w2, 1)), treenode(sub(w2, 2))])) == 2
+
+            # the nodes at a snapshot are found by their snapshot IDs
+            @test first_progenitor_at(treenode(sub(w3, 1)); snapshotid=1) == treenode(sub(w1, 1))
+            @test descendant_at(treenode(sub(w1, 2)); snapshotid=3) == treenode(sub(w3, 1))
+            @test first_progenitor_at(treenode(sub(w2, 2)); snapshotid=1) === nothing
+            @test first_progenitor_at(sub(w3, 1), w2) == sub(w2, 1)
+            @test_throws "snapshot 4 does not exist" first_progenitor_at(node; snapshotid=4)
+            @test_throws "snapshot 4 does not exist" descendant_at(get_tree_node(sub(s1, 1)); snapshotid=4)
+
+            @test repr(node) == "SimulationMergerTreeNode($(repr(InnerNode(2, 1))))"
+            @test repr(MIME("text/plain"), node) == "Merger tree node at z = 1.0 in Box"
+        end
+
+        @testset "Properties of several nodes" begin
+            for treesim in (sim, mocksim(; wrapped=true))
+                last = get_snapshot(treesim, 3)
+                # nodes of all snapshots, not ordered by snapshot
+                nodes = [
+                    get_tree_node(Subhalo(get_snapshot(treesim, s), i)) for
+                    (s, i) in ((2, 2), (1, 1), (3, 1), (1, 3), (2, 1))
+                ]
+                for units in (:sim, :physical, :comoving), unitful in (false, true)
+                    vals = read_prop(nodes, :msub; units, unitful)
+                    @test vals == [read_prop(n, :msub; units, unitful) for n in nodes]
+                    @test isconcretetype(eltype(vals))
+                    # vector properties are returned with one column per node
+                    pos = read_prop(nodes, :pos; units, unitful)
+                    @test pos == reduce(hcat, [read_prop(n, :pos; units, unitful) for n in nodes])
+                    @test isconcretetype(eltype(pos))
+                end
+                @test CRB.read_prop_simunits(nodes, :msub) ==
+                      [CRB.read_prop_simunits(n, :msub) for n in nodes]
+                @test CRB.read_prop_simunits(nodes, :pos) ==
+                      reduce(hcat, [CRB.read_prop_simunits(n, :pos) for n in nodes])
+                # the last axis of the values is the axis of the nodes
+                onodes = OffsetArray(nodes, -2)
+                @test read_prop(onodes, :msub) == OffsetArray(read_prop(nodes, :msub), -2)
+                @test axes(read_prop(onodes, :pos)) == (Base.OneTo(3), axes(onodes, 1))
+                @test parent(read_prop(onodes, :pos)) == read_prop(nodes, :pos)
+                @test read_prop(view(nodes, 2:3), :msub) == read_prop(nodes[2:3], :msub)
+                branch = collect(first_progenitors_and_self(get_tree_node(Subhalo(last, 1))))
+                @test read_prop(branch, :msub; unitful=true) == read_prop.(branch, :msub; unitful=true)
+                @test_throws "the values of no nodes cannot be read" read_prop(empty(nodes), :msub)
+                @test_throws "the values of no nodes cannot be read" CRB.read_prop_simunits(
+                    empty(nodes),
+                    :msub,
+                )
+            end
+            # readers that implement read_prop_simunits for several nodes return values with the axes of the nodes
+            @test_throws DimensionMismatch read_prop([BareNode(), BareNode()], :msub)
+            # values in simulation units need neither the snapshots of the nodes nor their IDs, which bare nodes
+            # lack
+            @test read_prop([BareNode()], :msub; units=:sim) == [1.0]
+            @test read_prop([BareNode()], :msub; units=:sim, unitful=true) == [1.0]
+            @test_throws MethodError read_prop([BareNode()], :msub)
+        end
+
+        @testset "read_tree" begin
+            for (treesim, relations) in (
+                (sim, (:first_progenitor, :descendant, :next_progenitor_sibling)),
+                (mocksim(; wrapped=true), MergerTreeInterface.RELATION_COLUMNS),
+            )
+                root = get_tree_node(Subhalo(get_snapshot(treesim, 3), 1))
+                rootsub = Subhalo(get_snapshot(treesim, 3), 1)
+                treenodes = collect(nodes_in_tree(root))
+                for units in (:sim, :physical), unitful in (false, true)
+                    tree = read_tree(rootsub, [:msub, :pos]; relations, units, unitful)
+                    @test tree isa CRB.SimulationColumnTree && length(tree) == length(treenodes) == 6
+                    @test keys(tree.columntree.columns) == (relations..., :msub, :pos)
+                    @test (get_simulation(tree), tree.units, tree.unitful) === (treesim, units, unitful)
+                    @test tree.sourcetree == get_tree(treesim)
+                    @test tree.msub == read_prop(treenodes, :msub; units, unitful)
+                    @test [n.pos for n in tree] == [read_prop(n, :pos; units, unitful) for n in treenodes]
+                    Tmsub = Base.infer_return_type(n -> n.msub, (eltype(tree),))
+                    @test isconcretetype(Tmsub) && Tmsub === eltype(tree.msub)
+                    # vector properties are SVectors that reinterpret the matrix of read_prop
+                    pos = read_prop(treenodes, :pos; units, unitful)
+                    @test Base.infer_return_type(n -> n.pos, (eltype(tree),)) === SVector{3,eltype(pos)}
+                    @test tree.pos isa Base.ReinterpretArray && size(tree.pos) == (6,)
+                end
+                # the relation columns hold the rows of the related nodes of the tree
+                tree = read_tree(rootsub, [:msub]; relations)
+                row(n) = isnothing(n) ? 0 : findfirst(==(n), treenodes)
+                for name in relations
+                    @test getproperty(tree, name) ==
+                          [row(getfield(MergerTreeInterface, name)(n)) for n in treenodes]
+                end
+                @test collect(tree) isa Vector{eltype(tree)} &&
+                      tree[2] == eltype(tree)(tree, tree.columntree[2])
+                MergerTreeInterface.test_interface(collect(tree); fof=length(relations) == 5)
+                # halos are read through their nodes, with the further keyword arguments passed to get_tree
+                fromsub = read_tree(Subhalo(get_snapshot(treesim, 3), 1), [:msub]; relations, verbose=true)
+                @test fromsub.columntree.columns == tree.columntree.columns
+                @test read_tree(Halo(get_snapshot(treesim, 3), 1), [:msub]; relations).columntree.columns ==
+                      tree.columntree.columns
+                fromtree =
+                    read_tree(get_tree(treesim), Subhalo(get_snapshot(treesim, 3), 1), [:msub]; relations)
+                @test fromtree.columntree.columns == tree.columntree.columns
+                # the further keyword arguments reach get_tree, which does not accept this one
+                @test_throws "no method matching get_tree" read_tree(
+                    Subhalo(get_snapshot(treesim, 3), 1),
+                    [:msub];
+                    relations,
+                    nonsense=1,
+                )
+
+                # the snapshot IDs and the values that identify the subhalos, which are read only on request
+                names = CRB.tree_subhalo_identifier_columns(get_tree(treesim))
+                @test CRB.tree_subhalo_identifier_columns(tree) == names
+                @test !any(name -> hasproperty(tree, name), (:snapshotid, names...))
+                @test keys(read_tree(rootsub, [:msub, :snapshotid]).columntree.columns)[end] == :snapshotid
+                @test keys(read_tree(rootsub, [last(names)]).columntree.columns)[end] == last(names)
+                idtree = read_tree(rootsub, [:msub]; ids=true, relations)
+                @test keys(idtree.columntree.columns)[(end - length(names)):end] == (:snapshotid, names...)
+                @test idtree.snapshotid == get_snapshotid.(treenodes)
+                @test [CRB.get_tree_subhalo_identifiers(n) for n in idtree] == CRB.get_tree_subhalo_identifiers.(treenodes)
+                for (i, n) in pairs(treenodes)
+                    subhalo = get_subhalo(n)
+                    @test get_snapshot(idtree[i]) == get_snapshot(n)
+                    @test get_subhalo(idtree[i]) == subhalo
+                    @test get_tree_node(idtree, subhalo) == idtree[i]
+                    identifiers = CRB.get_tree_subhalo_identifiers(get_tree(treesim), subhalo)
+                    @test CRB.get_tree_subhalo_identifiers(idtree, subhalo) == identifiers
+                    @test get_subhalo(idtree, get_snapshot(subhalo), identifiers) == subhalo
+                end
+                # the node of a halo other than the one the tree is read for is that of its main subhalo
+                halo = get_halo(get_subhalo(first_progenitor(root)))
+                @test get_tree_node(idtree, halo) == get_tree_node(idtree, get_main_subhalo(halo))
+                @test first_progenitor_at(idtree[1]; snapshotid=1) ==
+                      idtree[findfirst(==(first_progenitor_at(root; snapshotid=1)), treenodes)]
+                @test_throws "subhalo 2 of snapshot 3 is not in the merger tree" get_tree_node(
+                    idtree,
+                    Subhalo(get_snapshot(treesim, 3), 2),
+                )
+                @test_throws "the merger tree has no column snapshotid; read it with `ids=true` or by requesting " *
+                             ":snapshotid" get_snapshot(tree[1])
+                @test_throws "the merger tree has no column $(first(names))" get_subhalo(
+                    read_tree(rootsub, [:snapshotid])[1],
+                )
+                @test_throws "the merger tree has no column snapshotid" get_tree_node(
+                    tree,
+                    get_subhalo(first_progenitor(root)),
+                )
+            end
+
+            @testset "read_prop" begin
+                root = get_tree_node(Subhalo(get_snapshot(sim, 3), 1))
+                rootsub = Subhalo(get_snapshot(sim, 3), 1)
+                treenodes = collect(nodes_in_tree(root))
+                combinations = [(:sim, false), (:physical, false), (:physical, true), (:comoving, true)]
+                for (units, unitful) in combinations
+                    tree = read_tree(rootsub, [:msub, :pos]; units, unitful, ids=true)
+                    cnode = tree[3]
+                    @test has_prop(cnode, :msub) && has_prop(cnode, :pos)
+                    @test !has_prop(cnode, :descendant) &&
+                          !has_prop(cnode, :snapshotid) &&
+                          !has_prop(cnode, :rvir)
+                    # the value of the column, or the value converted to other units
+                    @test read_prop(cnode, :msub; units, unitful) === cnode.msub
+                    for (units2, unitful2) in combinations, prop in (:msub, :pos)
+                        @test read_prop(cnode, prop; units=units2, unitful=unitful2) ≈
+                              read_prop(treenodes[3], prop; units=units2, unitful=unitful2)
+                    end
+                    @test CRB.read_prop_simunits(cnode, :msub) ≈ CRB.read_prop_simunits(treenodes[3], :msub)
+                    @test read_prop([tree[i] for i in 1:3], :msub; units=:comoving) ≈ read_prop(treenodes[1:3], :msub; units=:comoving)
+                    @test_throws "the merger tree has no property rvir" read_prop(cnode, :rvir)
+                    @test_throws "the merger tree has no property rvir" CRB.read_prop_simunits(cnode, :rvir)
+                end
+                # converting to other units requires the snapshot IDs
+                tree = read_tree(rootsub, [:msub])
+                @test read_prop(tree[3], :msub) === tree[3].msub
+                @test_throws "the merger tree has no column snapshotid; read it with `ids=true` or by requesting " *
+                             ":snapshotid" read_prop(tree[3], :msub; units=:sim)
+                # the values are converted with the method for the merger tree from which they were read
+                wroot = get_tree_node(Subhalo(get_snapshot(mocksim(; wrapped=true), 3), 1))
+                wrootsub = Subhalo(get_snapshot(mocksim(; wrapped=true), 3), 1)
+                wtree = read_tree(wrootsub, [:SubhaloMass]; ids=true)
+                @test read_prop(wtree[3], :SubhaloMass; units=:sim) ≈
+                      read_prop(collect(nodes_in_tree(wroot))[3], :SubhaloMass; units=:sim)
+                @test CRB.convert_halonode_prop(2.0, :msub, wtree, 2; units=:physical, unitful=false) ==
+                      CRB.convert_halonode_prop(
+                    2.0,
+                    :msub,
+                    get_tree(mocksim(; wrapped=true)),
+                    2;
+                    units=:physical,
+                    unitful=false,
+                )
+            end
+
+            root = get_tree_node(Subhalo(get_snapshot(sim, 3), 1))
+
+            rootsub = Subhalo(get_snapshot(sim, 3), 1)
+            tree = read_tree(rootsub, [:msub]; ids=true)
+            @test propertynames(tree) ==
+                  (fieldnames(CRB.SimulationColumnTree)..., keys(tree.columntree.columns)...)
+            @test sprint(show, tree) == "SimulationColumnTree with 6 nodes"
+            @test repr(MIME("text/plain"), tree) ==
+                  "SimulationColumnTree with 6 nodes of Box\n first_progenitor descendant next_progenitor_sibling " *
+                  "msub snapshotid subhaloid"
+            # the display shows the simulation and the columns, but not the units
+            @test repr(MIME("text/plain"), read_tree(rootsub, [:msub]; units=:comoving, unitful=true)) ==
+                  "SimulationColumnTree with 6 nodes of Box\n first_progenitor descendant next_progenitor_sibling msub"
+            @test read_tree(rootsub, Symbol[]; relations=(:descendant,)).columntree.columns |> keys ==
+                  (:descendant,)
+            @test_throws "mvir is not a relation; the relations are first_progenitor, descendant, " *
+                         "next_progenitor_sibling, first_halo_in_fof, next_halo_in_fof" read_tree(
+                rootsub,
+                [:msub];
+                relations=(:mvir,),
+            )
+            @test_throws "the property descendant has the name of a relation; request it with `relations`" read_tree(
+                rootsub,
+                [:descendant],
+            )
+            # the node of the halo of the tree is found without the IDs, those of other halos with them
+            plain = read_tree(rootsub, [:msub])
+            @test get_tree_node(plain, rootsub) === plain[plain.halorow]
+            @test get_subhalo(get_tree_node(read_tree(rootsub, [:msub]; ids=true), rootsub)) == rootsub
+            @test_throws "the merger tree has no column snapshotid" get_tree_node(
+                plain,
+                Subhalo(get_snapshot(sim, 2), 1),
+            )
+            halotree = read_tree(Halo(s3, 1), [:msub])
+            @test get_tree_node(halotree, Halo(s3, 1)) === halotree[halotree.halorow]
+            @test halotree.halo == Halo(s3, 1)
+            # the nodes in the tree are all its rows
+            @test collect(nodes_in_tree(plain[3])) == collect(plain)
+            @test nodes_in_tree(plain[3]) isa AbstractVector{eltype(plain)}
+
+            # props is a collection of distinct property names
+            @test_throws "props has to be a collection of property names, e.g., [:msub], not a single Symbol" read_tree(
+                rootsub,
+                :msub,
+            )
+            @test_throws "the properties [:msub] are requested more than once" read_tree(
+                rootsub,
+                [:msub, :pos, :msub],
+            )
+
+            # nodes are shown by their row, and by their snapshot if the tree has the snapshot IDs
+            @test repr(MIME("text/plain"), tree[2]) ==
+                  "Merger tree node 2 of a SimulationColumnTree at z = 1.0 in Box"
+            @test repr(MIME("text/plain"), read_tree(rootsub, [:msub])[2]) ==
+                  "Merger tree node 2 of a SimulationColumnTree of Box"
+            # the properties of the wrapped ColumnNode that the fields of the node hide are left out
+            @test propertynames(tree[2]) == (:tree, :node, :index, keys(tree.columntree.columns)...)
+
+            # the values of several nodes in the units of the tree are those of its columns
+            ptree = read_tree(rootsub, [:msub, :pos]; ids=true)
+            somenodes = [ptree[i] for i in (3, 1, 2)]
+            @test read_prop(somenodes, :msub) == ptree.msub[[3, 1, 2]]
+            @test read_prop(somenodes, :msub) isa Vector{Float64}
+            @test read_prop(somenodes, :pos) == reduce(hcat, ptree.pos[[3, 1, 2]])
+            @test read_prop(somenodes, :pos) isa AbstractMatrix{Float64}
+            @test read_prop(OffsetArray(somenodes, -1), :msub) == OffsetArray(ptree.msub[[3, 1, 2]], -1)
+            @test read_prop(somenodes, :msub; units=:comoving, unitful=true) ≈
+                  [read_prop(n, :msub; units=:comoving, unitful=true) for n in somenodes]
+            @test_throws "the merger tree has no property rvir" read_prop(somenodes, :rvir)
+            # the nodes of several values have to be nodes of the same merger tree
+            other = read_tree(rootsub, [:msub, :pos]; ids=true)
+            @test_throws "the nodes have to be nodes of the same merger tree" read_prop(
+                [ptree[1], other[2]],
+                :msub,
+            )
+            @test_throws "the nodes have to be nodes of the same merger tree" read_prop(
+                [
+                    get_tree_node(Subhalo(s3, 1)),
+                    get_tree_node(Subhalo(get_snapshot(mocksim(; extraprop=true), 3), 1)),
+                ],
+                :msub,
+            )
+            # readers implement the conversion by merger tree and snapshot ID
+            @test_throws MethodError CRB.convert_halonode_prop(
+                1.0,
+                :msub,
+                BareTree(),
+                1;
+                units=:physical,
+                unitful=false,
+            )
+
+            # the fields of the tree and of its nodes cannot be columns
+            @test_throws "a column cannot be named node" CRB.SimulationColumnTree(
+                get_tree(sim),
+                (; node=[1.0]);
+                halo=Subhalo(s3, 1),
+                halorow=1,
+            )
+            @test_throws "a column cannot be named units" CRB.SimulationColumnTree(
+                get_tree(sim),
+                (; units=[1.0]);
+                halo=Subhalo(s3, 1),
+                halorow=1,
+            )
+            @test_throws "units has to be :sim, :physical, or :comoving, not :kpc" CRB.SimulationColumnTree(
+                get_tree(sim),
+                (; mvir=[1.0]);
+                units=:kpc,
+                halo=Subhalo(s3, 1),
+                halorow=1,
+            )
+            @test_throws "the row 2 of the halo is not a row of the tree with 1 rows" CRB.SimulationColumnTree(
+                get_tree(sim),
+                (; mvir=[1.0]);
+                halo=Subhalo(s3, 1),
+                halorow=2,
+            )
+            # the columns can be matrices with one column per node for vector properties, but not arrays of more
+            # dimensions
+            mtree = CRB.SimulationColumnTree(
+                get_tree(sim),
+                (; pos=[1.0 2.0; 3.0 4.0; 5.0 6.0]);
+                halo=Subhalo(s3, 1),
+                halorow=1,
+            )
+            @test mtree[2].pos == [2.0, 4.0, 6.0] && mtree.pos isa AbstractVector{<:SVector{3}}
+            @test_throws "the property pos has values with 2 dimensions; a column holds scalar or vector values" CRB.SimulationColumnTree(
+                get_tree(sim),
+                (; pos=zeros(2, 2, 3));
+                halo=Subhalo(s3, 1),
+                halorow=1,
+            )
+            @test_throws "the relations [:descendant] are requested more than once" read_tree(
+                rootsub,
+                [:msub];
+                relations=(:descendant, :descendant),
+            )
+        end
     end
 
     @testset "test_interface" begin
         CRB.test_interface(
             mocksim();
-            snapid=2,
+            snapshotid=2,
             typeprops=[:dm => [:mass], :gas => [:mass]],
             haloid=1,
             subhaloid=1,
         )
+        # subhalo 2 at snapshot 2 is not the first progenitor of its descendant
+        CRB.test_interface(
+            mocksim(; wrapped=true);
+            snapshotid=2,
+            typeprops=[:dm => [:mass]],
+            haloid=1,
+            subhaloid=2,
+            nodeprops=[:SubhaloMass],
+            fof=true,
+        )
         CRB.test_interface(
             mocksim();
-            snapid=3,
+            snapshotid=3,
             typeprops=[:gas => [:mass]],
             haloid=2,
             subhaloid=1,
@@ -1988,11 +2408,15 @@ end
             subhaloprops=[:msub],
             nodeprops=[:SubhaloMass, :pos],
         )
-        CRB.test_interface(mocksim(; cosmological=false, periodic=false); snapid=1, typeprops=[:dm => [:id]])
+        CRB.test_interface(
+            mocksim(; cosmological=false, periodic=false);
+            snapshotid=1,
+            typeprops=[:dm => [:id]],
+        )
         # the positions and IDs can be requested under other identifiers
         CRB.test_interface(
             mocksim();
-            snapid=3,
+            snapshotid=3,
             typeprops=[:dm => [:Coordinates, :ParticleIDs, :mass]],
             haloid=1,
         )
@@ -2003,12 +2427,12 @@ end
         @test flagged(read_particles(sp, [:dm => [:mass]], [2], [2.0, 100.0, 100.0], 5.0))
         @test flagged(read_particles!(Halo(sp, 1), [:dm => [:mass]], :rvir))
         @test flagged(read_particles!(Halo(sp, 1), [:dm => [:mass]], CosmoSphere(3.0)))
-        CRB.test_interface(mocksim(; extraprop=true); snapid=3, typeprops=[:dm => [:mass]], haloid=1)
+        CRB.test_interface(mocksim(; extraprop=true); snapshotid=3, typeprops=[:dm => [:mass]], haloid=1)
         # readers may return the IDs and positions used for the selection
-        CRB.test_interface(mocksim(; keepselection=true); snapid=3, typeprops=[:dm => [:mass]], haloid=1)
+        CRB.test_interface(mocksim(; keepselection=true); snapshotid=3, typeprops=[:dm => [:mass]], haloid=1)
         CRB.test_interface(
             mocksim(; posprop=:x, idprop=:pid, halo_posprop=:center, halo_idprop=:hid);
-            snapid=3,
+            snapshotid=3,
             typeprops=[:dm => [:mass]],
             haloid=1,
             subhaloid=1,
@@ -2017,7 +2441,7 @@ end
 
         # failures are reported by the test set
         ts = @testset CollectingTestSet "bare" begin
-            CRB.test_interface(baresim(); snapid=1, typeprops=[:dm => [:mass]])
+            CRB.test_interface(baresim(); snapshotid=1, typeprops=[:dm => [:mass]])
         end
         @test any(r -> r isa Test.Error, results(ts))
 
@@ -2048,10 +2472,22 @@ end
                 "Subhalo/read_subhalos/property :msub",
                 "Subhalo/read_subhalos/property :pos",
             ],
-            :node_props =>
-                ["Merger tree/Properties/property :SubhaloMass", "Merger tree/Properties/property :pos"],
-            :no_first_progenitor => ["Merger tree/Relations/MergerTreeInterface/Descendants"],
-            :tree_cycle => ["Merger tree/Relations/MergerTreeInterface/Progenitors"],
+            # the properties cannot be converted, also not by merger tree and snapshot ID or in the column tree
+            :node_props => [
+                "Merger tree/Properties/property :SubhaloMass",
+                "Merger tree/Properties/property :pos",
+                [
+                    "Merger tree/Conversion by merger tree and snapshot ID/property $(repr(prop)) with " *
+                    "units=$(repr(units)), unitful=$unitful" for prop in (:SubhaloMass, :pos) for
+                    (units, unitful) in ((:sim, false), (:physical, false), (:comoving, true))
+                ]...,
+                "Merger tree/Column tree",
+            ],
+            # the column tree is not read from inconsistent merger trees or from those that do not end
+            :no_first_progenitor =>
+                ["Merger tree/Relations/MergerTreeInterface/Descendants", "Merger tree/Column tree"],
+            :tree_cycle =>
+                ["Merger tree/Relations/MergerTreeInterface/Progenitors", "Merger tree/Column tree"],
             :velocity_property => ["Particles/Particles by ID in other units", "Particles/Velocity property"],
             :halo_order => ["Halo/read_halos", "Subhalo/read_subhalos"],
             :property_tables => ["Particle types and properties"],
@@ -2064,7 +2500,7 @@ end
             ts = @testset CollectingTestSet "$defect" begin
                 CRB.test_interface(
                     mocksim(; defect);
-                    snapid=2,
+                    snapshotid=2,
                     typeprops=[:dm => [:mass]],
                     haloid=1,
                     subhaloid=1,
@@ -2079,16 +2515,17 @@ end
         ts = @testset CollectingTestSet "siblings" begin
             CRB.test_interface(
                 mocksim(; defect=:tree_siblings);
-                snapid=2,
+                snapshotid=2,
                 typeprops=[:dm => [:mass]],
                 subhaloid=2,
             )
         end
-        @test failing_testsets(only(ts.results)) == ["Merger tree/Relations/MergerTreeInterface/Descendants"]
+        @test failing_testsets(only(ts.results)) ==
+              ["Merger tree/Relations/MergerTreeInterface/Descendants", "Merger tree/Column tree"]
 
         # the merger tree is tested for FoF groups with fof=true, which the mock nodes do not implement
         ts = @testset CollectingTestSet "fof" begin
-            CRB.test_interface(mocksim(); snapid=2, typeprops=[:dm => [:mass]], subhaloid=1, fof=true)
+            CRB.test_interface(mocksim(); snapshotid=2, typeprops=[:dm => [:mass]], subhaloid=1, fof=true)
         end
         @test "Merger tree/Relations/MergerTreeInterface/FoF groups" in failing_testsets(only(ts.results))
 
@@ -2098,7 +2535,7 @@ end
             r isa CollectingTestSet && contains(r.description, "not tested")
         ]
         ts = @testset CollectingTestSet "skipped" begin
-            CRB.test_interface(mocksim(); snapid=2, typeprops=[:dm => [:mass]])
+            CRB.test_interface(mocksim(); snapshotid=2, typeprops=[:dm => [:mass]])
         end
         @test skipped(ts) == [
             "Halo (not tested: no haloid given)",
@@ -2110,7 +2547,7 @@ end
         ts = @testset CollectingTestSet "no tree" begin
             CRB.test_interface(
                 mocksim(; defect=:notree);
-                snapid=2,
+                snapshotid=2,
                 typeprops=[:dm => [:mass]],
                 haloid=1,
                 subhaloid=1,

@@ -200,9 +200,9 @@ get_tree(sim::AbstractCosmoSimulation; kwargs...) =
 function get_snapshot end
 
 """
-    get_snapshot(sim::AbstractCosmoSimulation, snapid) -> AbstractSnapshot
+    get_snapshot(sim::AbstractCosmoSimulation, snapshotid) -> AbstractSnapshot
 
-Returns the simulation's snapshot of the given `snapid`.
+Returns the simulation's snapshot of the given `snapshotid`.
 
 # Examples
 ```jldoctest
@@ -215,7 +215,7 @@ julia> redshift(snapshot)
 1.0
 ```
 """
-get_snapshot(::AbstractCosmoSimulation, snapid)
+get_snapshot(::AbstractCosmoSimulation, snapshotid)
 
 function get_nearest_snapshot end
 
@@ -641,7 +641,7 @@ get_simulation(s::AbstractSnapshot) = s.sim
 """
     get_snapshotid(snapshot::AbstractSnapshot)
 
-Returns the id of the snapshot.
+Returns the id of the snapshot. The IDs of the snapshots of a simulation increase with time.
 
 # Examples
 ```jldoctest

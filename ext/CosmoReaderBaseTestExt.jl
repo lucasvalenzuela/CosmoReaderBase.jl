@@ -24,7 +24,7 @@ using Unitful: Quantity, Unitful, dimension, unit, ustrip
 
 function CosmoReaderBase.test_interface(
     sim::AbstractCosmoSimulation;
-    snapid,
+    snapshotid,
     typeprops::AbstractVector{<:Union{Tuple,Pair}},
     haloid=nothing,
     subhaloid=nothing,
@@ -34,7 +34,7 @@ function CosmoReaderBase.test_interface(
     fof::Bool=false,
 )
     @testset "CosmoReaderBase interface" begin
-        snapshot = get_snapshot(sim, snapid)
+        snapshot = get_snapshot(sim, snapshotid)
         _test_simulation(sim, snapshot)
         _test_snapshot(sim, snapshot)
         typeprops_idpos = _add_prop(_add_prop(typeprops, id_property(snapshot)), position_property(snapshot))
@@ -499,7 +499,7 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops, f
         @test get_tree(node) == tree
 
         @testset "Relations" begin
-            MergerTreeInterface.test_interface(_related_nodes(node, _MAXSTEPS); fof, maxsteps=_MAXSTEPS)
+            MergerTreeInterface.test_interface(_related_nodes(node); fof, maxsteps=_MAXSTEPS)
         end
 
         @testset "Properties" begin
@@ -512,20 +512,130 @@ function _test_tree(sim::AbstractCosmoSimulation, subhalo::Subhalo, nodeprops, f
                 end
             end
         end
+
+        @testset "Identification of the subhalo" begin
+            @test get_snapshotid(node) == get_snapshotid(get_snapshot(node))
+            # snapshot IDs increase with time
+            prog, desc = first_progenitor(node), descendant(node)
+            isnothing(prog) || @test get_snapshotid(prog) < get_snapshotid(node)
+            isnothing(desc) || @test get_snapshotid(desc) > get_snapshotid(node)
+            identifiers = CosmoReaderBase.get_tree_subhalo_identifiers(node)
+            @test keys(identifiers) == CosmoReaderBase.tree_subhalo_identifier_columns(tree)
+            @test CosmoReaderBase.get_tree_subhalo_identifiers(tree, subhalo) == identifiers
+            @test get_subhalo(tree, get_snapshot(node), identifiers) == subhalo
+        end
+
+        @testset "Conversion by merger tree and snapshot ID" begin
+            for prop in nodeprops, (units, unitful) in _UNITS
+                @testset "property $(repr(prop)) with units=$(repr(units)), unitful=$unitful" begin
+                    val = CosmoReaderBase.convert_halonode_prop(
+                        CosmoReaderBase.read_prop_simunits(node, prop),
+                        prop,
+                        tree,
+                        get_snapshotid(node);
+                        units,
+                        unitful,
+                    )
+                    @test _approx(val, read_prop(node, prop; units, unitful))
+                end
+            end
+        end
+
+        @testset "Column tree" begin
+            # the nodes in the tree are only read if the nodes connected to the node are finitely many
+            finite = _finite_tree(node, _MAXSTEPS)
+            @test finite
+            if finite
+                relations = fof ? _RELATIONS_FOF : _RELATIONS
+                columns = read_tree(tree, subhalo, nodeprops; ids=true, relations=map(nameof, relations))
+                @test columns isa CosmoReaderBase.SimulationColumnTree
+                treenodes = collect(typeof(node), nodes_in_tree(node))
+                @test length(columns) == length(treenodes)
+                cnode = get_tree_node(columns, subhalo)
+                @test get_subhalo(cnode) == subhalo
+                @test get_snapshot(cnode) == get_snapshot(subhalo)
+                @testset "Relations" begin
+                    # the nodes and their related nodes, by their snapshot IDs and the values that identify their
+                    # subhalos, are those of the merger tree
+                    related(nodes) = Dict(_node_key(n) => _related_keys(n, relations) for n in nodes)
+                    @test related(columns) == related(treenodes)
+                    MergerTreeInterface.test_interface(_related_nodes(cnode); fof, maxsteps=_MAXSTEPS)
+                end
+                for prop in nodeprops, (units, unitful) in _UNITS
+                    @testset "property $(repr(prop)) with units=$(repr(units)), unitful=$unitful" begin
+                        @test _approx(
+                            read_prop(cnode, prop; units, unitful),
+                            read_prop(node, prop; units, unitful),
+                        )
+                        # the values of several nodes are those of the nodes, of at most 100 nodes to keep the tests
+                        # fast
+                        somenodes = treenodes[1:min(end, 100)]
+                        vals = read_prop(somenodes, prop; units, unitful)
+                        @test _approx(
+                            _values_by_node(vals),
+                            [read_prop(n, prop; units, unitful) for n in somenodes],
+                        )
+                    end
+                end
+            end
+        end
     end
 end
+
+# Whether the values are approximately equal, element by element for arrays, also arrays of arrays of quantities.
+_approx(a::AbstractArray, b::AbstractArray) = size(a) == size(b) && all(map(_approx, a, b))
+_approx(a, b) = isapprox(a, b)
+
+# Whether the nodes connected to `node` through descendants and progenitors are finitely many: the chains of
+# descendants and of progenitor siblings end within `maxsteps` steps, and no node is reached twice.
+function _finite_tree(node, maxsteps)
+    descs = collect(Iterators.take(descendants_and_self(node), maxsteps + 1))
+    length(descs) > maxsteps && return false
+    visited = Set{typeof(node)}()
+    stack = [last(descs)]
+    while !isempty(stack)
+        n = pop!(stack)
+        n in visited && return false
+        push!(visited, n)
+        progs = collect(Iterators.take(direct_progenitors(n), maxsteps + 1))
+        length(progs) > maxsteps && return false
+        append!(stack, progs)
+    end
+    return true
+end
+
+# The values of several nodes as one value per node, from the vector or the matrix with one column per node.
+_values_by_node(vals::AbstractVector) = vals
+_values_by_node(vals::AbstractMatrix) = collect(eachcol(vals))
+
+# The relations of the merger tree that read_tree reads, without and with the friends-of-friends groups.
+const _RELATIONS = (first_progenitor, descendant, next_progenitor_sibling)
+const _RELATIONS_FOF = (_RELATIONS..., first_halo_in_fof, next_halo_in_fof)
+
+# The snapshot ID and the values that identify the subhalo of a node, which identify the node across merger trees.
+_node_key(::Nothing) = nothing
+_node_key(node) = (get_snapshotid(node), CosmoReaderBase.get_tree_subhalo_identifiers(node))
+
+# The keys of the nodes related to a node of a simulation's merger tree by the functions `relations`.
+_related_keys(node::AbstractSimulationMergerTreeNode, relations) = map(f -> _node_key(f(node)), relations)
+
+# The units in which the properties of merger tree nodes are compared.
+const _UNITS = ((:sim, false), (:physical, false), (:comoving, true))
 
 # The maximum number of steps along a chain of related nodes, beyond which the chain counts as not ending.
 const _MAXSTEPS = 10^6
 
-# The nodes of the main branch of `node` and their direct progenitors. The chains of nodes are cut after `maxsteps`
-# steps, so that MergerTreeInterface.test_interface reports chains that do not end.
-function _related_nodes(node::AbstractSimulationMergerTreeNode, maxsteps)
-    progenitors = collect(Iterators.take(first_progenitors(node), maxsteps))
-    branch = [reverse!(progenitors); node; collect(Iterators.take(descendants(node), maxsteps))]
+# The nodes of the main branch of `node` within `_NEARBY` steps of it and up to `_NEARBY` direct progenitors of each,
+# whose number is independent of the size of the merger tree. MergerTreeInterface.test_interface follows the chains
+# of these nodes up to `_MAXSTEPS` steps and reports chains that do not end.
+function _related_nodes(node::AbstractSimulationMergerTreeNode)
+    progenitors = collect(Iterators.take(first_progenitors(node), _NEARBY))
+    branch = [reverse!(progenitors); node; collect(Iterators.take(descendants(node), _NEARBY))]
     return unique!(
-        [branch; [prog for n in branch for prog in Iterators.take(direct_progenitors(n), maxsteps)]],
+        [branch; [prog for n in branch for prog in Iterators.take(direct_progenitors(n), _NEARBY)]],
     )
 end
+
+const _NEARBY = 5
 
 end
