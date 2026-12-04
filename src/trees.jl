@@ -1741,16 +1741,6 @@ function read_prop_simunits(h::SimulationColumnNode, prop)
     return _column_simunits(val, tree, prop, get_snapshotid(h))
 end
 
-function read_prop_simunits(halonodes::AbstractVector{<:SimulationColumnNode}, prop)
-    _check_nodes(halonodes)
-    tree = first(halonodes).tree
-    vals = _column_values(_property_column(tree, prop), halonodes)
-    tree.units === :sim && return vals
-    return _convert_by_snapshot(vals, map(get_snapshotid, halonodes)) do groupvals, snapshotid
-        return _column_simunits(groupvals, tree, prop, snapshotid)
-    end
-end
-
 # The values of the column at the snapshot in simulation units.
 _column_simunits(vals, tree::SimulationColumnTree, prop, snapshotid) =
     tree.units === :sim ? vals : _to_simunits(vals, _simunits_factor(tree, prop, snapshotid))

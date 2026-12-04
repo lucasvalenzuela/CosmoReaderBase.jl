@@ -2174,6 +2174,9 @@ end
                     @test CRB.get_tree_subhalo_identifiers(idtree, subhalo) == identifiers
                     @test get_subhalo(idtree, get_snapshot(subhalo), identifiers) == subhalo
                 end
+                # the node of a halo other than the one the tree is read for is that of its main subhalo
+                halo = get_halo(get_subhalo(first_progenitor(root)))
+                @test get_tree_node(idtree, halo) == get_tree_node(idtree, get_main_subhalo(halo))
                 @test first_progenitor_at(idtree[1]; snapshotid=1) ==
                       idtree[findfirst(==(first_progenitor_at(root; snapshotid=1)), treenodes)]
                 @test_throws "subhalo 2 of snapshot 3 is not in the merger tree" get_tree_node(
