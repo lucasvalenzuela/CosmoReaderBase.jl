@@ -2217,6 +2217,15 @@ end
                     @test_throws "the merger tree has no property rvir" read_prop(cnode, :rvir)
                     @test_throws "the merger tree has no property rvir" CRB.read_prop_simunits(cnode, :rvir)
                 end
+                # columns of Float32 values keep their number type in other units
+                tree = read_tree(rootsub, [:msub, :pos]; ids=true)
+                snapid = get_snapshotid(tree[3])
+                @test CRB._column_simunits(Float32[1, 2], tree, :msub, snapid) isa Vector{Float32}
+                @test CRB._column_simunits(SVector{3,Float32}(1, 2, 3), tree, :pos, snapid) isa
+                      SVector{3,Float32}
+                utree = read_tree(rootsub, [:msub]; unitful=true, ids=true)
+                @test CRB._column_simunits(Float32[1, 2] * unit(utree[3].msub), utree, :msub, snapid) isa
+                      Vector{Float32}
                 # converting to other units requires the snapshot IDs
                 tree = read_tree(rootsub, [:msub])
                 @test read_prop(tree[3], :msub) === tree[3].msub

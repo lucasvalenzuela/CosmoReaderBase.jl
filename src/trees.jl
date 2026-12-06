@@ -1743,11 +1743,13 @@ end
 
 # The values of the column at the snapshot in simulation units.
 _column_simunits(vals, tree::SimulationColumnTree, prop, snapshotid) =
-    tree.units === :sim ? vals : _to_simunits(vals, _simunits_factor(tree, prop, snapshotid))
+    tree.units === :sim ? vals :
+    _to_simunits(vals, _simunits_factor(tree, prop, snapshotid, _numtype(eltype(vals))))
 
-# The factor of the conversion from simulation units to the units of the columns at the snapshot.
-function _simunits_factor(tree::SimulationColumnTree, prop, snapshotid)
-    factor = convert_halonode_prop(1, prop, tree, snapshotid; units=tree.units, unitful=tree.unitful)
+# The factor of the conversion from simulation units to the units of the columns at the snapshot, of the number type
+# `T` of the columns, so that the values in simulation units keep the number type of the columns.
+function _simunits_factor(tree::SimulationColumnTree, prop, snapshotid, T::Type)
+    factor = convert_halonode_prop(one(T), prop, tree, snapshotid; units=tree.units, unitful=tree.unitful)
     factor isa Number || throw(
         ArgumentError(
             "the conversion of a value of 1 of the property $prop returned $(repr(factor)) instead of a number, " *
