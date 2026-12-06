@@ -138,6 +138,7 @@ _representable(::Real, ::Type) = true
 
 _numtype(::Type{T}) where {T<:Real} = T
 _numtype(::Type{<:Quantity{T}}) where {T} = T
+_numtype(::Type{T}) where {T<:AbstractArray} = _numtype(eltype(T))
 
 # Number type of values of type `T` converted by `factor` in the non-in-place conversions: integers become
 # floating-point numbers, and floating-point numbers keep their type unless the factor lies outside its range.

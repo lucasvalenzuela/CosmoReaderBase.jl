@@ -32,6 +32,7 @@ function CosmoReaderBase.test_interface(
     subhaloprops::AbstractVector{Symbol}=Symbol[],
     nodeprops::AbstractVector{Symbol}=Symbol[],
     fof::Bool=false,
+    cuboid_kwargs::NamedTuple=(;),
 )
     @testset "CosmoReaderBase interface" begin
         snapshot = get_snapshot(sim, snapshotid)
@@ -43,7 +44,7 @@ function CosmoReaderBase.test_interface(
         else
             _skip("Particle types and properties", "the simulation is not a CosmoSimulation")
         end
-        _test_particles(snapshot, typeprops_idpos)
+        _test_particles(snapshot, typeprops_idpos, cuboid_kwargs)
         if isnothing(haloid)
             _skip("Halo", "no haloid given")
         else
@@ -141,7 +142,7 @@ function _test_property_tables(snapshot::AbstractSnapshot, typeprops::AbstractVe
     end
 end
 
-function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
+function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector, cuboid_kwargs)
     @testset "Particles" begin
         @test hasmethod(read_particles, Tuple{typeof(snapshot)})
         @test hasmethod(read_particles, Tuple{typeof(snapshot),Symbol})
@@ -228,14 +229,14 @@ function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
         Δ = minimum(boxlengths(snapshot)) / 100
 
         @testset "Particles in a cuboid" begin
-            pccuboid = read_particles_in_cuboid(snapshot, typeprops, pos .- Δ, pos .+ Δ)
+            pccuboid = read_particles_in_cuboid(snapshot, typeprops, pos .- Δ, pos .+ Δ; cuboid_kwargs...)
             @test id in pccuboid[type][idprop]
             @test get_units(pccuboid) == (; units=:physical, unitful=false)
             _test_requested_props(pccuboid, typeprops)
             # the positions that select the particles need not be requested
             typeprops_nopos = _without_identifiers(snapshot, typeprops, posprop)
             _test_requested_props(
-                read_particles_in_cuboid(snapshot, typeprops_nopos, pos .- Δ, pos .+ Δ),
+                read_particles_in_cuboid(snapshot, typeprops_nopos, pos .- Δ, pos .+ Δ; cuboid_kwargs...),
                 typeprops_nopos,
             )
         end
@@ -252,6 +253,7 @@ function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
                 poscomoving .- Δcomoving,
                 poscomoving .+ Δcomoving;
                 units=:comoving,
+                cuboid_kwargs...,
             )
             @test get_units(pccuboid) == (; units=:comoving, unitful=false)
             _test_position_of(pccuboid[type], idprop, id, posprop, poscomoving, Δcomoving / 1000)
@@ -265,6 +267,7 @@ function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
                 (pos .- Δ) .* lengthunit,
                 (pos .+ Δ) .* lengthunit;
                 unitful=true,
+                cuboid_kwargs...,
             )
             @test get_units(pccuboid) == (; units=:physical, unitful=true)
             _test_position_of(pccuboid[type], idprop, id, posprop, pos .* lengthunit, Δ / 1000 * lengthunit)
@@ -274,7 +277,8 @@ function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
         if isperiodic(get_simulation(snapshot))
             @testset "Cuboid across the box border" begin
                 image = pos .+ boxlengths(snapshot) .* [1; zeros(length(pos) - 1)]
-                pccuboid = read_particles_in_cuboid(snapshot, typeprops, image .- Δ, image .+ Δ)
+                pccuboid =
+                    read_particles_in_cuboid(snapshot, typeprops, image .- Δ, image .+ Δ; cuboid_kwargs...)
                 _test_position_of(pccuboid[type], idprop, id, posprop, image, Δ / 1000)
                 _test_requested_props(pccuboid, typeprops)
             end
@@ -289,6 +293,7 @@ function _test_particles(snapshot::AbstractSnapshot, typeprops::AbstractVector)
                     pos .- Δ,
                     pos .+ Δ;
                     shift_to_center=true,
+                    cuboid_kwargs...,
                 )
                 _test_position_of(pccuboid[type], idprop, id, ident, zero(pos), Δ / 1000)
             end
