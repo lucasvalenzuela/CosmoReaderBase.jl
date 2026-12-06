@@ -1,5 +1,5 @@
 """
-    CosmoReaderBase.test_interface(sim::AbstractCosmoSimulation; snapshotid, typeprops, haloid=nothing, subhaloid=nothing, haloprops=Symbol[], subhaloprops=Symbol[], nodeprops=Symbol[], fof=false)
+    CosmoReaderBase.test_interface(sim::AbstractCosmoSimulation; snapshotid, typeprops, haloid=nothing, subhaloid=nothing, haloprops=Symbol[], subhaloprops=Symbol[], nodeprops=Symbol[], fof=false, cuboid_kwargs=(;))
 
 Tests that the simulation implements the interface of CosmoReaderBase, for use in the test suites of readers.
 
@@ -29,7 +29,8 @@ the size of the merger tree, so the tests are fast also for large trees. The pro
 through [`next_progenitor_sibling`](@extref MergerTreeInterface.next_progenitor_sibling), so a subhalo that is
 not the first progenitor of its descendant also tests that its descendant has it among its progenitors. Reading
 particles in a cuboid is tested with each identifier of the position property (see
-[`property_identifiers`](@ref CosmoReaderBase.property_identifiers)).
+[`property_identifiers`](@ref CosmoReaderBase.property_identifiers)), with the keyword arguments
+`cuboid_kwargs` of the reader passed to each [`read_particles_in_cuboid`](@ref).
 
 For a [`CosmoSimulation`](@ref), [`particle_types`](@ref) and [`particle_properties`](@ref) have to include the
 particle types and properties of `typeprops`; for other simulations, this part is recorded as skipped.

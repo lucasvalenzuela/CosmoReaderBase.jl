@@ -2453,6 +2453,16 @@ end
             CRB.test_interface(baresim(); snapshotid=1, typeprops=[:dm => [:mass]])
         end
         @test any(r -> r isa Test.Error, results(ts))
+        # the keyword arguments `cuboid_kwargs` are passed to read_particles_in_cuboid, which rejects unknown ones
+        ts = @testset CollectingTestSet "cuboid_kwargs" begin
+            CRB.test_interface(
+                mocksim();
+                snapshotid=3,
+                typeprops=[:dm => [:mass]],
+                cuboid_kwargs=(; unknown_keyword=true),
+            )
+        end
+        @test any(r -> r isa Test.Error && contains(r.value, "unknown_keyword"), results(ts))
 
         # each defect of a reader fails the tests of the affected part
         for (defect, failing) in (
