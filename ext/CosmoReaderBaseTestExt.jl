@@ -88,6 +88,12 @@ function _test_simulation(sim::AbstractCosmoSimulation, snapshot::AbstractSnapsh
                 end
             end
         end
+        if !is_cosmological(sim)
+            @testset "Physical box units of a non-cosmological simulation" begin
+                @test boxcorners(sim; units=:physical) == boxcorners(sim; units=:comoving)
+                @test boxlengths(sim; units=:physical) == boxlengths(sim; units=:comoving)
+            end
+        end
         @test boxlengths(snapshot; unitful=true) isa AbstractVector{<:Quantity}
     end
 end

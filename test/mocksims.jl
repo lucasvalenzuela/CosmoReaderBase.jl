@@ -31,6 +31,7 @@ The keyword argument `defect` of `mocksim` breaks one part of the implementation
 - `:node_props`: `convert_halonode_prop` throws an error.
 - `:velocity_property`: `velocity_property` returns a property that the particle data does not hold.
 - `:extratype`: `read_particles` with IDs and `read_particles_in_cuboid` also return the particle type `:extra`.
+- `:box_physical`: `boxcorners` of a non-cosmological simulation throws an error for `units=:physical`.
 - `:property_tables`: `particle_types` and `particle_properties` lack the dark matter and its mass.
 
 With `wrapped=true`, the nodes of the merger tree are `SimulationMergerTreeNode`s that wrap the nodes of a separate
@@ -260,7 +261,11 @@ CRB.snapshots(sim::MockSimulation; rev::Bool=false) =
     (MockSnapshot(sim, id) for id in (rev ? reverse(eachindex(REDSHIFTS)) : eachindex(REDSHIFTS)))
 
 function CRB.boxcorners(sim::MockSimulation; units::Symbol=:comoving, unitful::Bool=false)
-    units in (:sim, :comoving) || throw(ArgumentError("units must be :sim or :comoving"))
+    physical_ok = !is_cosmological(sim) && sim.config.defect !== :box_physical
+    units in (:sim, :comoving) ||
+        (units === :physical && physical_ok) ||
+        throw(ArgumentError("units must be :sim or :comoving"))
+    units === :physical && (units = :comoving)
     p = SnapParams(H0, 0.0)
     conv(a) = CRB.convert_sim_to(a, :pos, SIMUNITS, p; units, unitful, propexp=PROPEXP)
     T = sim.config.float32box ? Float32 : Float64
