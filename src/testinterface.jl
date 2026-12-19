@@ -38,7 +38,8 @@ particle types and properties of `typeprops`; for other simulations, this part i
 Besides the types and the presence of the returned values, including that particles are returned for exactly the
 requested particle types, the tests check values that depend on a correct implementation: particle positions,
 velocities, and halo and subhalo positions in the requested units (physical, comoving, unitful), with unitless IDs,
-cuboids in the requested units, with unitful corners, and wrapped across the border of periodic boxes, the halo center
+cuboids in the requested units, the box of a non-cosmological simulation in physical units equal to that in comoving
+units, with unitful corners, and wrapped across the border of periodic boxes, the halo center
 within the extent of the halo particles, new arrays from [`read_particle_ids`](@ref) and [`read_prop`](@ref), the
 values of the halos and subhalos in [`read_halos`](@ref) and [`read_subhalos`](@ref) equal to their properties and in
 the order of the requested IDs, and particles read by their IDs equal to those in the snapshot. The properties of

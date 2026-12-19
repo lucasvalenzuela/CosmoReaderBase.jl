@@ -40,7 +40,7 @@ Some information is available through some methods on simulations and snapshots 
 details):
 
 ```julia
-lowerleft, upperright = boxcorners(sim; units=:comoving, unitful=false) # note that :physical units are not possible for a simulation object
+lowerleft, upperright = boxcorners(sim; units=:comoving, unitful=false) # :physical units are only possible for a simulation object if it is not cosmological
 lowerleft, upperright = boxcorners(snapshot; units=:physical, unitful=false) # :physical is the default for a given snapshot
 
 lengths = boxlengths(sim; units=:comoving, unitful=false)

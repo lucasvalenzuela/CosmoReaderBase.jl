@@ -454,8 +454,10 @@ function boxcorners end
 Returns a tuple of the lower left and upper right corners.
 
 # Keyword arguments
-- `units::Symbol=:comoving`: has to be `:sim` or `:comoving` for simulation or comoving
-  units, respectively
+- `units::Symbol=:comoving`: `:sim` or `:comoving` for simulation or comoving units, respectively. A
+  non-cosmological simulation (see [`is_cosmological`](@ref)) also accepts `:physical`, which gives the same values
+  as `:comoving` since its redshift is 0. Physical units are not available from a cosmological simulation, only from
+  its snapshots.
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`
 
@@ -482,8 +484,10 @@ boxcorners(::AbstractCosmoSimulation)
 Returns a vector of the side lengths along the three axes.
 
 # Keyword arguments
-- `units::Symbol=:comoving`: has to be `:sim` or `:comoving` for simulation or comoving
-  units, respectively
+- `units::Symbol=:comoving`: `:sim` or `:comoving` for simulation or comoving units, respectively. A
+  non-cosmological simulation (see [`is_cosmological`](@ref)) also accepts `:physical`, which gives the same values
+  as `:comoving` since its redshift is 0. Physical units are not available from a cosmological simulation, only from
+  its snapshots.
 - `unitful::Bool=false`: whether unitful units should be added to the properties or not. This is ignored if
   `units=:sim`
 

@@ -62,7 +62,7 @@ simulation output to read. The default methods of `get_nearest_snapshot` pass th
 | [`is_cosmological(sim)`](@ref is_cosmological)            |                                           |                                     |
 | [`isperiodic(sim)`](@ref isperiodic)                      |                                           |                                     |
 | [`cosmology(sim)`](@ref cosmology(::AbstractCosmoSimulation)) |                                       | for cosmological simulations        |
-| [`boxcorners(sim)`](@ref boxcorners(::AbstractCosmoSimulation)) | `units=:comoving`, `unitful=false`  |                                     |
+| [`boxcorners(sim)`](@ref boxcorners(::AbstractCosmoSimulation)) | `units=:comoving`, `unitful=false`  | `units=:physical` only if not cosmological |
 | [`get_snapshot(sim, snapshotid)`](@ref get_snapshot(::AbstractCosmoSimulation, snapshotid)) | reader-specific |                         |
 | [`get_nearest_snapshot(sim, z)`](@ref get_nearest_snapshot(::AbstractCosmoSimulation, ::Real)) | reader-specific | optional for performance |
 | [`get_nearest_snapshot(sim; time)`](@ref get_nearest_snapshot(::AbstractCosmoSimulation)) | `units`, reader-specific | optional for performance |
@@ -223,6 +223,13 @@ For a merger tree with friends-of-friends groups, `fof=true` also tests
 ```@docs
 CosmoReaderBase.test_interface
 ```
+
+## Updating a reader from version 0.5
+
+A reader for a non-cosmological simulation has to accept `units=:physical` in
+[`boxcorners(sim)`](@ref boxcorners(::AbstractCosmoSimulation)), where it gives the same values as
+`units=:comoving`. [`test_interface`](@ref CosmoReaderBase.test_interface) tests this. Readers of cosmological
+simulations need no change.
 
 ## Updating a reader from version 0.4
 

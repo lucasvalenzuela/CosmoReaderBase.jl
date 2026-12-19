@@ -563,6 +563,12 @@ end
         @test boxlengths(s) == fill(L, 3)
         @test boxlengths(s; unitful=true) == fill(L, 3) * u"kpc"
         @test boxlengths(s; units=:sim) == fill(BOX, 3)
+
+        # a non-cosmological simulation accepts physical units, a cosmological one does not
+        sim = mocksim(; cosmological=false)
+        @test boxcorners(sim; units=:physical) == boxcorners(sim; units=:comoving)
+        @test boxlengths(sim; units=:physical, unitful=true) == fill(L, 3) * u"kpc"
+        @test_throws "units must be :sim or :comoving" boxcorners(mocksim(); units=:physical)
     end
 
     @testset "Type parameters" begin
@@ -2529,6 +2535,17 @@ end
             end
             @test failing_testsets(only(ts.results)) == failing
         end
+
+        # a non-cosmological simulation has to accept physical units for its box
+        ts = @testset CollectingTestSet "box_physical" begin
+            CRB.test_interface(
+                mocksim(; cosmological=false, defect=:box_physical);
+                snapshotid=2,
+                typeprops=[:dm => [:mass]],
+            )
+        end
+        @test failing_testsets(only(ts.results)) ==
+              ["Simulation/Physical box units of a non-cosmological simulation"]
 
         # the progenitor siblings are tested with a subhalo that is not the first progenitor of its descendant
         ts = @testset CollectingTestSet "siblings" begin
