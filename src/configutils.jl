@@ -171,10 +171,8 @@ _unit_factor(a::AbstractArray{Q}, factor::Real, u::Unitful.Units) where {Q<:Quan
 # The values of the unitful `a` multiplied by `factor` and stripped of the unit `u` in a new array.
 function _product_ustrip(a::AbstractArray{Q}, factor::Real, u::Unitful.Units) where {Q<:Quantity}
     unitfactor = _unit_factor(a, factor, u)
-    F = _converted_numtype(a, unitfactor)
-    F === _numtype(Q) || return ustrip.(a) .* convert(F, unitfactor)
-    a = isone(factor) ? copy(a) : CosmoParticles.product_preserve_type(a, factor)
-    return CosmoParticles.ustrip_lazy!(u, a)
+    # not converted in place in a copy of `a`, since the copy of a static array cannot be changed
+    return ustrip.(a) .* convert(_converted_numtype(a, unitfactor), unitfactor)
 end
 
 function _assert_representable(a::AbstractArray, factor::Real)

@@ -96,6 +96,13 @@ end
         @test CRB.convert_sim_to([3.0], :raw, simunits, params; unitful=true) == [3.0]
         @test CRB.convert_sim_to([3.0], :raw, simunits, params; units=:comoving, unitful=true) == [3.0]
         @test CRB.convert_to_sim([3.0], :raw, simunits, params) == [3.0]
+        # the center of a sphere is a static array, whose unit is another one if the radius has a different unit
+        for sphere in
+            (CosmoSphere([1.0, 2.0, 3.0]u"kpc", 0.5u"Mpc"), CosmoSphere([1.0, 2.0, 3.0]u"kpc", 500.0u"kpc"))
+            center = sphere.center
+            @test CRB.convert_to_sim(center, :pos, simunits, params; units=:comoving) ≈ [2, 4, 6]
+            @test center ≈ [1.0, 2.0, 3.0]u"kpc"
+        end
         # factors outside the range of Float32 give Float64 arrays, or throw for in-place conversions
         bigunits = Dict(:mass => (p -> 1e45, u"g"))
         a32 = Float32[1, 2]
