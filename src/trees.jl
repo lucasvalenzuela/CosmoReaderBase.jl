@@ -504,8 +504,9 @@ _check_nonempty(halonodes) =
 
 Returns the values `vals` of the property `prop` of nodes of the merger tree, whose snapshots have the IDs
 `snapshotids`, converted from simulation units to the specified units with one call of
-[`convert_halonode_prop(vals, prop, tree, snapshotid)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any))
-for the nodes of each snapshot.
+[`convert_halonode_prop(val, prop, tree, snapshotid)`](@ref convert_halonode_prop(::Any, ::Any, ::AbstractMergerTree, ::Any))
+for each snapshot. For real numbers, `val` is a value of 1, whose converted value is the factor of all values of the
+snapshot. For other types of values, `val` holds the values of the nodes of the snapshot.
 
 `vals` is a vector for a scalar property and a matrix with one column per node for a vector property, whose last
 axis is the axis of `snapshotids`. Readers can use this function to convert the columns of the merger trees of
@@ -541,16 +542,51 @@ function convert_halonode_props(
             "the values of no nodes cannot be converted, since their type depends on the snapshots",
         ),
     )
-    return _convert_by_snapshot(vals, snapshotids) do groupvals, snapshotid
-        return convert_halonode_prop(groupvals, prop, tree, snapshotid; units, unitful)
+    convert(val, snapshotid) = convert_halonode_prop(val, prop, tree, snapshotid; units, unitful)
+    T = eltype(vals)
+    T <: Real && isconcretetype(T) || return _convert_by_snapshot(convert, vals, snapshotids)
+    firstid, factors = _snapshot_factors(id -> convert(one(T), id), snapshotids)
+    return _multiply_by_snapshot(vals, factors, snapshotids, firstid)
+end
+
+# The smallest of the snapshot IDs, and the factors `factor(snapshotid)` of the snapshots from this one to the last one.
+# The conversions multiply by a factor and add the unit, so the factor of a snapshot is its converted value of 1.
+function _snapshot_factors(factor, snapshotids)
+    firstid, lastid = extrema(snapshotids)
+    present = fill(false, lastid - firstid + 1)
+    for id in snapshotids
+        present[id - firstid + 1] = true
     end
+    inds = findall(present)
+    vals = map(i -> factor(firstid + i - 1), inds)
+    factors = Vector{mapreduce(typeof, promote_type, vals)}(undef, length(present))
+    factors[inds] = vals
+    return firstid, factors
+end
+
+# The last dimension of `vals` runs over the nodes, as `snapshotids`.
+function _multiply_by_snapshot(
+    vals::AbstractArray{T},
+    factors::AbstractVector{F},
+    snapshotids,
+    firstid,
+) where {T,F}
+    out = similar(vals, Base.promote_op(*, T, F))
+    inds = CartesianIndices(Base.front(axes(vals)))
+    for (i, id) in pairs(snapshotids)
+        factor = factors[id - firstid + 1]
+        for ind in inds
+            out[ind, i] = vals[ind, i] * factor
+        end
+    end
+    return out
 end
 
 # The values `vals` converted with `convert(groupvals, snapshotid)` for the values of each snapshot. The last dimension
 # of `vals` runs over the nodes, of which there is at least one.
 function _convert_by_snapshot(convert, vals, snapshotids)
     d = ndims(vals)
-    inds = sort!(collect(eachindex(snapshotids)); by=i -> snapshotids[i])
+    inds = sortperm(snapshotids)
     groups = Tuple{typeof(view(inds, 1:0)),Any}[]
     lo = firstindex(inds)
     while lo <= lastindex(inds)

@@ -2126,6 +2126,19 @@ end
                 @test read_prop(view(nodes, 2:3), :msub) == read_prop(nodes[2:3], :msub)
                 branch = collect(first_progenitors_and_self(get_tree_node(Subhalo(last, 1))))
                 @test read_prop(branch, :msub; unitful=true) == read_prop.(branch, :msub; unitful=true)
+                # the values of all types are those of the conversion of single values
+                snapshotids = [3, 1, 3, 1]
+                for T in (Float32, Float64, Int32, Real),
+                    units in (:physical, :comoving),
+                    unitful in (false, true)
+
+                    simvals = T[1, 2, 3, 4]
+                    tree = get_tree(treesim)
+                    vals = CRB.convert_halonode_props(simvals, :msub, tree, snapshotids; units, unitful)
+                    convertval(val, id) = CRB.convert_halonode_prop(val, :msub, tree, id; units, unitful)
+                    @test vals == map(convertval, simvals, snapshotids)
+                    @test eltype(vals) == eltype(convertval(simvals[1:1], 3))
+                end
                 @test_throws "the values of no nodes cannot be read" read_prop(empty(nodes), :msub)
                 @test_throws "the values of no nodes cannot be read" CRB.read_prop_simunits(
                     empty(nodes),
