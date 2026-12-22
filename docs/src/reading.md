@@ -28,6 +28,8 @@ be implemented to improve performance.
 
 ```@docs
 CosmoReaderBase.read_particles_in_cuboid
+CosmoReaderBase.reads_halo_particles
+CosmoReaderBase.read_halo_particles
 CosmoReaderBase.position_property
 CosmoReaderBase.id_property
 CosmoReaderBase.velocity_property

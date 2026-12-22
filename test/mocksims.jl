@@ -8,7 +8,8 @@ the particles and of the halos and subhalos, and `velprop` names the velocity pr
 `:Velocities`; renamed particle positions are mirrored at the box center. With `keepselection=true`, reading particles
 by their IDs or within a cuboid also returns the IDs or positions used for the selection if they are not requested,
 and `extraprop=true` makes reading particles by their IDs or within a cuboid also return the property `:flag` for each
-particle type, which readers are allowed to do as well. With `float32box=true`, the box corners are `Float32` arrays.
+particle type, which readers are allowed to do as well. With `halo_particles=true`, the particles of halos are read with
+`read_halo_particles`, whose calls are counted in `HALO_PARTICLE_READS`. With `float32box=true`, the box corners are `Float32` arrays.
 The particle positions and IDs can also be read as `:Coordinates` and `:ParticleIDs`, and the halo and subhalo IDs as
 `:HaloID`. Simulation units are `kpc/h` for lengths, `M⊙/h` for masses, and `km/s` for velocities, as in GADGET;
 comoving lengths are in `kpc`.
@@ -32,6 +33,7 @@ The keyword argument `defect` of `mocksim` breaks one part of the implementation
 - `:velocity_property`: `velocity_property` returns a property that the particle data does not hold.
 - `:extratype`: `read_particles` with IDs and `read_particles_in_cuboid` also return the particle type `:extra`.
 - `:box_physical`: `boxcorners` of a non-cosmological simulation throws an error for `units=:physical`.
+- `:halo_particles`: `read_halo_particles` returns all particles of the snapshot.
 - `:property_tables`: `particle_types` and `particle_properties` lack the dark matter and its mass.
 
 With `wrapped=true`, the nodes of the merger tree are `SimulationMergerTreeNode`s that wrap the nodes of a separate
@@ -137,6 +139,7 @@ struct MockConfig <: CRB.AbstractCosmoReaderConfig
     extraprop::Bool
     float32box::Bool
     wrapped::Bool
+    halo_particles::Bool
     defect::Symbol
 end
 
@@ -159,6 +162,7 @@ mocksim(;
     extraprop::Bool=false,
     float32box::Bool=false,
     wrapped::Bool=false,
+    halo_particles::Bool=false,
     defect::Symbol=:none,
 ) = CosmoSimulation(
     MockConfig(
@@ -173,6 +177,7 @@ mocksim(;
         extraprop,
         float32box,
         wrapped,
+        halo_particles,
         defect,
     ),
     "path/to/simulation",
@@ -392,6 +397,20 @@ function CRB.read_particle_ids(h::Halo{<:MockSnapshot})
 end
 CRB.read_particle_ids(h::Subhalo{<:MockSnapshot}) =
     h.id == 2 ? [2] : copy(HALO_PARTICLE_IDS[SUBHALO_HALO[h.id]])
+
+CRB.reads_halo_particles(s::MockSnapshot) = config(s).halo_particles
+const HALO_PARTICLE_READS = Ref(0)
+function CRB.read_halo_particles(
+    h::AbstractHalo{<:MockSnapshot},
+    typeprops::AbstractVector{<:Union{Tuple,Pair}};
+    units::Symbol,
+    unitful::Bool,
+)
+    HALO_PARTICLE_READS[] += 1
+    s = get_snapshot(h)
+    hasdefect(s, :halo_particles) && return read_particles(s, typeprops; units, unitful)
+    return read_particles(s, typeprops, read_particle_ids(h); units, unitful)
+end
 
 halodata(::Halo) = HALOS
 halodata(::Subhalo) = SUBHALOS
