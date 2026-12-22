@@ -550,7 +550,7 @@ end
 # of `vals` runs over the nodes, of which there is at least one.
 function _convert_by_snapshot(convert, vals, snapshotids)
     d = ndims(vals)
-    inds = sort!(collect(eachindex(snapshotids)); by=i -> snapshotids[i])
+    inds = sortperm(snapshotids)
     groups = Tuple{typeof(view(inds, 1:0)),Any}[]
     lo = firstindex(inds)
     while lo <= lastindex(inds)
