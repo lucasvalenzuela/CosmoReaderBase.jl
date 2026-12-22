@@ -622,6 +622,7 @@ end
         @test_throws MethodError get_halo(sh)
         @test_throws MethodError get_parent_subhalo(sh)
         @test_throws MethodError read_particle_ids(h)
+        @test_throws MethodError CRB.read_halo_particles(h, [:dm => [:id]]; units=:sim, unitful=false)
         @test_throws MethodError has_prop(h, :mvir)
         @test_throws "read_prop_simunits is not implemented for $(typeof(h))" read_prop(h, :mvir)
 
@@ -1264,6 +1265,34 @@ end
             @test calls(alg -> CRB._mask_ids!(copy(mask), [4, 3, 2, 1], [3, 1], alg)) == 0
             @test calls(alg -> CRB._mask_ids!(copy(mask), [1, 2, 3, 4], [1, 3], alg)) == 0
             @test read_particles!(Halo(s, 1), pc; sortalg=CountingSort(Ref(0))).dm.id == [2, 1]
+        end
+
+        @testset "Particles read directly for the halo" begin
+            sdirect = get_snapshot(mocksim(; halo_particles=true), 3)
+            reads = MockSims.HALO_PARTICLE_READS
+            # the particles have the same order for the halo and in the snapshot
+            for args in ((), (:rvir,), (1.0,), (CosmoSphere(3.0),)), shift_to_center in (false, true)
+                reads[] = 0
+                h = read_particles!(Halo(sdirect, 1), typeprops, args...; shift_to_center)
+                @test reads[] == 1
+                expected = if args == (1.0,)
+                    # all particles of the halo are read, also outside of the radius
+                    read_particles!(Halo(s, 1), typeprops; shift_to_center)
+                else
+                    read_particles!(Halo(s, 1), typeprops, args...; shift_to_center)
+                end
+                for type in (:dm, :gas)
+                    @test h[type].id == expected[type].id
+                    @test h[type].pos == expected[type].pos
+                end
+                @test h.props[:_origin] == expected.props[:_origin]
+            end
+            reads[] = 0
+            h = read_particles!(Halo(sdirect, 1), typeprops, :rvir; readall=true)
+            @test h.dm.id == [2, 1, 3]
+            @test iszero(reads[])
+            @test read_particles!(Subhalo(sdirect, 2), typeprops).dm.id == [2]
+            @test_throws MethodError read_particles!(Halo(sdirect, 1), typeprops; unknown_keyword=true)
         end
 
         @testset "Units of the halo particles" begin
@@ -2435,6 +2464,13 @@ end
             typeprops=[:dm => [:Coordinates, :ParticleIDs, :mass]],
             haloid=1,
         )
+        CRB.test_interface(
+            mocksim(; halo_particles=true);
+            snapshotid=2,
+            typeprops=[:dm => [:mass], :gas => [:mass]],
+            haloid=1,
+            subhaloid=2,
+        )
         # readers may return properties that are not requested, which are kept when the particles are selected
         sp = get_snapshot(mocksim(; extraprop=true), 3)
         flagged(pc) = pc.dm.flag == fill(true, length(pc.dm.mass))
@@ -2535,6 +2571,18 @@ end
             end
             @test failing_testsets(only(ts.results)) == failing
         end
+
+        ts = @testset CollectingTestSet "halo_particles" begin
+            CRB.test_interface(
+                mocksim(; halo_particles=true, defect=:halo_particles);
+                snapshotid=2,
+                typeprops=[:dm => [:mass]],
+                haloid=1,
+                subhaloid=1,
+            )
+        end
+        @test "Halo/read_halo_particles" in failing_testsets(only(ts.results))
+        @test "Subhalo/read_halo_particles" in failing_testsets(only(ts.results))
 
         # a non-cosmological simulation has to accept physical units for its box
         ts = @testset CollectingTestSet "box_physical" begin

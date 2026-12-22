@@ -14,7 +14,9 @@ using CosmoReaderBase:
     id_property,
     position_property,
     property_identifiers,
+    read_halo_particles,
     read_particles_in_cuboid,
+    reads_halo_particles,
     simulation_time_isolated,
     velocity_property
 using Cosmology: Cosmology
@@ -55,7 +57,7 @@ function CosmoReaderBase.test_interface(
             _skip("Merger tree", "no subhaloid given")
         else
             subhalo = Subhalo(snapshot, subhaloid)
-            _test_subhalo(subhalo, subhaloprops)
+            _test_subhalo(subhalo, subhaloprops, typeprops)
             if has_tree(sim)
                 _test_tree(sim, subhalo, nodeprops, fof)
             else
@@ -423,6 +425,8 @@ function _test_halo(halo::Halo, haloprops, typeprops)
             end
         end
 
+        _test_halo_particles(halo, typeprops)
+
         @testset "Particles of the halo" begin
             ids = read_particle_ids(halo)
             idprop = id_property(snapshot)
@@ -453,7 +457,26 @@ function _test_halo(halo::Halo, haloprops, typeprops)
     end
 end
 
-function _test_subhalo(subhalo::Subhalo, subhaloprops)
+# Tests that `read_halo_particles` returns the particles of the halo or subhalo `h` with the IDs in the snapshot.
+function _test_halo_particles(h::AbstractHalo, typeprops)
+    snapshot = get_snapshot(h)
+    reads_halo_particles(snapshot) || return nothing
+    @testset "read_halo_particles" begin
+        idprop = id_property(snapshot)
+        tp = _add_prop(_without_identifiers(snapshot, typeprops, idprop), idprop)
+        for (units, unitful) in ((:sim, false), (:physical, true))
+            pc = read_halo_particles(h, tp; units, unitful)
+            @test get_units(pc) == (; units, unitful)
+            _test_requested_props(pc, tp)
+            pcids = read_particles(snapshot, tp, read_particle_ids(h); units, unitful)
+            for (type, _) in typeprops
+                @test sort(pc[type][idprop]) == sort(pcids[type][idprop])
+            end
+        end
+    end
+end
+
+function _test_subhalo(subhalo::Subhalo, subhaloprops, typeprops)
     snapshot = get_snapshot(subhalo)
     posprop = position_property(snapshot, Subhalo)
     @testset "Subhalo" begin
@@ -488,6 +511,8 @@ function _test_subhalo(subhalo::Subhalo, subhaloprops)
             @test only(subhalos) == subhalo
             _test_halo_props(subhalo, subhalos, props, idprop)
         end
+
+        _test_halo_particles(subhalo, typeprops)
 
         @testset "Halo" begin
             halo = get_halo(subhalo)

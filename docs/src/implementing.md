@@ -110,6 +110,14 @@ property used to select the particles by their IDs or within a cuboid, but no fu
 | [`read_particles(snapshot, typeprops, ids)`](@ref read_particles(::AbstractSnapshot, ::AbstractVector{<:Union{Tuple,Pair}}, ::AbstractVector)) | `units`, `unitful`; the particles can be in any order |
 | [`read_particles_in_cuboid(snapshot, typeprops, lowerleft, upperright)`](@ref read_particles_in_cuboid) | `units`, `unitful`, `shift_to_center=false` |
 
+If the particles of a halo can be read without searching the snapshot for their IDs, e.g., since they are consecutive
+in the files, readers can also implement the following methods, which [`read_particles!`](@ref) then uses:
+
+| Method                                                                        | Keyword arguments    | Notes          |
+|:------------------------------------------------------------------------------|:---------------------|:---------------|
+| [`reads_halo_particles(snapshot)`](@ref CosmoReaderBase.reads_halo_particles) |                      | returns `true` |
+| [`read_halo_particles(halo, typeprops)`](@ref CosmoReaderBase.read_halo_particles) | `units`, `unitful` | for `Halo`s and `Subhalo`s, without defaults |
+
 ### Methods for halos and subhalos
 
 The [`Halos`](@ref) and [`Subhalos`](@ref) returned by `read_halos` and `read_subhalos` hold the ID property (see

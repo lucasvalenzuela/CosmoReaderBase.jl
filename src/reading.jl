@@ -396,7 +396,10 @@ Each method accepts the following keyword arguments:
 | `(halo, pc, typeprops, sphere)`      | `units`, `unitful`, `shift_to_center`, `posprop`, `idprop`, `readall`, `sortalg`, `sorted_ids` |
 
 The reader keywords, such as `verbose` (see [`read_particles(::AbstractSnapshot)`](@ref)), are passed on to the
-reader's method for reading the particles from the snapshot: to
+reader's method for reading the particles from the snapshot. Readers that read the particles of a halo directly (see
+[`reads_halo_particles`](@ref CosmoReaderBase.reads_halo_particles)) receive them in
+[`read_halo_particles`](@ref CosmoReaderBase.read_halo_particles), unless `readall=true`. For the other readers, they
+are passed to
 [`read_particles(snapshot, typeprops, ids)`](@ref read_particles(::AbstractSnapshot, ::AbstractVector{<:Union{Tuple,Pair}}, ::AbstractVector))
 for `(halo, typeprops)`, and to [`read_particles_in_cuboid`](@ref CosmoReaderBase.read_particles_in_cuboid) otherwise.
 The reader also receives `units` and `unitful`, and for `minradius` and `sphere` also `shift_to_center`.
@@ -431,7 +434,12 @@ function read_particles!(
     posprop = _resolve_posprop(get_snapshot(halo), typeprops, posprop)
     idprop = _resolve_idprop(get_snapshot(halo), typeprops)
     _assert_shift_has_positions(typeprops, posprop, shift_to_center)
-    pc = read_particles(get_snapshot(halo), typeprops, read_particle_ids(halo); units, unitful, kwargs...)
+    snapshot = get_snapshot(halo)
+    pc = if reads_halo_particles(snapshot)
+        read_halo_particles(halo, typeprops; units, unitful, kwargs...)
+    else
+        read_particles(snapshot, typeprops, read_particle_ids(halo); units, unitful, kwargs...)
+    end
     _copy_particles!(halo, pc, (; units, unitful), nothing, posprop, idprop)
     _translate_periodic_to_halo!(halo, posprop, shift_to_center)
     return halo
@@ -500,6 +508,11 @@ function read_particles!(
 
     centerpos = _halo_center(halo; units, unitful)
     r = rscale * _get_val_or_halo_prop(radius, halo, units, unitful)
+    # all particles of the halo include the ones within the radius
+    !readall &&
+        reads_halo_particles(snapshot) &&
+        return read_particles!(halo, typeprops; units, unitful, shift_to_center, posprop, kwargs...)
+
     pc = read_particles_in_cuboid(
         snapshot,
         readall ? typeprops : _add_prop(typeprops, idprop),
@@ -1075,6 +1088,62 @@ read_particles_in_cuboid(
     ::AbstractArray,
     ::AbstractArray,
 )
+
+"""
+    CosmoReaderBase.reads_halo_particles(snapshot::AbstractSnapshot) -> Bool
+
+Returns whether the reader reads the particles of the halos and subhalos of the snapshot directly with
+[`read_halo_particles`](@ref CosmoReaderBase.read_halo_particles), e.g., from their positions in the files.
+
+[`read_particles!`](@ref) then uses this function for the particles belonging to a halo, also if a `minradius` is
+given. Otherwise, it selects the particles by their IDs from the snapshot or from the cube around the halo.
+
+The default method returns `false`, and readers that implement `read_halo_particles` implement this method.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> CosmoReaderBase.reads_halo_particles(get_snapshot(sim, 2))
+false
+```
+"""
+reads_halo_particles(::AbstractSnapshot) = false
+
+function read_halo_particles end
+
+"""
+    CosmoReaderBase.read_halo_particles(halo::AbstractHalo, typeprops::AbstractVector{<:Union{Tuple,Pair}}; units::Symbol, unitful::Bool, kwargs...) -> SimulationParticleCollection
+
+Returns the particles belonging to the halo or subhalo in a new particle collection, with the positions as they are in
+the snapshot, i.e., not wrapped around the halo in periodic boxes. The particles are the ones whose IDs
+[`read_particle_ids`](@ref) returns. As for [`read_particles`](@ref), the collection holds exactly the requested
+particle types and at least the requested properties, and records its units with
+[`record_units!`](@ref CosmoReaderBase.record_units!).
+
+Readers implement this method if the particles of a halo can be read without searching the snapshot for their IDs.
+[`read_particles!`](@ref) uses it if [`reads_halo_particles`](@ref CosmoReaderBase.reads_halo_particles) returns `true`
+for the snapshot, and passes on further keyword arguments, which are reader-specific.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> snapshot = get_snapshot(mocksim(; halo_particles=true), 2);
+
+julia> CosmoReaderBase.reads_halo_particles(snapshot)
+true
+
+julia> pc = CosmoReaderBase.read_halo_particles(Halo(snapshot, 1), [:gas => [:id]]; units=:sim, unitful=false);
+
+julia> pc.gas.id
+1-element Vector{Int64}:
+ 7
+```
+"""
+read_halo_particles(::AbstractHalo, ::AbstractVector{<:Union{Tuple,Pair}})
 
 function read_particle_ids end
 
