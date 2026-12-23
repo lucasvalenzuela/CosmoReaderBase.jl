@@ -615,7 +615,15 @@ end
         @test_throws MethodError get_snapshot(sim, 1)
         @test_throws MethodError get_nearest_snapshot(sim, 0.5)
 
-        for f in (prev_snapshot, next_snapshot, redshift, CRB.simulation_time_isolated, read_particles)
+        for f in (
+            prev_snapshot,
+            next_snapshot,
+            has_snapdata,
+            has_subdata,
+            redshift,
+            CRB.simulation_time_isolated,
+            read_particles,
+        )
             @test_throws MethodError f(s)
         end
         @test_throws MethodError read_particles(s, [:dm => [:id]])

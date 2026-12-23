@@ -724,6 +724,46 @@ true
 """
 next_snapshot(::AbstractSnapshot)
 
+function has_snapdata end
+
+"""
+    has_snapdata(snapshot::AbstractSnapshot) -> Bool
+
+Returns whether the snapshot has files with particles.
+
+Packages whose snapshots can be without them implement this method for their snapshot type. See also [`has_subdata`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> has_snapdata(get_snapshot(sim, 2))
+true
+```
+"""
+has_snapdata(::AbstractSnapshot)
+
+function has_subdata end
+
+"""
+    has_subdata(snapshot::AbstractSnapshot) -> Bool
+
+Returns whether the snapshot has files with halos or subhalos.
+
+Packages whose snapshots can be without them implement this method for their snapshot type. See also [`has_snapdata`](@ref).
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> has_subdata(get_snapshot(sim, 2))
+true
+```
+"""
+has_subdata(::AbstractSnapshot)
+
 """
     CosmoParticles.redshift(snapshot::AbstractSnapshot)
 

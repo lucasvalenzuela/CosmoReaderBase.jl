@@ -31,7 +31,8 @@ and [Snapshots](@ref) for more details):
 - `next_snapshot(snapshot)`: the next available snapshot
 
 Some packages (like `GadgetReader`) may allow additional keyword arguments to force particle or halo data
-(e.g. `forcesnap=true` or `forcesub=true`).
+(e.g. `forcesnap=true` or `forcesub=true`), and tell whether a snapshot has them with `has_snapdata(snapshot)` and
+`has_subdata(snapshot)`.
 
 
 ## Reading Information from a Simulation or Snapshot
