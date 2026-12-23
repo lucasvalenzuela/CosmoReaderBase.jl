@@ -113,6 +113,7 @@ export
     has_prop,
     get_subhalo,
     get_tree_node,
+    has_tree_node,
     first_progenitor,
     first_progenitor_at,
     descendant,

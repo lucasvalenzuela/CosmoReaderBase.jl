@@ -2022,6 +2022,18 @@ end
             @test_throws "the simulation has no merger tree" get_tree_node(Subhalo(BareSnapshot(bare, 1), 1))
             @test_throws "halo 3 has no subhalos and so no node in the merger tree" get_tree_node(Halo(s3, 3))
             @test_throws "halo 3 has no subhalos" first_progenitor(Halo(s3, 3))
+            @test_throws "the simulation has no merger tree" has_tree_node(Subhalo(BareSnapshot(bare, 1), 1))
+        end
+
+        @testset "has_tree_node" begin
+            tree = get_tree(sim)
+            @test has_tree_node(sub(s3, 1)) === true
+            @test has_tree_node(sub(s3, 1); verbose=true)
+            @test has_tree_node(tree, sub(s3, 1))
+            @test has_tree_node(sub(s3, 100)) === false
+            @test_throws "subhalo 100 is not in the merger tree" get_tree_node(sub(s3, 100))
+            @test has_tree_node(Halo(s3, 1)) && has_tree_node(tree, Halo(s3, 1))
+            @test has_tree_node(Halo(s3, 3)) === false
         end
 
         @testset "SimulationMergerTreeNode" begin
@@ -2233,6 +2245,7 @@ end
                     @test get_snapshot(idtree[i]) == get_snapshot(n)
                     @test get_subhalo(idtree[i]) == subhalo
                     @test get_tree_node(idtree, subhalo) == idtree[i]
+                    @test has_tree_node(idtree, subhalo)
                     identifiers = CRB.get_tree_subhalo_identifiers(get_tree(treesim), subhalo)
                     @test CRB.get_tree_subhalo_identifiers(idtree, subhalo) == identifiers
                     @test get_subhalo(idtree, get_snapshot(subhalo), identifiers) == subhalo
@@ -2242,6 +2255,8 @@ end
                 @test get_tree_node(idtree, halo) == get_tree_node(idtree, get_main_subhalo(halo))
                 @test first_progenitor_at(idtree[1]; snapshotid=1) ==
                       idtree[findfirst(==(first_progenitor_at(root; snapshotid=1)), treenodes)]
+                @test has_tree_node(idtree, halo)
+                @test !has_tree_node(idtree, Subhalo(get_snapshot(treesim, 3), 2))
                 @test_throws "subhalo 2 of snapshot 3 is not in the merger tree" get_tree_node(
                     idtree,
                     Subhalo(get_snapshot(treesim, 3), 2),
@@ -2346,6 +2361,7 @@ end
             )
             halotree = read_tree(Halo(s3, 1), [:msub])
             @test get_tree_node(halotree, Halo(s3, 1)) === halotree[halotree.halorow]
+            @test has_tree_node(halotree, Halo(s3, 1))
             @test halotree.halo == Halo(s3, 1)
             # the nodes in the tree are all its rows
             @test collect(nodes_in_tree(plain[3])) == collect(plain)
