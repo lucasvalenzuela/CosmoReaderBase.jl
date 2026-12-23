@@ -1747,6 +1747,39 @@ end
                   [1, 2]
         end
 
+        @testset "Center of a halo" begin
+            pos = [100.0, 102.0, 100.0]
+            for (h, id, center) in ((Halo(s, 2), 2, pos), (Subhalo(s, 1), 1, read_prop(Subhalo(s, 1), :pos)))
+                @test_throws "units of the particles of the halo are not recorded" CRB.get_center(h)
+                for units in (:physical, :comoving, :sim), unitful in (false, true)
+                    read_particles!(h, typeprops; units, unitful)
+                    @test CRB.get_center(h) == read_prop(h, :pos; units, unitful)
+                    read_particles!(h, typeprops; units, unitful, shift_to_center=true)
+                    @test iszero(CRB.get_center(h))
+                    @test eltype(CRB.get_center(h)) == eltype(h.dm.pos)
+                end
+            end
+
+            # positions relative to another origin and translated positions
+            pcshift =
+                read_particles(s, typeprops, CosmoSphere([100.0, 100.0, 100.0], 10.0); shift_to_center=true)
+            h = read_particles!(Halo(s, 2), pcshift)
+            @test CRB.get_center(h) == [0.0, 2.0, 0.0]
+            @test CRB.get_center(h; posprop=:pos) == [0.0, 2.0, 0.0]
+            translate!(h, [1.0, 0.0, 0.0])
+            @test CRB.get_center(h) == [1.0, 2.0, 0.0]
+
+            # positions wrapped around another center
+            pcw = translate_periodic(read_particles(s, typeprops), [40.0, 40.0, 40.0])
+            @test CRB.get_center(read_particles!(Halo(s, 3), pcw)) == [-40.0, 40.0, 40.0]
+
+            @test_throws "refers to the position property :pos, not to :x" CRB.get_center(h; posprop=:x)
+            rotate!(h, [0.0 -1.0 0.0; 1.0 0.0 0.0; 0.0 0.0 1.0])
+            @test_throws "have been rotated, so their location in the simulation box is unknown and the center of the halo cannot be determined" CRB.get_center(
+                h,
+            )
+        end
+
         @testset "Rotated positions" begin
             R = [0.0 -1.0 0.0; 1.0 0.0 0.0; 0.0 0.0 1.0]
             readmsg = "the positions of the particle collection have been rotated, so their location in the simulation box is unknown and halo particles cannot be read from it"
