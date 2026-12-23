@@ -35,6 +35,7 @@ The particles of a [`Halo`](@ref) or [`Subhalo`](@ref) can be read in from a sim
 ```@docs
 AbstractHalo
 CosmoReaderBase.get_id
+CosmoReaderBase.get_center
 Halo
 Halo(::Type{AP}, ::AS, ::T, props=Dict{Symbol,Any}()) where {AP<:AbstractParticles,AS<:AbstractSnapshot,T}
 Halo(::AS, ::T, ::Dict, ::Pair{Symbol,AP}, ::Pair{Symbol,AP}...) where {AP<:AbstractParticles,AS<:AbstractSnapshot,T}

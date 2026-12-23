@@ -774,6 +774,45 @@ function _halo_in_frame(halo::AbstractHalo, pc::AbstractParticleCollection, u::N
     return (isnothing(origin) ? center : center .- origin), center, wrap
 end
 
+"""
+    CosmoReaderBase.get_center(halo::AbstractHalo; posprop::Symbol) -> AbstractVector
+
+Returns the center of the halo or subhalo in the coordinates and units of its particles.
+
+This is the origin for particles read with `shift_to_center=true`, and otherwise the position of the halo in the
+simulation box. If the particles have been translated since, the center is translated with them. The units of the
+particles have to be recorded, as they are by [`read_particles!`](@ref). The center is unknown after the positions have
+been rotated.
+
+# Keyword arguments
+- `posprop::Symbol`: the position property of the particles; by default, the one that the particles were read with
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> halo = Halo(get_snapshot(sim, 2), 1);
+
+julia> read_particles!(halo, [:dm => [:pos]]);
+
+julia> CosmoReaderBase.get_center(halo) == read_prop(halo, :pos)
+true
+
+julia> read_particles!(halo, [:dm => [:pos]]; shift_to_center=true);
+
+julia> iszero(CosmoReaderBase.get_center(halo))
+true
+```
+"""
+function get_center(halo::AbstractHalo; posprop::Symbol=_posprop(halo))
+    u = get_units(halo)
+    isnothing(u) && throw(ArgumentError("the units of the particles of the halo are not recorded"))
+    _assert_known_frame(halo, "the center of the halo cannot be determined")
+    _assert_frame_posprop(halo, posprop)
+    return first(_halo_in_frame(halo, halo, u))
+end
+
 # Throws if the recorded frame of `pc` refers to a position property other than `posprop`.
 function _assert_frame_posprop(pc::AbstractParticleCollection, posprop::Symbol)
     (!_frame_recorded(pc) || _posprop(pc) === posprop) || throw(
