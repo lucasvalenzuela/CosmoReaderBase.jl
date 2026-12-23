@@ -549,6 +549,7 @@ function CRB.get_tree_node(tree::WrappedMockTree, s::Subhalo)
     haskey(TREE, k) || throw(ArgumentError("subhalo $(s.id) is not in the merger tree"))
     return CRB.SimulationMergerTreeNode(tree, inner(k))
 end
+CRB.has_tree_node(::Union{MockTree,WrappedMockTree}, s::Subhalo) = haskey(TREE, (s.snapshot.id, s.id))
 CRB.tree_subhalo_identifier_columns(::WrappedMockTree) = (:filenr, :subhalo_index)
 CRB.get_tree_subhalo_identifiers(n::WrappedNode) = (; filenr=0, subhalo_index=n.node.subid - 1)
 CRB.get_tree_subhalo_identifiers(::WrappedMockTree, s::Subhalo) = (; filenr=0, subhalo_index=s.id - 1)

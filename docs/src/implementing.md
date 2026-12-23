@@ -167,6 +167,7 @@ Some merger trees need further methods:
 |:-------|:------|
 | [`first_halo_in_fof(node)`](@extref MergerTreeInterface.first_halo_in_fof), [`next_halo_in_fof(node)`](@extref MergerTreeInterface.next_halo_in_fof) | if the tree has friends-of-friends groups |
 | [`nodes_in_tree(node)`](@extref MergerTreeInterface.nodes_in_tree) | if a tree holds halos that are not connected through descendants and progenitors, e.g., several roots in a friends-of-friends group |
+| [`has_tree_node(tree, subhalo)`](@ref has_tree_node) | whether the tree has a node of the subhalo; needed for `has_tree_node(halo)` |
 | [`get_tree_node(tree, halo)`](@ref get_tree_node(::AbstractMergerTree, ::Halo)), [`get_halo(node)`](@ref get_halo(::AbstractSimulationMergerTreeNode)) | if the tree represents `Halo`s |
 | [`tree_subhalo_identifier_columns(tree)`](@ref CosmoReaderBase.tree_subhalo_identifier_columns), [`get_tree_subhalo_identifiers(tree, subhalo)`](@ref CosmoReaderBase.get_tree_subhalo_identifiers), [`get_subhalo(tree, snapshot, tree_subhalo_identifiers)`](@ref get_subhalo(::AbstractMergerTree, ::AbstractSnapshot, ::NamedTuple)) | if the tree identifies subhalos by values other than their IDs |
 

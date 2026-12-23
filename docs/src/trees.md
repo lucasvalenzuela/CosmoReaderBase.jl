@@ -27,6 +27,7 @@ read_prop(::AbstractVector{<:AbstractSimulationMergerTreeNode}, prop)
 get_halo(::AbstractSimulationMergerTreeNode)
 get_subhalo(::AbstractSimulationMergerTreeNode)
 get_tree_node
+has_tree_node
 ```
 
 ## Traversing

@@ -363,6 +363,37 @@ function get_tree_node(tree::AbstractMergerTree, h::Halo)
 end
 
 """
+    has_tree_node(halo::AbstractHalo; kwargs...) -> Bool
+    has_tree_node(tree::AbstractMergerTree, halo::AbstractHalo) -> Bool
+
+Returns whether the subhalo or halo has a node in the merger tree, so that [`get_tree_node`](@ref) returns it.
+
+The keyword arguments are passed on to [`get_tree`](@ref). The node of a halo is that of its main subhalo, so a halo
+without subhalos has none. A simulation without a merger tree throws an error; see [`has_tree`](@ref).
+
+Packages implement the method for their merger tree type and a `Subhalo`.
+
+# Examples
+```jldoctest
+julia> sim isa CosmoReaderBase.AbstractCosmoSimulation
+true
+
+julia> subhalos = [Subhalo(get_snapshot(sim, 2), id) for id in (1, 2)];
+
+julia> nodes = [get_tree_node(subhalo) for subhalo in subhalos if has_tree_node(subhalo)];
+
+julia> length(nodes)
+2
+```
+"""
+has_tree_node(h::AbstractHalo; kwargs...) = has_tree_node(get_tree(h; kwargs...), h)
+
+function has_tree_node(tree::AbstractMergerTree, h::Halo)
+    s = get_main_subhalo(h)
+    return !isnothing(s) && has_tree_node(tree, s)
+end
+
+"""
     CosmoReaderBase.tree_subhalo_identifier_columns(tree::AbstractMergerTree) -> Tuple{Vararg{Symbol}}
 
 Returns the names of the values that identify the subhalos of the nodes in the merger tree, which
@@ -1691,17 +1722,29 @@ end
 _same_halo(a::AbstractHalo, b::AbstractHalo) =
     (a isa Halo) == (b isa Halo) && get_id(a) == get_id(b) && get_snapshot(a) == get_snapshot(b)
 
-function get_tree_node(tree::SimulationColumnTree, subhalo::Subhalo)
-    _same_halo(subhalo, tree.halo) && return tree[tree.halorow]
+# The row of the node of the subhalo, or `nothing`.
+function _subhalo_row(tree::SimulationColumnTree, subhalo::Subhalo)
+    _same_halo(subhalo, tree.halo) && return tree.halorow
     snapshotids = _id_column(tree, Val(:snapshotid))
     identifiers = get_tree_subhalo_identifiers(tree, subhalo)
     columns = _id_columns(tree, keys(identifiers))
     snapshotid = get_snapshotid(get_snapshot(subhalo))
-    row = _find_row(snapshotids, values(columns), values(identifiers), snapshotid)
-    isnothing(row) &&
-        throw(ArgumentError("subhalo $(get_id(subhalo)) of snapshot $snapshotid is not in the merger tree"))
+    return _find_row(snapshotids, values(columns), values(identifiers), snapshotid)
+end
+
+function get_tree_node(tree::SimulationColumnTree, subhalo::Subhalo)
+    row = _subhalo_row(tree, subhalo)
+    isnothing(row) && throw(
+        ArgumentError(
+            "subhalo $(get_id(subhalo)) of snapshot $(get_snapshotid(get_snapshot(subhalo))) is not in the merger tree",
+        ),
+    )
     return tree[row]
 end
+
+has_tree_node(tree::SimulationColumnTree, subhalo::Subhalo) = !isnothing(_subhalo_row(tree, subhalo))
+has_tree_node(tree::SimulationColumnTree, halo::Halo) =
+    _same_halo(halo, tree.halo) || invoke(has_tree_node, Tuple{AbstractMergerTree,Halo}, tree, halo)
 
 function get_tree_node(tree::SimulationColumnTree, halo::Halo)
     _same_halo(halo, tree.halo) && return tree[tree.halorow]
