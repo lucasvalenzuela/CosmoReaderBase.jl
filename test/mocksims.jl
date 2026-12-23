@@ -285,6 +285,8 @@ function CRB.redshift(s::MockSnapshot)
 end
 CRB.prev_snapshot(s::MockSnapshot) = s.id == firstindex(REDSHIFTS) ? nothing : MockSnapshot(s.sim, s.id - 1)
 CRB.next_snapshot(s::MockSnapshot) = s.id == lastindex(REDSHIFTS) ? nothing : MockSnapshot(s.sim, s.id + 1)
+CRB.has_snapdata(::MockSnapshot) = true
+CRB.has_subdata(::MockSnapshot) = true
 CRB.simulation_time_isolated(s::MockSnapshot; units::Symbol=:physical, unitful::Bool=false) =
     unitful && units !== :sim ? TIMES[s.id] * u"Myr" : TIMES[s.id]
 

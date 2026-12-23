@@ -48,6 +48,8 @@ get_simulation
 get_snapshotid
 prev_snapshot
 next_snapshot
+has_snapdata
+has_subdata
 CosmoParticles.redshift
 scale_factor(::AbstractSnapshot)
 lookback_time

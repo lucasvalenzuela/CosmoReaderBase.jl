@@ -87,6 +87,7 @@ since the equality and hashing of particle collections, halos, and halo lists us
 |:------------------------------------------------------------|:------------------------------------|:-------------------------------------|
 | [`prev_snapshot(snapshot)`](@ref prev_snapshot)             | reader-specific                     | `nothing` for the first snapshot     |
 | [`next_snapshot(snapshot)`](@ref next_snapshot)             | reader-specific                     | `nothing` for the last snapshot      |
+| [`has_snapdata(snapshot)`](@ref has_snapdata), [`has_subdata(snapshot)`](@ref has_subdata) |      | optional; if snapshots can be without particles or halos |
 | [`redshift(snapshot)`](@ref CosmoParticles.redshift)        |                                     | for cosmological simulations         |
 | [`simulation_time_isolated(snapshot)`](@ref simulation_time_isolated) | `units`, `unitful`        | for non-cosmological simulations     |
 | [`position_property(snapshot, T)`](@ref CosmoReaderBase.position_property) |                      | defaults to `:pos`                   |

@@ -80,6 +80,8 @@ export
     get_snapshotid,
     prev_snapshot,
     next_snapshot,
+    has_snapdata,
+    has_subdata,
 
     # Particle Collections
     AbstractSimulationParticleCollection,
